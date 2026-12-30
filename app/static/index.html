@@ -424,16 +424,18 @@
     <div id="season-msg" class="msg" role="status"></div>
   </section>
   <form id="prompt-form" class="panel" data-can="admin.prompt">
-    <h2><label for="prompt-text">Prompt</label></h2>
-    <p class="hint">Sprachmodell: <span id="prompt-model"></span></p>
-    <textarea id="prompt-text" class="input" rows="20" maxlength="20000" required></textarea>
+    <h2>Prompts</h2>
+    <p class="hint">Jedes Merkmal aus Art. 3 Nr. 1 KI-Verordnung hat einen eigenen Prompt, dazu kommt ein gemeinsamer Teil. Die Texte stützen sich auf Erwägungsgrund 12 und die nicht bindenden <a href="https://ai-act-service-desk.ec.europa.eu/sites/default/files/2025-08/commission_guidelines_on_the_definition_of_an_artificial_intelligence_system_established_by_regulation_eu_20241689_ai_actenglish_nf2skcqfrtjdfggjavcodopcwz4_112455.PDF" target="_blank" rel="noopener noreferrer">Leitlinien der Kommission<span class="visually-hidden"> (englisch, neues Fenster)</span></a> und sind juristisch nicht geprüft. Sprachmodell: <span id="prompt-model"></span></p>
+    <div class="field"><label for="prompt-part">Prompt für</label><select id="prompt-part" class="input"></select></div>
+    <p id="prompt-note" class="hint"></p>
+    <textarea id="prompt-text" class="input" rows="20" maxlength="20000" aria-label="Text des Prompts" aria-describedby="prompt-note" required></textarea>
     <p id="prompt-state" class="hint"></p>
     <div id="prompt-msg" class="msg" role="status"></div>
     <div class="panel-foot"><button id="prompt-default" class="ghost" type="button">Standard einsetzen</button><span class="spacer"></span>
       <button class="primary" type="submit">Prompt speichern</button></div>
-    <h3>Wird immer angehängt</h3>
-    <p class="hint">Merkmale und Antwortformat sind fest, damit KIMS die Antwort lesen kann. Als Eingabe bekommt die KI nur die Felder 6 bis 8 des Factsheets.</p>
-    <pre id="prompt-fixed" class="plain"></pre>
+    <details class="folded"><summary id="prompt-whole-title"></summary>
+      <p class="hint">So geht er an das Sprachmodell. Das Antwortformat am Ende ist fest, damit KIMS die Antwort lesen kann. Als Eingabe kommen nur die Felder 6 bis 8 des Factsheets dazu.</p>
+      <pre id="prompt-whole"></pre></details>
     <h3>Frühere Versionen</h3>
     <div id="prompt-versions" class="plain"></div>
   </form>

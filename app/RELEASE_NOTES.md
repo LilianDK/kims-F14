@@ -11,6 +11,12 @@
 - Zu jedem Risiko lassen sich Ursachen angeben: KI-Modelle und Pakete aus der SBOM, Datensätze und Einträge im Datenkatalog
 - Im Datenmodell hat jede Beziehung einen Namen, wo es passt nach der AI Risk Ontology (AIRO)
 
+## 0.13.2
+
+- Jedes Merkmal nach Art. 3 Nr. 1 KI-Verordnung hat einen eigenen Prompt, dazu kommt ein gemeinsamer Teil. Beides ist in der Verwaltung einzeln änderbar, mit früheren Versionen und Standard
+- Ein selbst geänderter früherer Prompt gilt im gemeinsamen Teil weiter
+- Ableitung: Auch Expertensysteme, die aus kodiertem Wissen Schlüsse ziehen, erfüllen das Merkmal. Der frühere Prompt ließ das offen
+
 ## 0.13.1
 
 - Paketgraph: Bibliotheken, Systempakete und Images stehen von links nach rechts nach Größe, die größte Gruppe zuerst, einzelne Pakete am Ende

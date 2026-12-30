@@ -4,6 +4,7 @@ Ablage in einer SQLite-Datei im Datenordner. Änderung und Protokolleintrag land
 Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung daran macht es wieder zum Entwurf.
 Kapitel der Dokumentation werden nie überschrieben, jedes Speichern ergibt die nächste Version.
 """
+import asyncio
 import json
 import sqlite3
 import uuid
@@ -31,6 +32,7 @@ import vulns
 SEED = Path(__file__).parent / "seed" / "systems.json"
 SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed_sboms.py
 MAX_CHAPTER = 100_000
+PARALLEL = 3                    # so viele Merkmale gehen gleichzeitig an das Sprachmodell
 TESTS_TAKEN = "Testergebnisse übernommen"
 
 
@@ -59,6 +61,7 @@ def init() -> None:
             sbom.upgrade(db, _delivered())
             model.start(db)
             measures.adopt(db)
+            prompts.adopt(db, store.now())
         fields.load(db)
     _add_new_fields()
     _renew_sboms()
@@ -269,10 +272,10 @@ def _titles(ids: list[str]) -> str:
 
 
 async def generate_criteria(system_id: str, revision: int, ids: list[str] | None, user: str) -> dict:
-    """Merkmale nach Art. 3 Nr. 1 aus den Feldern 6 bis 8 entwerfen lassen. Ohne ids alle, die nicht unter Human Control stehen."""
+    """Merkmale nach Art. 3 Nr. 1 aus den Feldern 6 bis 8 entwerfen lassen, jedes mit eigenem Prompt. Scheitert eines, wird nichts übernommen. Ohne ids alle, die nicht unter Human Control stehen."""
     with store.reading() as db:
         row = _current(db, system_id, revision)
-        prompt = prompts.current(db)
+        common, own = prompts.current(db, "art3"), {i: prompts.current(db, i) for i in criteria.IDS}
     before, origins = json.loads(row["data"]), json.loads(row["origins"])
     if ids is None:
         ids = [i for i in criteria.IDS if origins.get(i, {}).get("origin") != "mensch"]
@@ -284,13 +287,23 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
         raise store.Invalid("Bitte zuerst die Felder 6 bis 8 ausfüllen, daraus entstehen die Texte.")
     labels = {f["key"]: f["label"] for f in schema.FIELDS}
     material = "\n\n".join(f"{labels[k]}:\n{before[k] or '(keine Angabe)'}" for k in criteria.INPUTS)
+    slots = asyncio.Semaphore(PARALLEL)
+
+    async def draft(i: str) -> dict:
+        async with slots:
+            answer = await llm.complete(prompts.assemble(common["text"], own[i]["text"], criteria.format_rule([i])), material)
+        return criteria.read_answer(answer, [i], schema.LIMITS["art3_1_reason"])
+    tasks = [asyncio.create_task(draft(i)) for i in ids]
     try:
-        answer = await llm.complete(f"{prompt['text']}\n\n{criteria.format_rule(ids)}", material)
-        generated = criteria.read_answer(answer, ids, schema.LIMITS["art3_1_reason"])
+        generated = {k: v for part in await asyncio.gather(*tasks) for k, v in part.items()}
     except ValueError as exc:
         raise llm.LLMError(str(exc)) from None
+    finally:
+        for task in tasks:              # nach einem Fehler nicht weiter rechnen lassen
+            task.cancel()
     values = {**before, **generated}
-    detail = f"{_titles(ids)} (Modell {config.LLM_MODEL}, Prompt Version {prompt['version']})"
+    detail = (", ".join(f"{_titles([i])} (Prompt Version {own[i]['version']})" for i in criteria.IDS if i in ids)
+              + f", Modell {config.LLM_MODEL}, gemeinsamer Teil Version {common['version']}")
     values["eu_ai"] = criteria.result(values)
     if values["risk"] and not schema.has_risk(values):
         detail += f". Risikostufe „{values['risk']}“ entfällt, weil es danach kein KI-System ist"

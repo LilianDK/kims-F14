@@ -1,30 +1,59 @@
-"""Prompt für die Prüfung der Merkmale nach Art. 3 Nr. 1, von Admins änderbar. Jedes Speichern ergibt eine neue Version."""
+"""Prompts für Prüfungen mit KI, in der Verwaltung änderbar. Jedes Speichern ergibt eine neue Version.
+
+Eine Prüfung hat einen gemeinsamen Teil und je Frage einen eigenen. Zusammen mit einem festen Antwortformat ergeben sie den Prompt für einen Aufruf.
+Eine weitere Prüfung (zum Beispiel Bereichsausschluss oder Risikostufe) kommt als Eintrag in CHECKS dazu.
+"""
+import hashlib
+
 import config
 import criteria
 
 MAX_PROMPT = 20_000
+CHECKS = [{"id": "art3", "title": "KI-System nach Art. 3 Nr. 1 KI-Verordnung", "common": criteria.COMMON_PROMPT, "format": criteria.format_rule,
+           "parts": [{"key": c["id"], "title": c["title"], "text": criteria.PROMPTS[c["id"]]} for c in criteria.CRITERIA]}]
+DEFAULTS = {key: text for check in CHECKS for key, text in [(check["id"], check["common"]), *((p["key"], p["text"]) for p in check["parts"])]}
+OLD_DEFAULT = "93c3c94fc5ec57793a034f568a69f6403bd12f2ec02bb200d21513685c89190f"          # bis 0.13 gab es einen Prompt für alle Merkmale, das ist die Prüfsumme des mitgelieferten
 TABLE = """
     CREATE TABLE IF NOT EXISTS prompts (version INTEGER PRIMARY KEY, text TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS prompt_texts (
+        key TEXT NOT NULL, version INTEGER NOT NULL, text TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (key, version));
 """
 
 
-def current(db) -> dict:
+def adopt(db, at: str) -> None:
+    """Früheren gemeinsamen Prompt mit allen Versionen in den gemeinsamen Teil übernehmen, einmalig. Eigene Änderungen gelten dort weiter."""
+    if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('prompt-je-merkmal')").rowcount == 0:
+        return
+    old = db.execute("SELECT * FROM prompts ORDER BY version").fetchall()
+    for r in old:
+        db.execute("INSERT INTO prompt_texts VALUES ('art3', ?, ?, ?, ?)", tuple(r))
+    if old and hashlib.sha256(old[-1]["text"].encode()).hexdigest() == OLD_DEFAULT:
+        db.execute("INSERT INTO prompt_texts VALUES ('art3', ?, ?, 'Update', ?)", (old[-1]["version"] + 1, criteria.COMMON_PROMPT, at))
+
+
+def current(db, key: str) -> dict:
     """Version 0 ist der mitgelieferte Standard."""
-    row = db.execute("SELECT * FROM prompts ORDER BY version DESC LIMIT 1").fetchone()
-    return dict(row) if row else {"version": 0, "text": criteria.DEFAULT_PROMPT, "user": "", "at": ""}
+    row = db.execute("SELECT version, text, user, at FROM prompt_texts WHERE key = ? ORDER BY version DESC LIMIT 1", (key,)).fetchone()
+    return dict(row) if row else {"version": 0, "text": DEFAULTS[key], "user": "", "at": ""}
 
 
-def save(db, version: int, text: str, user: str, at: str) -> None:
+def save(db, key: str, version: int, text: str, user: str, at: str) -> None:
     text = text.strip()
     if not text:
         raise ValueError("Der Prompt darf nicht leer sein.")
     if len(text) > MAX_PROMPT:
         raise ValueError(f"Der Prompt ist zu lang (höchstens {MAX_PROMPT} Zeichen).")
-    if text != current(db)["text"]:
-        db.execute("INSERT INTO prompts VALUES (?, ?, ?, ?)", (version, text, user, at))
+    if text != current(db, key)["text"]:
+        db.execute("INSERT INTO prompt_texts VALUES (?, ?, ?, ?, ?)", (key, version, text, user, at))
+
+
+def assemble(common: str, own: str, fixed: str) -> str:
+    return f"{common}\n\n{own}\n\n{fixed}"
 
 
 def view(db) -> dict:
-    return {**current(db), "default": criteria.DEFAULT_PROMPT, "fixed": criteria.format_rule(criteria.IDS),
-            "model": config.LLM_MODEL, "address": config.LLM_BASE_URL,
-            "versions": [dict(r) for r in db.execute("SELECT * FROM prompts ORDER BY version DESC")]}
+    def part(key, title):
+        return {"key": key, "title": title, **current(db, key), "default": DEFAULTS[key],
+                "versions": [dict(r) for r in db.execute("SELECT version, text, user, at FROM prompt_texts WHERE key = ? ORDER BY version DESC", (key,))]}
+    return {"model": config.LLM_MODEL, "address": config.LLM_BASE_URL,
+            "checks": [{"title": c["title"], "common": part(c["id"], "Gemeinsamer Teil"), "parts": [{**part(p["key"], p["title"]), "fixed": c["format"]([p["key"]])} for p in c["parts"]]} for c in CHECKS]}

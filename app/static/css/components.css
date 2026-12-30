@@ -318,8 +318,8 @@ fieldset.field legend + * { clear: both; }
 .flag { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #fff; font-weight: var(--weight-bold); }
 .flag-ai { background: #6a3fb5; } .flag-human { background: #1b7a3d; }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
-.plain summary { cursor: pointer; }
-.plain pre { white-space: pre-wrap; font: inherit; }
+.plain summary, .folded summary { cursor: pointer; }
+.plain pre, .folded pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
 
 .risk-catalog { width: 100%; }
 .risk-catalog tbody tr { cursor: default; }

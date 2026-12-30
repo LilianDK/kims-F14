@@ -22,10 +22,10 @@ def get_prompt(user: LoggedIn):
     return catalogs.prompt_view()
 
 
-@api.put("/api/prompt")
-def put_prompt(body: ChapterText, user: LoggedIn):
+@api.put("/api/prompt/{key}")
+def put_prompt(key: str, body: ChapterText, user: LoggedIn):
     user.need("admin.prompt")
-    return catalogs.save_prompt(body.version, body.text, user.name)
+    return catalogs.save_prompt(key, body.version, body.text, user.name)
 
 
 # ---------- Rollen und Rechte ----------
