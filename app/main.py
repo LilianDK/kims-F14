@@ -11,7 +11,8 @@ Aufbau:
   llm.py        Aufruf des On-Prem-LLM
   prompts.py    Prompt dafür, von Admins änderbar
   risks.py      Risikokatalog mit den Gruppen Macro, MITRE und Additional Risks
-  portal.py     Anmeldung und Rolle aus app-portal
+  portal.py     Anmeldung aus app-portal
+  access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
   static/       Oberfläche (Aussehen: static/css/theme.css)
 """
@@ -27,6 +28,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+import access
 import config
 import criteria
 import datasets
@@ -37,8 +39,8 @@ import risks
 import sbom
 import schema
 import vcio
-from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewSystem, Revision, RiskChecks, SystemUpdate
-from portal import User, admin_user, current_user
+from access import Access, current_access
+from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewSystem, NewRole, Person, Revision, RiskChecks, RoleChoice, RoleUpdate, SystemUpdate
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -50,6 +52,7 @@ CSP = "default-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'n
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     inventory.init()
+    access.init()
     yield
 
 
@@ -84,8 +87,16 @@ async def inventory_error(_request, exc):
 for error in STATUS:
     app.add_exception_handler(error, inventory_error)
 
-LoggedIn = Annotated[User, Depends(current_user)]
-Admin = Annotated[User, Depends(admin_user)]
+LoggedIn = Annotated[Access, Depends(current_access)]
+
+
+def _admin(user: LoggedIn) -> Access:
+    if not user.is_admin:
+        raise HTTPException(403, "Das darf nur ein Admin.")
+    return user
+
+
+Admin = Annotated[Access, Depends(_admin)]
 
 
 # ---------- Status ----------
@@ -102,7 +113,22 @@ def info():
 
 @app.get("/api/me")
 def me(user: LoggedIn):
-    return {"name": user.name, "admin": user.is_admin, "build": BUILD}
+    if not user.is_admin:
+        access.remember(user.name)
+    with_roles = [{"id": r["id"], "name": r["name"]} for r in access.overview()["roles"]] if config.LOCAL_USER else []
+    return {"name": user.name, "admin": user.is_admin, "role": user.role, "role_id": user.role_id, "scope": user.scope, "local_roles": with_roles,
+            "rights": {k: user.level(k) for k in access.BY_ID}, "build": BUILD}
+
+
+@app.post("/api/local-role")
+def choose_local_role(body: RoleChoice, _user: LoggedIn, response: Response):
+    """Rolle zum Ausprobieren, nur auf dem eigenen Rechner (LOCAL_USER). Im Betrieb gibt es diesen Weg nicht."""
+    if not config.LOCAL_USER:
+        raise HTTPException(404, "Das gibt es nur auf dem eigenen Rechner.")
+    if body.role_id not in {r["id"] for r in access.overview()["roles"]}:
+        raise HTTPException(400, "Diese Rolle gibt es nicht.")
+    response.set_cookie(access.LOCAL_COOKIE, body.role_id, httponly=True, samesite="strict")
+    return {}
 
 
 @app.get("/api/release-notes")
@@ -111,94 +137,183 @@ def release_notes(_user: LoggedIn):
 
 
 @app.get("/api/schema")
-def get_schema(_user: LoggedIn):
-    return {"fields": schema.FIELDS, "limits": schema.LIMITS, "chapters": schema.CHAPTERS, "countings": schema.COUNTINGS, "not_supplied": schema.NOT_SUPPLIED,
-            "criteria": criteria.CRITERIA, "criteria_fields": schema.CRITERIA_FIELDS, "ai": bool(config.LLM_BASE_URL),
-            "package_kinds": sbom.KINDS, "dataset_fields": datasets.FIELDS, "dataset_limits": datasets.LIMITS, "vcio": {"model": vcio.MODEL, "source": vcio.SOURCE},
-            "risks": {"catalog": risks.CATALOG, "states": risks.STATES, "groups": risks.GROUPS}}
+def get_schema(user: LoggedIn):
+    def allowed(items, prefix, key="key"):
+        return [{**x, "editable": user.edits(f"{prefix}.{x[key]}")} for x in items if user.reads(f"{prefix}.{x[key]}")]
+    catalog = user.reads("area.risks") or user.reads("admin.catalog")
+    return {"fields": allowed(schema.FIELDS, "field"), "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
+            "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
+            "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
+            "package_kinds": sbom.KINDS, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
+            "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
+            "risks": {"catalog": risks.CATALOG if catalog else [], "states": risks.STATES, "groups": risks.GROUPS if catalog else []}}
 
 
 # ---------- Inventar ----------
+def _editable(user: Access, prefix: str, values: dict, but: tuple = ()) -> None:
+    """Jedes mitgeschickte Feld braucht das Recht, es zu bearbeiten. Unveränderte Werte sind keine Ausnahme, sonst ließen sich gesperrte erraten."""
+    user.need(*[f"{prefix}.{k}" for k in values if k not in but and f"{prefix}.{k}" in access.BY_ID])
+
+
 @app.get("/api/systems")
-def list_systems(_user: LoggedIn):
-    return inventory.list_all()
+def list_systems(user: LoggedIn):
+    return [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
 
 
 @app.post("/api/systems", status_code=201)
 def create_system(body: NewSystem, user: LoggedIn):
-    return inventory.create(body.values, user.name)
+    user.need("action.create")
+    _editable(user, "field", body.values, ("name", "eu_ai"))
+    system = inventory.create(body.values, user.name)
+    access.join(system["id"], user.name)
+    return access.view(user, system)
 
 
 @app.get("/api/systems/{system_id}")
-def get_system(system_id: str, _user: LoggedIn):
-    return inventory.get(system_id)
+def get_system(system_id: str, user: LoggedIn):
+    user.enter(system_id)
+    return access.view(user, inventory.get(system_id))
 
 
 @app.put("/api/systems/{system_id}")
 def update_system(system_id: str, body: SystemUpdate, user: LoggedIn):
-    return inventory.update(system_id, body.revision, body.values, user.name)
+    """Nicht mitgeschickte Felder bleiben, wie sie sind."""
+    user.enter(system_id)
+    values = {k: v for k, v in body.values.items() if k != "eu_ai"}      # ergibt sich immer aus den Merkmalen
+    _editable(user, "field", values)
+    if not values:
+        raise HTTPException(403, f"Die Rolle „{user.role}“ darf hier nichts ändern.")
+    return access.view(user, inventory.update(system_id, body.revision, values, user.name))
 
 
 @app.post("/api/systems/{system_id}/review")
 def review_system(system_id: str, body: Revision, user: LoggedIn):
-    return inventory.review(system_id, body.revision, user.name)
+    user.enter(system_id)
+    user.need("action.review")
+    return access.view(user, inventory.review(system_id, body.revision, user.name))
 
 
 @app.delete("/api/systems/{system_id}")
-def delete_system(system_id: str, user: Admin):
+def delete_system(system_id: str, user: LoggedIn):
+    user.enter(system_id)
+    user.need("action.delete")
     inventory.delete(system_id, user.name)
     return {}
 
 
 @app.post("/api/systems/{system_id}/criteria")
 async def generate_criteria(system_id: str, body: Generate, user: LoggedIn):
-    return await inventory.generate_criteria(system_id, body.revision, body.criteria, user.name)
+    user.enter(system_id)
+    ids = criteria.IDS if body.criteria is None else [i for i in body.criteria if i in criteria.IDS]
+    user.need("action.generate", *[f"field.{i}{part}" for i in ids for part in ("", "_reason")])
+    for key in criteria.INPUTS:         # die KI bekommt nur, was die Person selbst lesen darf
+        user.need_read(f"field.{key}")
+    return access.view(user, await inventory.generate_criteria(system_id, body.revision, body.criteria, user.name))
 
 
 @app.post("/api/systems/{system_id}/criteria/{criterion}/confirm")
 def confirm_criterion(system_id: str, criterion: str, body: Revision, user: LoggedIn):
-    return inventory.confirm_criterion(system_id, body.revision, criterion, user.name)
+    user.enter(system_id)
+    user.need("action.confirm")
+    if criterion in criteria.IDS:
+        user.need(f"field.{criterion}", f"field.{criterion}_reason")
+    return access.view(user, inventory.confirm_criterion(system_id, body.revision, criterion, user.name))
 
 
 # ---------- Verwaltung ----------
 @app.get("/api/prompt")
-def get_prompt(_user: Admin):
+def get_prompt(user: LoggedIn):
+    user.need("admin.prompt")
     return inventory.prompt_view()
 
 
 @app.put("/api/prompt")
-def put_prompt(body: ChapterText, user: Admin):
+def put_prompt(body: ChapterText, user: LoggedIn):
+    user.need("admin.prompt")
     return inventory.save_prompt(body.version, body.text, user.name)
+
+
+# ---------- Rollen und Rechte ----------
+@app.get("/api/access")
+def get_access(_user: Admin):
+    return access.overview()
+
+
+@app.post("/api/access/roles", status_code=201)
+def add_role(body: NewRole, user: Admin):
+    return access.add_role(body.name, body.copy_from, user.name)
+
+
+@app.put("/api/access/roles/{role_id}")
+def put_role(role_id: str, body: RoleUpdate, user: Admin):
+    return access.save_role(role_id, body.revision, body.name, body.scope, body.rights, user.name)
+
+
+@app.delete("/api/access/roles/{role_id}")
+def delete_role(role_id: str, user: Admin):
+    return access.delete_role(role_id, user.name)
+
+
+@app.put("/api/access/people")
+def put_person(body: Person, user: Admin):
+    return access.save_person(body.name, body.role_id, body.systems, user.name)
+
+
+@app.delete("/api/access/people/{name}")
+def delete_person(name: str, user: Admin):
+    return access.delete_person(name, user.name)
 
 
 # ---------- Dokumentation ----------
 @app.put("/api/systems/{system_id}/chapters/{chapter}")
 def put_chapter(system_id: str, chapter: str, body: ChapterText, user: LoggedIn):
-    return inventory.save_chapter(system_id, chapter, body.version, body.text, user.name)
+    user.enter(system_id)
+    if chapter in schema.CHAPTER_IDS:
+        user.need(f"chapter.{chapter}")
+    return access.view(user, inventory.save_chapter(system_id, chapter, body.version, body.text, user.name))
 
 
 @app.get("/api/systems/{system_id}/chapters/{chapter}/versions")
-def get_chapter_versions(system_id: str, chapter: str, _user: LoggedIn):
+def get_chapter_versions(system_id: str, chapter: str, user: LoggedIn):
+    user.enter(system_id)
+    if chapter in schema.CHAPTER_IDS:
+        user.need_read(f"chapter.{chapter}")
     return inventory.chapter_versions(system_id, chapter)
 
 
 # ---------- Datensätze ----------
 @app.post("/api/systems/{system_id}/datasets", status_code=201)
 def add_dataset(system_id: str, body: NewDataset, user: LoggedIn):
-    return inventory.add_dataset(system_id, body.role, body.test_id, body.values, user.name)
+    user.enter(system_id)
+    user.need("dataset.dataset_name")
+    _editable(user, "dataset", body.values)
+    return access.view(user, inventory.add_dataset(system_id, body.role, body.test_id, body.values, user.name))
 
 
 @app.put("/api/systems/{system_id}/datasets/{dataset_id}")
 def update_dataset(system_id: str, dataset_id: str, body: DatasetUpdate, user: LoggedIn):
-    return inventory.update_dataset(system_id, dataset_id, body.revision, body.values, user.name)
+    user.enter(system_id)
+    if not body.values or not any(user.edits(f"dataset.{k}") for k in datasets.LIMITS):
+        user.need("dataset.dataset_name")
+    _editable(user, "dataset", body.values)
+    return access.view(user, inventory.update_dataset(system_id, dataset_id, body.revision, body.values, user.name))
 
 
 @app.delete("/api/systems/{system_id}/datasets/{dataset_id}")
 def delete_dataset(system_id: str, dataset_id: str, user: LoggedIn):
-    return inventory.delete_dataset(system_id, dataset_id, user.name)
+    user.enter(system_id)
+    user.need("dataset.dataset_name")
+    return access.view(user, inventory.delete_dataset(system_id, dataset_id, user.name))
 
 
 # ---------- SBOMs und Pakete ----------
+def _sbom_editor(system_id: str, user: LoggedIn) -> Access:
+    """Vor dem Lesen der Datei prüfen"""
+    user.enter(system_id)
+    user.need("area.sbom")
+    return user
+
+
 async def _body(request: Request) -> bytes:
     """Datei lesen und abbrechen, sobald sie zu groß wird."""
     content = bytearray()
@@ -210,29 +325,34 @@ async def _body(request: Request) -> bytes:
 
 
 @app.put("/api/systems/{system_id}/sboms/{name}")
-def put_sbom(system_id: str, name: str, user: LoggedIn, content: Annotated[bytes, Depends(_body)]):
-    return inventory.add_sbom(system_id, name, content, user.name)
+def put_sbom(system_id: str, name: str, user: Annotated[Access, Depends(_sbom_editor)], content: Annotated[bytes, Depends(_body)]):
+    return access.view(user, inventory.add_sbom(system_id, name, content, user.name))
 
 
 @app.delete("/api/systems/{system_id}/sboms/{sbom_id}")
-def delete_sbom(system_id: str, sbom_id: str, user: LoggedIn):
-    return inventory.delete_sbom(system_id, sbom_id, user.name)
+def delete_sbom(system_id: str, sbom_id: str, user: Annotated[Access, Depends(_sbom_editor)]):
+    return access.view(user, inventory.delete_sbom(system_id, sbom_id, user.name))
 
 
 @app.get("/api/packages")
-def list_packages(_user: LoggedIn):
-    return inventory.packages()
+def list_packages(user: LoggedIn):
+    user.need_read("area.sbom")
+    return access.packages(user, inventory.packages())
 
 
 # ---------- Bewertung ----------
 @app.put("/api/systems/{system_id}/assessment")
 def put_assessment(system_id: str, body: Assessment, user: LoggedIn):
-    return inventory.assess(system_id, body.revision, {k: r.model_dump() for k, r in body.ratings.items()}, user.name)
+    user.enter(system_id)
+    user.need("area.vcio")
+    return access.view(user, inventory.assess(system_id, body.revision, {k: r.model_dump() for k, r in body.ratings.items()}, user.name))
 
 
 @app.put("/api/systems/{system_id}/risks")
 def put_risks(system_id: str, body: RiskChecks, user: LoggedIn):
-    return inventory.check_risks(system_id, body.revision, {k: c.model_dump() for k, c in body.checks.items()}, user.name)
+    user.enter(system_id)
+    user.need("area.risks")
+    return access.view(user, inventory.check_risks(system_id, body.revision, {k: c.model_dump() for k, c in body.checks.items()}, user.name))
 
 
 # ---------- Export ----------
@@ -241,16 +361,20 @@ def _download(content: bytes, media_type: str, filename: str) -> Response:
 
 
 @app.get("/api/export")
-def export_list(_user: LoggedIn):
-    return _download(export.workbook(inventory.list_all(), inventory.all_datasets(), inventory.all_risk_checks()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+def export_list(user: LoggedIn):
+    user.need(access.EXPORT)
+    systems = [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
+    return _download(export.workbook(systems, user), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                      f"ki-anwendungen_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
 @app.get("/api/systems/{system_id}/export")
-def export_system(system_id: str, _user: LoggedIn):
-    system = inventory.get(system_id)
+def export_system(system_id: str, user: LoggedIn):
+    user.enter(system_id)
+    user.need(access.EXPORT)
+    system = access.view(user, inventory.get(system_id))
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", system["values"]["name"]).strip("-.") or "anwendung"
-    return _download(export.markdown(system).encode(), "text/markdown; charset=utf-8", f"{system['number']}_{name}.md")
+    return _download(export.markdown(system, user).encode(), "text/markdown; charset=utf-8", f"{system['number']}_{name}.md")
 
 
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

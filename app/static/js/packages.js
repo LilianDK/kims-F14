@@ -1,7 +1,7 @@
 // Paketansicht: welche Pakete aus den SBOMs stecken in wie vielen KI-Anwendungen
 import { $, errorHtml, esc, settings } from "./dom.js";
 import { api } from "./api.js";
-import { bought, state } from "./state.js";
+import { bought, edits, state } from "./state.js";
 import { drawGraph, initGraph } from "./graph.js";
 
 const MAX_ROWS = 300;
@@ -93,7 +93,7 @@ export function renderSboms(current) {
   $("sboms").innerHTML = current.sboms.map((b) => `<div class="ds-entry"><div><strong>${esc(b.name)}</strong>
       <span class="sub">${b.components} Einträge: ${b.kinds.map((k) => esc(state.schema.package_kinds[k])).join(", ")}</span>
       <span class="sub">${esc(b.note || `${b.format}, hochgeladen von ${b.user}`)}</span></div>
-    <button class="ghost" type="button" data-sbom="${b.id}">Entfernen<span class="visually-hidden">: ${esc(b.name)}</span></button></div>`).join("") || (bought(current) ? `<p class="hint">SBOM: ${esc(state.schema.not_supplied)}.</p>` : '<div class="notice warn">Die SBOM fehlt.</div>');
+    ${edits("area.sbom") ? `<button class="ghost" type="button" data-sbom="${b.id}">Entfernen<span class="visually-hidden">: ${esc(b.name)}</span></button>` : ""}</div>`).join("") || (bought(current) ? `<p class="hint">SBOM: ${esc(state.schema.not_supplied)}.</p>` : '<div class="notice warn">Die SBOM fehlt.</div>');
 }
 
 export function initSboms(accept) {

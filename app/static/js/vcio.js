@@ -1,7 +1,7 @@
 // Bewertung nach VDE SPEC 90012 auf der Detailseite: 53 Indikatoren, gruppiert nach Werten
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { edits, state } from "./state.js";
 
 const LEVELS = "ABCDEFG";
 let system = null, dirty = false;
@@ -34,6 +34,7 @@ export function renderAssessment(current, force = false) {
         ${c.indicators.map((i) => indicator(i, current.assessment.entries[i.id])).join("")}`).join("")}</details>`;
   }).join("");
   dirty = false;
+  if (!edits("area.vcio")) $("vcio").querySelectorAll("select, input").forEach((c) => { c.disabled = true; });
 }
 
 export function initAssessment(accept) {

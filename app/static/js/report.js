@@ -1,6 +1,6 @@
 // Management-Report: wird bei jedem Öffnen aus der Liste der KI-Anwendungen berechnet, ohne eigene Daten
 import { $, esc, moment, riskTag } from "./dom.js";
-import { bought, resultLabel, resultOf, results, state } from "./state.js";
+import { bought, classified, reads, resultLabel, resultOf, results, state } from "./state.js";
 import { affected, allRisks } from "./risks.js";
 import { levelTag } from "./vcio.js";
 
@@ -11,9 +11,9 @@ function figures(all) {
   const count = (test) => all.filter(test).length;
   return [
     ...state.schema.countings.map((c) => figure(count((s) => Object.entries(c.where).every(([k, v]) => v.includes(s.values[k]))), c.label)),
-    figure(`${count((s) => s.reviewed_by)} von ${all.length}`, "Factsheets geprüft"),
-    figure(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, "vollständig bewertet"),
-  ].join("");
+    figure(`${count((s) => s.reviewed)} von ${all.length}`, "Factsheets geprüft"),
+    reads("area.vcio") && figure(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, "vollständig bewertet"),
+  ].filter(Boolean).join("");
 }
 
 function risks(all) {
@@ -25,8 +25,8 @@ function risks(all) {
 
 function matrix(all) {
   const { model } = state.schema.vcio;
-  $("r-head").innerHTML = `<tr><th>KI-Anwendung</th><th>Einstufung KI-VO</th>${model.map((v) => `<th>${esc(v.title)}</th>`).join("")}<th>Bearbeitet</th></tr>`;
-  $("r-rows").innerHTML = all.map((s) => `<tr><td class="nowrap">${link(s)}</td><td>${riskTag(resultOf(s), resultLabel(s))}</td>
+  $("r-head").innerHTML = `<tr><th>KI-Anwendung</th>${classified() ? "<th>Einstufung KI-VO</th>" : ""}${model.map((v) => `<th>${esc(v.title)}</th>`).join("")}<th>Bearbeitet</th></tr>`;
+  $("r-rows").innerHTML = all.map((s) => `<tr><td class="nowrap">${link(s)}</td>${classified() ? `<td>${riskTag(resultOf(s), resultLabel(s))}</td>` : ""}
     ${model.map((v) => `<td title="${esc(v.criteria.map((c) => `${c.id} ${c.title}: ${s.vcio.criteria[c.id].level || "nicht bewertet"}`).join("\n"))}">${levelTag(s.vcio.values[v.id].level)}</td>`).join("")}
     <td class="nowrap">${s.vcio.done} von ${s.vcio.total}</td></tr>`).join("");
 }
@@ -34,19 +34,20 @@ function matrix(all) {
 /** Handlungsbedarf, das Wichtigste zuerst. Zeilen ohne Treffer entfallen. */
 function actions(all) {
   const weak = (s) => Object.values(s.vcio.values).some((v) => v.level === "F" || v.level === "G");
-  return [
-    ["Als verboten eingestuft, Einsatz klären", (s) => resultOf(s) === "verboten"],
-    ["Hochrisiko, Pflichten der KI-Verordnung umsetzen", (s) => resultOf(s) === "hoch"],
-    ["Stufe F oder G in mindestens einem Wert", weak],
-    ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen"],
-    ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion],
-    ["KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki")],
-    ["Factsheet noch nicht geprüft", (s) => !s.reviewed_by],
-    ["Bewertung nach VDE SPEC 90012 unvollständig", (s) => s.vcio.done < s.vcio.total],
-    ["Risikokatalog noch nicht vollständig geprüft", (s) => s.risks.done < s.risks.total],
-    ["Testdatensatz fehlt", (s) => !s.test_datasets && !bought(s)],
-    ["SBOM fehlt", (s) => !s.packages && !bought(s)],
-  ].map(([label, test]) => [label, all.filter(test)]).filter(([, hit]) => hit.length)
+  const legal = classified(), vcio = reads("area.vcio");
+  return [       // [Text, Prüfung, darf die Rolle das sehen?]
+    ["Als verboten eingestuft, Einsatz klären", (s) => resultOf(s) === "verboten", legal],
+    ["Hochrisiko, Pflichten der KI-Verordnung umsetzen", (s) => resultOf(s) === "hoch", legal],
+    ["Stufe F oder G in mindestens einem Wert", weak, vcio],
+    ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen", legal],
+    ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion, legal],
+    ["KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki"), true],
+    ["Factsheet noch nicht geprüft", (s) => !s.reviewed, true],
+    ["Bewertung nach VDE SPEC 90012 unvollständig", (s) => s.vcio.done < s.vcio.total, vcio],
+    ["Risikokatalog noch nicht vollständig geprüft", (s) => s.risks.done < s.risks.total, reads("area.risks")],
+    ["Testdatensatz fehlt", (s) => !s.test_datasets && !bought(s), state.schema.dataset_fields.length > 0],
+    ["SBOM fehlt", (s) => !s.packages && !bought(s), reads("area.sbom")],
+  ].filter(([, , allowed]) => allowed).map(([label, test]) => [label, all.filter(test)]).filter(([, hit]) => hit.length)
     .map(([label, hit]) => `<li><strong>${esc(label)}</strong> (${hit.length})<span class="sub">${hit.map(link).join(", ")}</span></li>`).join("");
 }
 
@@ -65,8 +66,9 @@ export function openReport() {
   $("r-figures").innerHTML = figures(all);
   $("r-risks").innerHTML = risks(all);
   document.querySelectorAll("#r-risks [data-share]").forEach((bar) => { bar.style.width = `${bar.dataset.share}%`; });
-  matrix(all);
-  catalog();
+  $("r-classes").hidden = !classified();
+  if (reads("area.vcio")) matrix(all);
+  if (reads("area.risks")) catalog();
   $("r-actions").innerHTML = actions(all) || "<li>Nichts offen.</li>";
   $("report").hidden = false;
 }

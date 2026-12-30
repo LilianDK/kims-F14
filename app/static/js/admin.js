@@ -1,7 +1,9 @@
-// Verwaltung, nur für Admins: Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog
+// Verwaltung: Rollen und Rechte (access.js), Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
+import { openAccess } from "./access.js";
 import { openCatalog } from "./risks.js";
+import { reads, state } from "./state.js";
 
 let prompt = null, dirty = false;
 
@@ -19,11 +21,12 @@ function render() {
 }
 
 export async function openAdmin() {
-  prompt = await api.prompt();
+  if (reads("admin.prompt")) prompt = await api.prompt();
+  if (state.user.admin) await openAccess();
   $("prompt-msg").textContent = "";
   $("admin").hidden = false;
-  render();
-  openCatalog();
+  if (prompt) render();
+  if (reads("admin.catalog")) openCatalog();
 }
 
 export function initAdmin() {

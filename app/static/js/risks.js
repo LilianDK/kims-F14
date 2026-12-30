@@ -1,12 +1,12 @@
 // Risikokatalog: Übersicht in der Verwaltung und Prüfung auf der Detailseite
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { edits, state } from "./state.js";
 
 let system = null, dirty = false;
 
 export const allRisks = () => state.schema.risks.catalog.flatMap((c) => c.risks);
-export const affected = (id) => state.systems.filter((s) => s.risks.applies.includes(id));
+export const affected = (id) => state.systems.filter((s) => s.risks?.applies.includes(id));
 export const risksDirty = () => dirty;
 export const discardRisks = () => { dirty = false; };
 
@@ -16,7 +16,7 @@ const texts = (r) => `<p>${esc(r.text)}</p>`;
 // ---------- Katalog in der Verwaltung ----------
 export function openCatalog() {
   if (!$("k-group").options.length) $("k-group").innerHTML = '<option value="">Alle Risikogruppen</option>' + state.schema.risks.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("");
-  const done = state.systems.filter((s) => s.risks.done === s.risks.total).length;
+  const done = state.systems.filter((s) => s.risks && s.risks.done === s.risks.total).length;
   $("k-state").textContent = `${done} von ${state.systems.length} KI-Anwendungen vollständig geprüft.`;
   $("k-table").querySelectorAll("tbody").forEach((body) => body.remove());
   const row = (r) => {
@@ -50,6 +50,7 @@ export function renderRisks(current) {
       <span class="sub">${count(Boolean)} von ${c.risks.length} geprüft, ${count((s) => s === "ja")} zutreffend</span></summary>${c.risks.map((r) => entry(r, entries[r.id])).join("")}</details>`;
   };
   $("risk-list").innerHTML = state.schema.risks.groups.map((g) => `<h3 lang="en">${esc(g.title)}</h3>${categories(g).map(category).join("") || '<p class="hint">Noch keine Risiken in dieser Gruppe.</p>'}`).join("");
+  if (!edits("area.risks")) $("risk-list").querySelectorAll("select, input").forEach((c) => { c.disabled = true; });
 }
 
 export function initRisks(accept) {

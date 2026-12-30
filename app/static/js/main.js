@@ -1,13 +1,14 @@
 // Einstieg: Anmeldung prüfen, Liste und Detailseite verdrahten. Die Adresse #<Kennung> öffnet eine Anwendung.
 import { $, errorHtml, esc } from "./dom.js";
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { edits, reads, state } from "./state.js";
 import { initTheme } from "./theme.js";
 import { initNotes } from "./notes.js";
 import { initList, renderList } from "./list.js";
 import { discard, hasUnsaved, initDetail, openDetail } from "./detail.js";
 import { initPackages, openPackages } from "./packages.js";
 import { initReport, openReport } from "./report.js";
+import { discardAccess, accessDirty, initAccess } from "./access.js";
 import { discardPrompt, initAdmin, openAdmin, promptDirty } from "./admin.js";
 import { fieldsHtml, readFields } from "./fields.js";
 
@@ -16,6 +17,10 @@ function upsert(system) {
   if (i < 0) state.systems.push(system); else state.systems[i] = system;
 }
 
+const ADMIN = ["admin.prompt", "admin.catalog"];
+const mayAdmin = () => state.user.admin || ADMIN.some(reads);
+const ALLOWED = { pakete: () => reads("area.sbom"), report: () => reads("area.report"), verwaltung: mayAdmin };
+const unsaved = () => hasUnsaved() || promptDirty() || accessDirty();
 const VIEWS = { pakete: "packages", report: "report", verwaltung: "admin" };   // Adresse und Abschnitt der Seite
 const current = (id, on) => { if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current"); };
 /** Titel des Fensters und Fokus auf die Überschrift, damit auch ein Screenreader den Seitenwechsel meldet */
@@ -30,7 +35,7 @@ async function route() {
   const id = location.hash.slice(1);
   if (id === "inhalt") { history.replaceState(null, "", `#${shownHash}`); $("inhalt").focus(); return; }     // Sprunglink
   if (id === shownHash) return;
-  if (hasUnsaved() || promptDirty()) {              // zurück auf die Seite, erst entscheiden lassen
+  if (unsaved()) {              // zurück auf die Seite, erst entscheiden lassen
     history.replaceState(null, "", `#${shownHash}`);
     $("leave").dataset.target = id;
     $("leave").showModal();
@@ -47,11 +52,12 @@ async function route() {
   $("page-msg").textContent = "";
   if (!id) { renderList(); announce(true); return; }
   try {
+    if (ALLOWED[id] && !ALLOWED[id]()) throw new Error(`Diese Ansicht darf die Rolle „${state.user.role}“ nicht sehen.`);
     await (id === "pakete" ? openPackages() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : openDetail(id));
     scrollTo(0, 0);
     announce(true);
   } catch (err) {
-    $("page-msg").innerHTML = `${errorHtml(err.message)} <a href="#">Zur Liste</a>`;
+    $("page-msg").innerHTML = `<h1>Nicht verfügbar</h1>${errorHtml(err.message)} <a href="#">Zur Liste</a>`;
   }
 }
 
@@ -79,7 +85,16 @@ function initNew() {
 
 function initLeave() {
   $("leave-stay").addEventListener("click", () => $("leave").close());
-  $("leave-go").addEventListener("click", () => { discard(); discardPrompt(); $("leave").close(); location.hash = $("leave").dataset.target; });
+  $("leave-go").addEventListener("click", () => { discard(); discardPrompt(); discardAccess(); $("leave").close(); location.hash = $("leave").dataset.target; });
+}
+
+/** Nur auf dem eigenen Rechner: mit einer anderen Rolle schauen. Im Betrieb liefert der Server keine Rollen dafür. */
+function initLocalRole() {
+  const roles = state.user.local_roles, select = $("local-role-select");
+  $("local-role").hidden = !roles.length;
+  select.innerHTML = roles.map((r) => `<option value="${esc(r.id)}" ${r.id === state.user.role_id ? "selected" : ""}>${esc(r.name)}</option>`).join("");
+  if (roles.length) $("user-name").textContent = state.user.name;
+  select.addEventListener("change", async () => { await api.localRole(select.value); location.reload(); });
 }
 
 async function start() {
@@ -93,20 +108,24 @@ async function start() {
     return;
   }
   [state.schema, state.systems] = await Promise.all([api.schema(), api.systems()]);
-  $("user-name").textContent = state.user.name + (state.user.admin ? " (admin)" : "");
+  $("user-name").textContent = `${state.user.name} (${state.user.role})`;
+  document.querySelectorAll("[data-can]").forEach((el) => { el.hidden = !reads(el.dataset.can); });
+  document.querySelectorAll("[data-can-edit]").forEach((el) => { el.hidden = !edits(el.dataset.canEdit); });
+  initLocalRole();
   $("notes-open").hidden = $("nav").hidden = false;
   initList();
   initPackages();
   initReport();
   initAdmin();
-  $("nav-admin").hidden = !state.user.admin;
+  initAccess();
+  $("nav-admin").hidden = !mayAdmin();
   initDetail(upsert, (id) => { state.systems = state.systems.filter((s) => s.id !== id); location.hash = ""; });
   initNew();
   initLeave();
   renderList();
   $("list").hidden = false;
   addEventListener("hashchange", route);
-  addEventListener("beforeunload", (e) => { if (hasUnsaved() || promptDirty()) e.preventDefault(); });
+  addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
   await route();
   announce(false);
 }

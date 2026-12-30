@@ -22,11 +22,12 @@
   </div>
   <nav id="nav" class="nav" aria-label="Ansichten" hidden>
     <a id="nav-list" href="#" aria-current="page">KI-Anwendungen</a>
-    <a id="nav-packages" href="#pakete">Pakete</a>
-    <a id="nav-report" href="#report">Management-Report</a>
+    <a id="nav-packages" data-can="area.sbom" href="#pakete">Pakete</a>
+    <a id="nav-report" data-can="area.report" href="#report">Management-Report</a>
     <a id="nav-admin" href="#verwaltung" hidden>Verwaltung</a>
   </nav>
   <div class="top-actions">
+    <label id="local-role" class="local-role" hidden>Ansicht als <select id="local-role-select" class="input"></select></label>
     <span id="user-name"></span>
     <a id="portal-link" href="/">Portal</a>
     <button id="theme-toggle" class="ghost" type="button" title="Farbmodus wechseln"></button>
@@ -94,8 +95,8 @@
     <div class="results-head">
       <div class="count" role="status"><strong id="count">0</strong> KI-Anwendungen</div>
       <span class="spacer"></span>
-      <a class="button" href="api/export" download>Excel exportieren</a>
-      <button id="new-open" class="primary" type="button">+ Neue KI-Anwendung</button>
+      <a class="button" href="api/export" data-can="action.export" download>Excel exportieren</a>
+      <button id="new-open" data-can="action.create" class="primary" type="button">+ Neue KI-Anwendung</button>
     </div>
     <div class="filters">
       <input id="search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Liste durchsuchen">
@@ -118,18 +119,18 @@
       <a id="r-source" target="_blank" rel="noopener"></a>. Einstufungen in Entwürfen sind ungeprüft.</p>
   </div>
   <div id="r-figures" class="figures"></div>
-  <section class="panel">
-    <div class="results-head"><h2>Vertrauenswürdigkeit je KI-Anwendung</h2><span class="spacer"></span><button id="r-print" class="secondary" type="button">Drucken oder als PDF sichern</button></div>
+  <section class="panel" data-can="area.vcio">
+    <div class="results-head"><h2>Vertrauenswürdigkeit je KI-Anwendung</h2><span class="spacer"></span><button id="r-print" data-can="action.export" class="secondary" type="button">Drucken oder als PDF sichern</button></div>
     <p class="hint">A ist die beste, G die schlechteste Stufe. Ein Wert erscheint erst, wenn alle seine anwendbaren Indikatoren bewertet sind. Die Spezifikation stellt keine Mindestanforderungen.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Bewertung je KI-Anwendung"><table class="report-table"><thead id="r-head"></thead><tbody id="r-rows"></tbody></table></div>
   </section>
-  <section class="panel">
+  <section class="panel" data-can="area.risks">
     <h2>Zutreffende Risiken</h2>
     <p id="r-risk-empty" class="hint">Bisher ist bei keiner KI-Anwendung ein Risiko aus dem Katalog als zutreffend eingetragen.</p>
     <div id="r-risk-table" class="table-wrap" tabindex="0" role="region" aria-label="Zutreffende Risiken"><table class="risk-catalog"><thead><tr><th>ID</th><th>Risiko</th><th>Betroffen</th><th>KI-Anwendungen</th></tr></thead><tbody id="r-risk-rows"></tbody></table></div>
   </section>
   <div class="columns">
-    <section class="panel"><h2>Einstufung nach KI-Verordnung</h2><table class="risk-table"><tbody id="r-risks"></tbody></table></section>
+    <section id="r-classes" class="panel"><h2>Einstufung nach KI-Verordnung</h2><table class="risk-table"><tbody id="r-risks"></tbody></table></section>
     <section class="panel"><h2>Handlungsbedarf</h2><ol id="r-actions" class="history"></ol></section>
   </div>
 </div>
@@ -172,9 +173,23 @@
 <div id="admin" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Verwaltung</h1>
-    <p class="lead">Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog. Sichtbar nur für Admins.</p>
+    <p class="lead">Rollen und Rechte, Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog.</p>
   </div>
-  <form id="prompt-form" class="panel">
+  <section id="access-panel" class="panel" hidden>
+    <div class="results-head"><h2>Personen</h2><span class="spacer"></span></div>
+    <p class="hint">Wer sich im Portal anmeldet, erscheint hier mit der Rolle <span id="ac-default"></span>. Admin wird man nur im Portal. Namen müssen genau so lauten wie im Portal.</p>
+    <div id="ac-people"></div>
+    <form id="ac-person-form" class="inline-form"><label for="ac-person">Person vorab eintragen</label><input id="ac-person" class="input" maxlength="200" required><button class="secondary" type="submit">Hinzufügen</button></form>
+    <div class="results-head access-head"><h2>Rollen und Rechte</h2><span class="spacer"></span>
+      <button id="ac-discard" class="ghost" type="button" hidden>Verwerfen</button><button id="ac-save" class="primary" type="button" hidden>Änderungen speichern</button></div>
+    <p class="hint">Ohne Eintrag besteht kein Zugriff, auch bei neuen Feldern. Die Auswahl in einer Gruppenzeile setzt alle Rechte darunter. Der Server prüft jede Anfrage gegen diese Tabelle.</p>
+    <div id="ac-msg" class="msg" role="status"></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Rechte je Rolle"><table id="ac-table" class="access-table"></table></div>
+    <form id="ac-role-form" class="inline-form"><label for="ac-role">Neue Rolle</label><input id="ac-role" class="input" maxlength="60" required>
+      <label for="ac-copy">Rechte übernehmen von</label><select id="ac-copy" class="input"></select><button class="secondary" type="submit">Rolle anlegen</button></form>
+    <details><summary>Protokoll der Änderungen</summary><ol id="ac-log" class="history"></ol></details>
+  </section>
+  <form id="prompt-form" class="panel" data-can="admin.prompt">
     <h2><label for="prompt-text">Prompt</label></h2>
     <p class="hint">Sprachmodell: <span id="prompt-model"></span></p>
     <textarea id="prompt-text" class="input" rows="20" maxlength="20000" required></textarea>
@@ -188,7 +203,7 @@
     <h3>Frühere Versionen</h3>
     <div id="prompt-versions" class="plain"></div>
   </form>
-  <section class="panel">
+  <section class="panel" data-can="admin.catalog">
     <div class="results-head"><h2>Risikokatalog</h2><span class="spacer"></span><select id="k-group" class="input auto" aria-label="Nach Risikogruppe filtern"></select></div>
     <p class="hint">Kennung, Titel und Originaltext stammen aus der genannten Quelle. Die deutschen Texte sind ein ungeprüfter Vorschlag. Welche Risiken zutreffen, steht bei der einzelnen KI-Anwendung. <span id="k-state"></span></p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Risikokatalog">
@@ -206,7 +221,7 @@
   <div class="columns">
     <form id="sheet" class="panel">
       <div class="results-head"><h2>Factsheet</h2><span class="spacer"></span>
-        <a id="detail-export" class="button" href="#" download>Als Markdown exportieren</a></div>
+        <a id="detail-export" data-can="action.export" class="button" href="#" download>Als Markdown exportieren</a></div>
       <div id="sheet-fields"></div>
       <div class="sheet-foot">
         <div id="sheet-msg" class="msg" role="status"></div>
@@ -215,34 +230,34 @@
           <button id="remove-cancel" class="ghost" type="button">Abbrechen</button></div>
         <div class="panel-foot"><button id="remove" class="ghost" type="button">Löschen</button><span class="spacer"></span>
           <button id="review" class="secondary" type="button">Als geprüft kennzeichnen</button>
-          <button class="primary" type="submit">Speichern</button></div>
+          <button id="sheet-save" class="primary" type="submit">Speichern</button></div>
       </div>
     </form>
     <div class="side">
-      <section class="panel">
+      <section id="ds-panel" class="panel">
         <div class="results-head"><h2>Datensätze</h2><span class="spacer"></span>
-          <button id="ds-add" class="secondary" type="button">+ Testdatensatz</button></div>
+          <button id="ds-add" data-can-edit="dataset.dataset_name" class="secondary" type="button">+ Testdatensatz</button></div>
         <div id="datasets"></div>
       </section>
-      <section class="panel">
+      <section class="panel" data-can="area.sbom">
         <div class="results-head"><h2>SBOM</h2><span class="spacer"></span><a href="#pakete">Zur Paketansicht</a>
-          <button id="sbom-add" class="secondary" type="button">SBOM hochladen</button></div>
+          <button id="sbom-add" data-can-edit="area.sbom" class="secondary" type="button">SBOM hochladen</button></div>
         <input id="sbom-file" type="file" accept=".json,application/json" multiple hidden>
         <div id="sbom-msg" class="msg" role="status"></div>
         <div id="sboms" class="ds"></div>
-        <p class="hint">CycloneDX oder SPDX als JSON. Eine Datei mit gleichem Namen ersetzt die ältere.</p>
+        <p class="hint" data-can-edit="area.sbom">CycloneDX oder SPDX als JSON. Eine Datei mit gleichem Namen ersetzt die ältere.</p>
       </section>
-      <section class="panel">
+      <section class="panel" data-can="area.risks">
         <div class="results-head"><h2>Risiken</h2></div>
         <p class="hint">Je Risiko angeben, ob es auf diese Anwendung zutrifft. Die deutschen Texte sind ein ungeprüfter Vorschlag.</p>
         <form id="risk-form">
           <div id="risk-list" class="folds"></div>
           <p id="risk-state" class="hint"></p>
           <div id="risk-msg" class="msg" role="status"></div>
-          <div class="panel-foot"><button class="primary" type="submit">Risiken speichern</button></div>
+          <div class="panel-foot" data-can-edit="area.risks"><button class="primary" type="submit">Risiken speichern</button></div>
         </form>
       </section>
-      <section class="panel">
+      <section class="panel" data-can="area.vcio">
         <h2>Bewertung für den Management-Report</h2>
         <p class="hint">Je Indikator eine Stufe von A (am besten) bis G. Was die Stufen verlangen, steht in der <a id="vcio-source" target="_blank" rel="noopener"></a>.
           Bei mehreren Modellen oder Datensätzen zählt die schlechteste Stufe.</p>
@@ -250,10 +265,10 @@
           <div id="vcio" class="folds"></div>
           <p id="vcio-state" class="hint"></p>
           <div id="vcio-msg" class="msg" role="status"></div>
-          <div class="panel-foot"><button class="primary" type="submit">Bewertung speichern</button></div>
+          <div class="panel-foot" data-can-edit="area.vcio"><button class="primary" type="submit">Bewertung speichern</button></div>
         </form>
       </section>
-      <section class="panel">
+      <section id="doc-panel" class="panel">
         <h2>Dokumentation</h2>
         <div id="chapters" class="chapters"></div>
         <form id="chapter-form">
@@ -265,11 +280,11 @@
           <div id="chapter-msg" class="msg" role="status"></div>
           <div class="panel-foot"><button id="chapter-versions" class="ghost" type="button">Frühere Versionen</button><span class="spacer"></span>
             <button id="chapter-reset" class="ghost" type="button">Verwerfen</button>
-            <button class="primary" type="submit">Kapitel speichern</button></div>
+            <button id="chapter-save" class="primary" type="submit">Kapitel speichern</button></div>
         </form>
         <div id="chapter-old"></div>
       </section>
-      <section class="panel"><h2>Verlauf</h2><ol id="history" class="history"></ol></section>
+      <section class="panel" data-can="area.history"><h2>Verlauf</h2><ol id="history" class="history"></ol></section>
     </div>
   </div>
 </div>

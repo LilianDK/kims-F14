@@ -1,0 +1,379 @@
+"""Rollen und Rechte bis auf Feldebene (RBAC).
+
+Jede Rolle hat je Feld, Ansicht und Aktion ein Recht. Was nicht erlaubt ist, ist gesperrt, auch neue Felder und Ansichten.
+Durchgesetzt wird hier auf dem Server: view() baut jede Antwort nur aus erlaubten Teilen auf, need() prüft jede Änderung.
+Die Oberfläche blendet nur aus, was ohnehin nicht ankommt.
+
+Admin kommt aus dem Portal und darf alles, die Rolle ist fest. Einzige Ausnahme ist der Export, der auch hier einzeln erlaubt wird.
+Alle anderen Rollen ordnet ein Admin in der Verwaltung zu. Wer keine hat, bekommt DEFAULT_ROLE.
+Rollen mit scope "own" sehen nur Anwendungen, denen die Person zugeordnet ist.
+"""
+import json
+import re
+import uuid
+from contextlib import closing
+from dataclasses import dataclass, field
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request
+
+import config
+import criteria
+import datasets
+import inventory
+import schema
+from portal import User, current_user
+
+ADMIN, DEFAULT_ROLE = "admin", "guest"
+LOCAL_COOKIE = "kims_local_role"        # nur mit LOCAL_USER: Rolle zum Ausprobieren
+LEVELS = {"rw": ["", "read", "edit"], "r": ["", "read"], "yes": ["", "yes"]}
+SCOPES = {"all": "alle Anwendungen", "own": "nur zugeordnete"}
+
+
+def _resources() -> list[dict]:
+    """Alles, wofür es ein Recht gibt, in der Reihenfolge der Matrix."""
+    rows = []
+
+    def add(group, key, label, kind="rw", least="", hint=""):
+        rows.append({"id": key, "group": group, "label": label, "levels": LEVELS[kind], "least": least, "hint": hint})
+    for f in schema.FIELDS:
+        add("Factsheet", f"field.{f['key']}", schema.title(f), "r" if f["key"] == "eu_ai" else "rw", "read" if f["key"] == "name" else "",
+            "Ergibt sich aus den Merkmalen." if f["key"] == "eu_ai" else "")
+    for f in schema.CRITERIA_FIELDS:
+        add("Merkmale nach Art. 3 Nr. 1 KI-VO", f"field.{f['key']}", f["label"])
+    for f in datasets.FIELDS:
+        add("Datensätze", f"dataset.{f['key']}", f["label"], hint="Bearbeiten erlaubt auch Anlegen und Löschen von Datensätzen." if f["key"] == "dataset_name" else "")
+    add("Ansichten", "area.risks", "Risiken der Anwendung")
+    add("Ansichten", "area.vcio", "Bewertung nach VDE SPEC 90012")
+    add("Ansichten", "area.sbom", "SBOM und Paketgraph")
+    add("Ansichten", "area.report", "Management-Report", "r", hint="Zeigt nur, was die Rolle auch sonst lesen darf.")
+    add("Ansichten", "area.history", "Verlauf und wer zuletzt geändert oder geprüft hat", "r")
+    for c in schema.CHAPTERS:
+        add("Dokumentation", f"chapter.{c['id']}", f"{c['id']} {c['title']}")
+    for key, label in [("create", "Neue KI-Anwendung anlegen"), ("delete", "KI-Anwendung löschen"), ("review", "Als geprüft kennzeichnen"),
+                       ("generate", "Texte von der KI erzeugen lassen"), ("confirm", "KI-Texte bestätigen"), ("export", "Exportieren (Excel, Markdown, Druck)")]:
+        add("Aktionen", f"action.{key}", label, "yes")
+    add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
+    add("Schnittstellen", "interface.evaluation", "Evaluation (MLflow)", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
+    add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
+    add("Verwaltung", "admin.catalog", "Risikokatalog sehen und Additional Risks pflegen", "yes")
+    return rows
+
+
+RESOURCES = _resources()
+BY_ID = {r["id"]: r for r in RESOURCES}
+EXPORT = "action.export"
+
+TABLES = """
+    CREATE TABLE IF NOT EXISTS roles (
+        id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, scope TEXT NOT NULL, rights TEXT NOT NULL, revision INTEGER NOT NULL, position INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS people (name TEXT PRIMARY KEY, role_id TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS members (
+        system_id TEXT NOT NULL REFERENCES systems (id) ON DELETE CASCADE, name TEXT NOT NULL, PRIMARY KEY (system_id, name));
+    CREATE TABLE IF NOT EXISTS access_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, user TEXT NOT NULL, detail TEXT NOT NULL);
+"""
+
+# ---------- Startrechte, danach zählt nur die Datenbank ----------
+_CRITERIA = [f["key"] for f in schema.CRITERIA_FIELDS]
+_PURPOSE = ["sourcing", "provider", "domain", "goal", "capability", "stakeholder", "misuse", "states", "certification"]
+_LEGAL = ["safety", "safety_reason", "exclusion", "exclusion_reason", "iso", "iso_reason", "risk", "risk_reason", *_CRITERIA]
+
+
+def _start() -> list[tuple[str, str, str, dict]]:
+    def fields(level, keys):
+        return {f"field.{k}": level for k in keys}
+
+    def chapters(level, ids):
+        return {f"chapter.{i}": level for i in ids}
+
+    def yes(*keys):
+        return dict.fromkeys(keys, "yes")
+    all_fields = fields("read", schema.LIMITS)
+    meta = {f"dataset.{f['key']}": "read" for f in datasets.FIELDS if f["key"] != "location"}      # Ablageort (S3) nur für Developer
+    look = {"area.risks": "read", "area.vcio": "read", "area.report": "read", "area.history": "read"}
+    design, first = ["D1", "D2", "D3", "D4"], ["A1", "A2", "A3", "A4", "A5"]
+    ai = yes("action.generate", "action.confirm")
+    return [
+        (ADMIN, "Admin", "all", {}),
+        ("business-owner", "Business Owner", "own", {**all_fields, **fields("edit", ["name", *_PURPOSE, *_LEGAL]), **meta, **look, "area.risks": "edit", "area.vcio": "edit",
+                                                     **chapters("read", [*first, "B1", "E", "Z"]), **chapters("edit", ["A2", "A3", "A5"]), **ai, **yes("action.create")}),
+        ("architect", "Architect", "all", {**all_fields, **fields("edit", ["version", "docsi"]), **meta, **look, "area.sbom": "edit",
+                                           **chapters("read", schema.CHAPTER_IDS), **chapters("edit", ["A4", *design]), **yes(EXPORT)}),
+        ("developer", "Developer", "own", {**all_fields, **fields("edit", ["version", "docsi", "source"]), **{f"dataset.{f['key']}": "edit" for f in datasets.FIELDS}, **look,
+                                           "area.sbom": "edit", **chapters("read", schema.CHAPTER_IDS), **chapters("edit", ["A4", "B1", "B2", *design, "E", "Z"]),
+                                           **yes(EXPORT, "interface.data", "interface.evaluation")}),
+        ("risk-manager", "Risk Manager", "all", {**all_fields, **fields("edit", _LEGAL), **meta, **look, "area.risks": "edit", "area.sbom": "read",
+                                                 **chapters("read", schema.CHAPTER_IDS), **chapters("edit", ["A2", "A3"]), **ai, **yes(EXPORT, "admin.catalog")}),
+        ("auditor", "Auditor", "all", {**{k: v for k, v in all_fields.items() if k != "field.source"}, **meta, **look, **chapters("read", ["A1", "A2", "A3", "A5"]), **yes("action.review")}),
+        (DEFAULT_ROLE, "just another dude", "all", fields("read", ["name", "sourcing", "version", "domain", "goal"])),
+    ]
+
+
+def init() -> None:
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        db.executescript(TABLES)
+        if not db.execute("SELECT 1 FROM roles").fetchone():
+            for position, (role_id, name, scope, rights) in enumerate(_start()):
+                db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, scope, json.dumps(_clean(rights, role_id)), position))
+
+
+def _clean(rights: dict, role_id: str) -> dict:
+    """Nur bekannte Rechte mit gültiger Stufe. Beim Admin zählt nur der Export, alles andere steht fest."""
+    unknown = rights.keys() - BY_ID.keys()
+    if unknown or any(v not in BY_ID[k]["levels"] for k, v in rights.items()):
+        raise inventory.Invalid("Unbekanntes Recht.")
+    if role_id == ADMIN:
+        return {EXPORT: "yes"} if rights.get(EXPORT) else {}
+    return {k: rights.get(k) or r["least"] for k, r in BY_ID.items() if rights.get(k) or r["least"]}
+
+
+# ---------- Rechte einer Person ----------
+@dataclass(frozen=True)
+class Access:
+    name: str
+    role_id: str
+    role: str
+    rights: dict = field(hash=False)
+    scope: str = "all"
+    own: frozenset = frozenset()
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role_id == ADMIN
+
+    def level(self, key: str) -> str:
+        if self.is_admin and key != EXPORT:
+            return BY_ID[key]["levels"][-1]
+        return self.rights.get(key, "") if key in BY_ID else ""
+
+    def reads(self, key: str) -> bool:
+        return bool(self.level(key))
+
+    def edits(self, key: str) -> bool:
+        return self.level(key) in ("edit", "yes")
+
+    def need(self, *keys: str) -> None:
+        """Ändern, Auslösen oder Betreten: ohne Recht Schluss, bevor etwas gelesen oder geschrieben wird."""
+        if not all(k in BY_ID and self.edits(k) for k in keys):
+            raise HTTPException(403, f"Das darf die Rolle „{self.role}“ nicht.")
+
+    def need_read(self, key: str) -> None:
+        if not (key in BY_ID and self.reads(key)):
+            raise HTTPException(403, f"Das darf die Rolle „{self.role}“ nicht sehen.")
+
+    def covers(self, system_id: str) -> bool:
+        return self.scope == "all" or system_id in self.own
+
+    def enter(self, system_id: str) -> None:
+        """Fremde Anwendungen sind für Rollen mit scope "own" nicht vorhanden, auch nicht über die direkte Adresse."""
+        if not self.covers(system_id):
+            raise inventory.NotFound("Diese KI-Anwendung gibt es nicht.")
+
+    def fields(self) -> list[str]:
+        return [k for k in schema.LIMITS if self.reads(f"field.{k}")]
+
+    def dataset_fields(self) -> list[str]:
+        return [k for k in datasets.LIMITS if self.reads(f"dataset.{k}")]
+
+
+def _load(name: str, role_id: str | None) -> Access:
+    with closing(inventory._connect()) as db:
+        if role_id is None:
+            person = db.execute("SELECT role_id FROM people WHERE name = ?", (name,)).fetchone()
+            role_id = person["role_id"] if person else DEFAULT_ROLE
+        role = db.execute("SELECT * FROM roles WHERE id = ?", (role_id,)).fetchone() or db.execute("SELECT * FROM roles WHERE id = ?", (DEFAULT_ROLE,)).fetchone()
+        own = frozenset(r["system_id"] for r in db.execute("SELECT system_id FROM members WHERE name = ?", (name,)))
+    return Access(name, role["id"], role["name"], json.loads(role["rights"]), role["scope"], own)
+
+
+def current_access(request: Request, user: Annotated[User, Depends(current_user)]) -> Access:
+    if config.LOCAL_USER and user.is_admin:
+        return _load(user.name, request.cookies.get(LOCAL_COOKIE) or ADMIN)
+    return _load(user.name, ADMIN if user.is_admin else None)
+
+
+def remember(name: str) -> None:
+    """Wer sich anmeldet, steht danach in der Verwaltung zur Auswahl."""
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        db.execute("INSERT OR IGNORE INTO people VALUES (?, ?)", (name, DEFAULT_ROLE))
+
+
+# ---------- Antworten: nur erlaubte Teile übernehmen ----------
+_LABELS = {f["label"]: f["key"] for f in schema.ALL_FIELDS}
+
+
+def _history(a: Access, entry: dict) -> dict | None:
+    """Einträge im Verlauf nennen Felder und teils Werte. Übrig bleibt, was die Rolle auch an der Stelle selbst lesen darf."""
+    action, detail = entry["action"], entry["detail"]
+    if a.is_admin or action in ("Angelegt", "Factsheet geprüft"):
+        return entry
+    if action == "Factsheet geändert":
+        labels = [x for x in detail.split(", ") if x in _LABELS and a.reads(f"field.{_LABELS[x]}")]
+        return {**entry, "detail": ", ".join(labels)} if labels else None
+    if action in ("Von KI erzeugt", "Von Hand bestätigt"):
+        needed = [f"field.{k}" for k in (*_CRITERIA, "risk")]
+    elif action == "Dokumentation geändert":
+        needed = [f"chapter.{detail.split(',')[0]}"]
+    elif action.startswith("Datensatz "):
+        needed = ["dataset.dataset_name"]
+    elif action.startswith("SBOM "):
+        needed = ["area.sbom"]
+    else:
+        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"]}.get(action)
+    return entry if needed and all(a.reads(k) for k in needed) else None
+
+
+def _dataset(a: Access, d: dict) -> dict:
+    keys = a.dataset_fields()
+    values = {k: d["values"][k] for k in keys}
+    return {**{k: d[k] for k in ("id", "number", "role", "test_id", "revision")}, "values": values,
+            "filled": sum(bool(values.get(f["key"])) for f in datasets.PROFILE)}
+
+
+def view(a: Access, s: dict) -> dict:
+    """Eine KI-Anwendung so, wie die Rolle sie sehen darf. Baut die Antwort neu auf: Unbekanntes kommt nie mit."""
+    keys = a.fields()
+    out = {**{k: s[k] for k in ("id", "number", "revision", "changed_at")}, "reviewed": bool(s["reviewed_by"]),
+           "values": {k: s["values"][k] for k in keys}, "open": [k for k in s["open"] if k in keys], "chapters": [c for c in s["chapters"] if a.reads(f"chapter.{c}")]}
+    states = all(i in keys for i in criteria.IDS)
+    full = states and all(f"{i}_reason" in keys for i in criteria.IDS)
+    out["criteria"] = {"conclusion": s["criteria"]["conclusion"] if states else "", "report": s["criteria"]["report"] if full else "",
+                       "origins": {i: o for i, o in s["criteria"]["origins"].items() if f"{i}_reason" in keys}}
+    if a.dataset_fields():
+        out["test_datasets"] = s["test_datasets"]
+    if a.reads("area.history"):
+        out |= {k: s[k] for k in ("reviewed_by", "reviewed_at", "updated_by", "updated_at")}
+    for area, parts in {"area.sbom": ("packages", "sboms"), "area.vcio": ("vcio", "assessment"), "area.risks": ("risks", "risk_check")}.items():
+        if a.reads(area):
+            out |= {k: s[k] for k in parts if k in s}
+    if "history" in s:      # Einzelansicht
+        out["history"] = [h for h in (_history(a, e) for e in s["history"]) if h] if a.reads("area.history") else []
+        out["datasets"] = [_dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
+        out["documentation"] = {c: d for c, d in s["documentation"].items() if a.reads(f"chapter.{c}")}
+    return out
+
+
+def packages(a: Access, found: list[dict]) -> list[dict]:
+    if a.scope == "all":
+        return found
+    result = []
+    for p in found:
+        versions = {v: mine for v, ids in p["versions"].items() if (mine := [i for i in ids if i in a.own])}
+        if versions:
+            result.append({**p, "versions": versions, "systems": len({i for ids in versions.values() for i in ids})})
+    return result
+
+
+# ---------- Verwaltung ----------
+def _log(db, user: str, detail: str) -> None:
+    db.execute("INSERT INTO access_log (at, user, detail) VALUES (?, ?, ?)", (inventory._now(), user, detail))
+
+
+def _roles(db) -> list[dict]:
+    return [{**dict(r), "rights": json.loads(r["rights"])} for r in db.execute("SELECT * FROM roles ORDER BY position")]
+
+
+def overview() -> dict:
+    with closing(inventory._connect()) as db:
+        own: dict[str, list[str]] = {}
+        for r in db.execute("SELECT system_id, name FROM members"):
+            own.setdefault(r["name"], []).append(r["system_id"])
+        return {"resources": RESOURCES, "scopes": SCOPES, "roles": _roles(db), "default_role": DEFAULT_ROLE,
+                "people": [{"name": p["name"], "role_id": p["role_id"], "systems": own.get(p["name"], [])} for p in db.execute("SELECT * FROM people ORDER BY name COLLATE NOCASE")],
+                "log": [dict(r) for r in db.execute("SELECT at, user, detail FROM access_log ORDER BY id DESC LIMIT 200")]}
+
+
+def _role(db, role_id: str) -> dict:
+    role = next((r for r in _roles(db) if r["id"] == role_id), None)
+    if not role:
+        raise inventory.NotFound("Diese Rolle gibt es nicht.")
+    return role
+
+
+def _name(db, name: str, but: str = "") -> str:
+    name = name.strip()
+    if not name or len(name) > 60:
+        raise inventory.Invalid("Bitte einen Namen mit höchstens 60 Zeichen eintragen.")
+    if any(r["name"].casefold() == name.casefold() and r["id"] != but for r in _roles(db)):
+        raise inventory.Conflict("Eine Rolle mit diesem Namen gibt es schon.")
+    return name
+
+
+def add_role(name: str, copy: str, user: str) -> dict:
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        name = _name(db, name)
+        source = _role(db, copy) if copy else {"scope": "all", "rights": {}, "name": "ohne Rechte"}
+        if copy == ADMIN:
+            raise inventory.Invalid("Die Rolle Admin lässt sich nicht kopieren.")
+        role_id = f"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'rolle'}-{uuid.uuid4().hex[:6]}"
+        position = db.execute("SELECT MAX(position) + 1 FROM roles").fetchone()[0]
+        db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, source["scope"], json.dumps(_clean(source["rights"], role_id)), position))
+        _log(db, user, f"Rolle „{name}“ angelegt, Vorlage: {source['name']}")
+    return overview()
+
+
+def save_role(role_id: str, revision: int, name: str, scope: str, rights: dict, user: str) -> dict:
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        before = _role(db, role_id)
+        if before["revision"] != revision:
+            raise inventory.Conflict("Jemand hat diese Rolle inzwischen geändert. Bitte die Seite neu laden.")
+        name = _name(db, name, role_id)
+        if role_id == ADMIN and (name != before["name"] or scope != "all"):
+            raise inventory.Invalid("Die Rolle Admin steht fest, nur der Export lässt sich ändern.")
+        if scope not in SCOPES:
+            raise inventory.Invalid("Unbekannter Geltungsbereich.")
+        rights = _clean(rights, role_id)
+        words = {"": "kein Zugriff", "read": "lesen", "edit": "bearbeiten", "yes": "erlaubt"}
+        changes = [f"{r['label']}: {words[before['rights'].get(k, '')]} zu {words[rights.get(k, '')]}" for k, r in BY_ID.items() if before["rights"].get(k, "") != rights.get(k, "")]
+        if name != before["name"]:
+            changes.insert(0, f"umbenannt in „{name}“")
+        if scope != before["scope"]:
+            changes.insert(0, f"Geltungsbereich: {SCOPES[scope]}")
+        if changes:
+            db.execute("UPDATE roles SET name = ?, scope = ?, rights = ?, revision = revision + 1 WHERE id = ?", (name, scope, json.dumps(rights), role_id))
+            _log(db, user, f"Rolle „{before['name']}“: {'; '.join(changes)}")
+    return overview()
+
+
+def delete_role(role_id: str, user: str) -> dict:
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        role = _role(db, role_id)
+        if role_id in (ADMIN, DEFAULT_ROLE):
+            raise inventory.Invalid("Diese Rolle wird gebraucht und lässt sich nicht löschen.")
+        if db.execute("SELECT 1 FROM people WHERE role_id = ?", (role_id,)).fetchone():
+            raise inventory.Conflict("Die Rolle ist noch Personen zugeordnet. Bitte diesen zuerst eine andere Rolle geben.")
+        db.execute("DELETE FROM roles WHERE id = ?", (role_id,))
+        _log(db, user, f"Rolle „{role['name']}“ gelöscht")
+    return overview()
+
+
+def save_person(name: str, role_id: str, systems: list[str], user: str) -> dict:
+    name = name.strip()
+    if not name or len(name) > 200:
+        raise inventory.Invalid("Bitte den Namen aus dem Portal eintragen.")
+    if role_id == ADMIN:
+        raise inventory.Invalid("Admin wird man nur im Portal.")
+    titles = {s["id"]: s["values"]["name"] for s in inventory.list_all()}
+    if set(systems) - titles.keys():
+        raise inventory.NotFound("Diese KI-Anwendung gibt es nicht.")
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        role = _role(db, role_id)
+        db.execute("INSERT OR REPLACE INTO people VALUES (?, ?)", (name, role_id))
+        db.execute("DELETE FROM members WHERE name = ?", (name,))
+        db.executemany("INSERT INTO members VALUES (?, ?)", [(s, name) for s in dict.fromkeys(systems)])
+        _log(db, user, f"{name}: Rolle „{role['name']}“, Anwendungen: {', '.join(titles[s] for s in systems) or 'keine'}")
+    return overview()
+
+
+def delete_person(name: str, user: str) -> dict:
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        db.execute("DELETE FROM people WHERE name = ?", (name,))
+        db.execute("DELETE FROM members WHERE name = ?", (name,))
+        _log(db, user, f"{name}: Zuordnung entfernt")
+    return overview()
+
+
+def join(system_id: str, name: str) -> None:
+    """Wer eine Anwendung anlegt, ist ihr zugeordnet."""
+    with inventory._lock, closing(inventory._connect()) as db, db:
+        db.execute("INSERT OR IGNORE INTO members VALUES (?, ?)", (system_id, name))

@@ -152,18 +152,18 @@ def clean(values: dict) -> dict:
 
 def has_risk(values: dict) -> bool:
     """Ohne KI-System oder bei einem Bereichsausschluss entfällt die Risikostufe."""
-    return values["eu_ai"] != "nein" and values["exclusion"] in ("", "keiner")
+    return values.get("eu_ai") != "nein" and values.get("exclusion", "") in ("", "keiner")
 
 
 def _not_applicable(key: str, values: dict) -> bool:
     if key.startswith("exclusion"):
-        return values["eu_ai"] == "nein"
+        return values.get("eu_ai") == "nein"
     return key in ("risk", "risk_reason") and not has_risk(values)
 
 
 def missing(values: dict) -> str:
     """Text für fehlende SBOM und Testdaten: Bei eingekauften Systemen ist das kein eigenes Versäumnis."""
-    return NOT_SUPPLIED if values["sourcing"] == "eingekauft" else "fehlt"
+    return NOT_SUPPLIED if values.get("sourcing") == "eingekauft" else "fehlt"
 
 
 def shown(field: dict, values: dict) -> str:

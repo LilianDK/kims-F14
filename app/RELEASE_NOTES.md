@@ -3,6 +3,15 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.3.0
+
+- Rollen und Rechte bis auf Feldebene: Ein Admin legt in der Verwaltung je Rolle fest, welche Felder, Ansichten und Aktionen sie lesen, bearbeiten oder auslösen darf
+- Startrollen Business Owner, Architect, Developer, Risk Manager, Auditor und just another dude. Rollen lassen sich anlegen, umbenennen und löschen
+- Personen bekommen in der Verwaltung eine Rolle und ihre KI-Anwendungen. Wer noch keine Rolle hat, ist just another dude und kann nur lesen
+- Export nur noch für Risk Manager, Developer und Architect
+- Protokoll über jede Änderung an Rollen und Personen
+- Auf dem eigenen Rechner lässt sich oben die „Ansicht als“ andere Rolle ausprobieren
+
 ## 0.2.1
 
 - Hintergrund mit Kirschzweigen, Ton in Ton, weiß in hell und blau in dunkel

@@ -54,3 +54,24 @@ class RiskChecks(Revision):
 
 class Assessment(Revision):
     ratings: dict[str, Rating]
+
+
+class NewRole(Strict):
+    name: str
+    copy_from: str = ""     # Rolle, deren Rechte übernommen werden
+
+
+class RoleUpdate(Revision):
+    name: str
+    scope: str
+    rights: dict[str, str]
+
+
+class RoleChoice(Strict):
+    role_id: str
+
+
+class Person(Strict):
+    name: str
+    role_id: str
+    systems: list[str] = []

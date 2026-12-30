@@ -7,7 +7,7 @@ import { initDatasets, renderDatasets } from "./datasets.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
-import { resultLabel, resultOf, state } from "./state.js";
+import { classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
 
 let current = null, chapter = "A1", onChange = () => {};
 const dirty = { sheet: false, chapter: false };
@@ -19,11 +19,15 @@ function renderHead() {
   const s = current;
   $("detail-number").textContent = s.number;
   $("detail-title").textContent = s.values.name;
-  $("detail-risk").innerHTML = riskTag(resultOf(s), resultLabel(s));
-  $("detail-state").textContent = s.reviewed_by ? `Geprüft von ${s.reviewed_by}, ${moment(s.reviewed_at)}`
+  $("detail-risk").innerHTML = classified() ? riskTag(resultOf(s), resultLabel(s)) : "";
+  $("detail-state").textContent = !s.updated_by ? (s.reviewed ? "Geprüft" : "Entwurf") : s.reviewed ? `Geprüft von ${s.reviewed_by}, ${moment(s.reviewed_at)}`
     : `Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`;
-  $("review").hidden = !!s.reviewed_by;
-  $("remove").hidden = !state.user.admin;
+  $("review").hidden = s.reviewed || !edits("action.review");
+  $("remove").hidden = !edits("action.delete");
+  $("sheet-save").hidden = ![...state.schema.fields, ...state.schema.criteria_fields].some((f) => f.editable);
+  document.querySelector(".sheet-foot .panel-foot").hidden = ["review", "remove", "sheet-save"].every((id) => $(id).hidden);
+  $("ds-panel").hidden = !state.schema.dataset_fields.length;
+  $("doc-panel").hidden = !state.schema.chapters.length;
   $("detail-docsi").hidden = !s.values.docsi;
   $("detail-docsi").href = s.values.docsi || "#";
   $("detail-export").href = api.exportUrl(s);
@@ -34,8 +38,10 @@ function renderSheet() {
   $("sheet").dataset.system = current.id;
   $("sheet-fields").innerHTML = fieldsHtml(current.values, current);
   fitTextareas($("sheet-fields"));
-  $("criteria").addEventListener("toggle", () => fitTextareas($("criteria")));    // zugeklappt haben Textfelder keine Höhe
-  $("criteria").open = opened;
+  if ($("criteria")) {
+    $("criteria").addEventListener("toggle", () => fitTextareas($("criteria")));    // zugeklappt haben Textfelder keine Höhe
+    $("criteria").open = opened;
+  }
   dirty.sheet = false;
 }
 
@@ -48,6 +54,7 @@ function renderChapters() {
 }
 
 function renderChapter() {
+  if (!chapter) return;
   const c = state.schema.chapters.find((x) => x.id === chapter), doc = current.documentation[chapter];
   $("chapter-title").textContent = `${c.id} ${c.title}`;
   $("chapter-text").value = doc?.text ?? "";
@@ -56,13 +63,15 @@ function renderChapter() {
   $("chapter-old").innerHTML = "";
   $("chapter-msg").textContent = "";
   renderAuto();
-  $("chapter-template").hidden = !c.template || !!doc?.text;
+  $("chapter-text").readOnly = !c.editable;
+  $("chapter-save").hidden = $("chapter-reset").hidden = !c.editable;
+  $("chapter-template").hidden = !c.editable || !c.template || !!doc?.text;
   dirty.chapter = false;
 }
 
 /** Kapitel A1 füllt sich aus der Prüfung im Factsheet, das Textfeld ist dort nur für Ergänzungen */
 function renderAuto() {
-  $("chapter-auto").hidden = chapter !== "A1";
+  $("chapter-auto").hidden = chapter !== "A1" || !current.criteria.report;
   $("chapter-auto-text").textContent = current.criteria.report;
 }
 
@@ -78,9 +87,9 @@ function accept(system) {
   renderChapters();
   renderAuto();
   renderDatasets(system);
-  renderSboms(system);
-  renderAssessment(system);
-  renderRisks(system);
+  if (reads("area.sbom")) renderSboms(system);
+  if (reads("area.vcio")) renderAssessment(system);
+  if (reads("area.risks")) renderRisks(system);
   renderHistory();
 }
 
@@ -98,7 +107,7 @@ async function run(msg, action, done) {
 export async function openDetail(id) {
   const system = await api.system(id);
   current = system;
-  chapter = "A1";
+  chapter = state.schema.chapters[0]?.id;
   $("sheet-msg").textContent = "";
   $("remove-confirm").hidden = true;
   $("detail").hidden = false;      // vor dem Füllen, sonst ist die Höhe der Textfelder 0

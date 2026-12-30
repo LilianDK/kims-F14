@@ -40,7 +40,23 @@ LOCAL_USER=lokal uvicorn main:app --port 8780
 
 ## Anmeldung
 
-Die Anmeldung kommt aus [app-portal](https://github.com/LilianDK/app-portal). Portal und KIMS müssen dafür auf derselben Domain liegen, sonst kommt das Cookie nicht an. Alle Angemeldeten können lesen, eintragen und als geprüft kennzeichnen, löschen kann nur ein Admin.
+Die Anmeldung kommt aus [app-portal](https://github.com/LilianDK/app-portal). Portal und KIMS müssen dafür auf derselben Domain liegen, sonst kommt das Cookie nicht an.
+
+## Rollen und Rechte
+
+Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in KIMS unter „Verwaltung“ fest: je Rolle ein Recht für jedes Feld, jede Ansicht, jedes Kapitel und jede Aktion. Eine Person hat genau eine Rolle.
+
+| Startrolle | Sieht | Darf |
+|---|---|---|
+| Admin | alles | alles, Export erst nach Freigabe in der Verwaltung |
+| Business Owner | nur zugeordnete Anwendungen, ohne SBOM | Zweck, Einordnung, Risiken und Bewertung bearbeiten, neue Anwendung anlegen |
+| Architect | alle Anwendungen | Version, docsi, SBOM und Lösungsdesign bearbeiten, exportieren |
+| Developer | nur zugeordnete Anwendungen | Technik, Datensätze, SBOM und Evaluation bearbeiten, exportieren, als einzige Rolle die späteren Schnittstellen nutzen |
+| Risk Manager | alle Anwendungen | Einordnung und Risiken bearbeiten, exportieren, Risikokatalog |
+| Auditor | Metadaten aller Anwendungen, ohne Ablageorte, SBOM und technische Kapitel | als geprüft kennzeichnen |
+| just another dude | Name, Herkunft, Version, Anwendungsbereich, Ziel | nur lesen |
+
+Wer sich zum ersten Mal anmeldet, ist „just another dude“. Der Server prüft jede Anfrage (`app/access.py`), die Oberfläche blendet nur aus. Neue Felder und Ansichten sind gesperrt, bis ein Admin sie freigibt. Drucken über den Browser lässt sich technisch nicht verhindern. Mit `LOCAL_USER` erscheint oben „Ansicht als“, um Rollen auszuprobieren.
 
 ## Sprachmodell
 

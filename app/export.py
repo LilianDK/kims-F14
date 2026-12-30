@@ -1,4 +1,7 @@
-"""Exporte: die Liste als Excel-Datei, eine Anwendung mit ihrer Dokumentation als Markdown-Datei."""
+"""Exporte: die Liste als Excel-Datei, eine Anwendung mit ihrer Dokumentation als Markdown-Datei.
+
+Beide bekommen Anwendungen, die access.view() schon auf die Rechte der Rolle gekürzt hat. Was fehlt, fehlt auch im Export.
+"""
 import io
 
 from openpyxl import Workbook
@@ -12,12 +15,14 @@ import schema
 import vcio
 from datasets import FIELDS as DATASET_FIELDS, ROLES
 
-OPEN = "offen"
+OPEN, NO_ACCESS = "offen", "kein Zugriff"
 DATASET_LABELS = {f["key"]: f["label"] if f["number"] is None else f"{f['number']} {f['key']}" for f in DATASET_FIELDS}
 
 
 def _review(system: dict) -> str:
-    return f"geprüft von {system['reviewed_by']} am {system['reviewed_at'][:10]}" if system["reviewed_by"] else "Entwurf"
+    if system["reviewed"] and "reviewed_by" not in system:
+        return "geprüft"
+    return f"geprüft von {system['reviewed_by']} am {system['reviewed_at'][:10]}" if system["reviewed"] else "Entwurf"
 
 
 def _sheet(ws, title: str, rows: list[list[str]], wide: set[int]) -> None:
@@ -44,56 +49,76 @@ def _check(check: dict | None) -> str:
     return (risks.STATES.get(check["state"], OPEN) + (f" ({check['note']})" if check["note"] else "")) if check else OPEN
 
 
-def workbook(systems: list[dict], linked: list[tuple[dict, dict]], checks: dict[str, dict]) -> bytes:
+def _readable(user) -> tuple[list[dict], dict[str, str]]:
+    keys = user.fields()
+    return [f for f in schema.FIELDS if f["key"] in keys], {k: label for k, label in DATASET_LABELS.items() if k in user.dataset_fields()}
+
+
+def workbook(systems: list[dict], user) -> bytes:
     wb = Workbook()
-    rows = [["Nr.", *map(schema.title, schema.FIELDS), "Testdatensätze", "Pakete (SBOM)", "Status"]]
-    rows += [[s["number"], *[schema.shown(f, s["values"]) for f in schema.FIELDS], str(s["test_datasets"] or schema.missing(s["values"])), str(s["packages"] or schema.missing(s["values"])), _review(s)]
-             for s in systems]
-    _sheet(wb.active, "KI-Anwendungen", rows, {c for c, f in enumerate(schema.FIELDS, start=2) if f["long"]})
-    numbers = {d["id"]: d["number"] for _, d in linked}
-    rows = [["Nr.", "KI-Anwendung", "Art", "Gehört zu Testdatensatz", *DATASET_LABELS.values()]]
-    rows += [[d["number"], f"{s['number']} {s['values']['name']}", ROLES[d["role"]], numbers.get(d["test_id"], ""),
-              *[d["values"][key] or OPEN for key in DATASET_LABELS]] for s, d in linked]
-    _sheet(wb.create_sheet(), "Datensätze", rows, {5 + i for i, f in enumerate(DATASET_FIELDS) if f["long"]})
-    rows = [["Nr.", "KI-Anwendung", "Ergebnis", "Merkmal", "Wortlaut Art. 3 Nr. 1", "Pflicht", "Prüfung", "Begründung", "Herkunft"]]
-    rows += [[s["number"], s["values"]["name"], {"ja": "KI-System", "nein": "kein KI-System"}.get(s["values"]["eu_ai"], OPEN), c["title"], c["wording"],
-              "ja" if c["required"] else "nein", dict(criteria.STATES).get(s["values"][c["id"]], OPEN), s["values"][f"{c['id']}_reason"] or OPEN,
-              {"ki": "KI-generiert", "mensch": "Human Control"}.get(s["criteria"]["origins"].get(c["id"], {}).get("origin"), "")]
-             for s in systems for c in criteria.CRITERIA]
-    _sheet(wb.create_sheet(), "Art. 3 Nr. 1 KI-VO", rows, {5, 8})
-    parts = [(v["id"], v["title"], "values") for v in vcio.MODEL] + [(c["id"], c["title"], "criteria") for v in vcio.MODEL for c in v["criteria"]]
-    rows = [["Nr.", "KI-Anwendung", "Indikatoren bearbeitet", *[f"{key} {label}" for key, label, _ in parts]]]
-    rows += [[s["number"], s["values"]["name"], f"{s['vcio']['done']} von {s['vcio']['total']}",
-              *[_level(s["vcio"][group][key]["level"]) for key, _, group in parts]] for s in systems]
-    _sheet(wb.create_sheet(), "VDE SPEC 90012", rows, set())
-    rows = [["Nr.", "Risiko", "Kategorie", "Beschreibung (Vorschlag)", *[f"{s['number']} {s['values']['name']}" for s in systems]]]
-    rows += [[r["id"], r["title"], c["title"], r["text"], *[_check(checks.get(s["id"], {}).get(r["id"])) for s in systems]]
-             for c in risks.CATALOG for r in c["risks"]]
-    _sheet(wb.create_sheet(), "Risiken", rows, {4, 5})
+    fields, labels = _readable(user)
+    sbom, tests = user.reads("area.sbom"), bool(labels)
+    rows = [["Nr.", *map(schema.title, fields), *["Testdatensätze"] * tests, *["Pakete (SBOM)"] * sbom, "Status"]]
+    rows += [[s["number"], *[schema.shown(f, s["values"]) for f in fields], *([str(s["test_datasets"] or schema.missing(s["values"]))] if tests else []),
+              *([str(s["packages"] or schema.missing(s["values"]))] if sbom else []), _review(s)] for s in systems]
+    _sheet(wb.active, "KI-Anwendungen", rows, {c for c, f in enumerate(fields, start=2) if f["long"]})
+    if tests:
+        linked = [(s, d) for s in systems for d in s["datasets"]]
+        numbers = {d["id"]: d["number"] for _, d in linked}
+        rows = [["Nr.", "KI-Anwendung", "Art", "Gehört zu Testdatensatz", *labels.values()]]
+        rows += [[d["number"], f"{s['number']} {s['values']['name']}", ROLES[d["role"]], numbers.get(d["test_id"], ""), *[d["values"][key] or OPEN for key in labels]] for s, d in linked]
+        _sheet(wb.create_sheet(), "Datensätze", rows, {5 + i for i, f in enumerate(f for f in DATASET_FIELDS if f["key"] in labels) if f["long"]})
+    keys = user.fields()
+    asked = [c for c in criteria.CRITERIA if c["id"] in keys]
+    if asked:
+        rows = [["Nr.", "KI-Anwendung", "Ergebnis", "Merkmal", "Wortlaut Art. 3 Nr. 1", "Pflicht", "Prüfung", "Begründung", "Herkunft"]]
+        rows += [[s["number"], s["values"]["name"], {"ja": "KI-System", "nein": "kein KI-System", None: NO_ACCESS}.get(s["values"].get("eu_ai"), OPEN), c["title"], c["wording"],
+                  "ja" if c["required"] else "nein", dict(criteria.STATES).get(s["values"][c["id"]], OPEN),
+                  (s["values"][f"{c['id']}_reason"] or OPEN) if f"{c['id']}_reason" in keys else NO_ACCESS,
+                  {"ki": "KI-generiert", "mensch": "Human Control"}.get(s["criteria"]["origins"].get(c["id"], {}).get("origin"), "")]
+                 for s in systems for c in asked]
+        _sheet(wb.create_sheet(), "Art. 3 Nr. 1 KI-VO", rows, {5, 8})
+    if user.reads("area.vcio"):
+        parts = [(v["id"], v["title"], "values") for v in vcio.MODEL] + [(c["id"], c["title"], "criteria") for v in vcio.MODEL for c in v["criteria"]]
+        rows = [["Nr.", "KI-Anwendung", "Indikatoren bearbeitet", *[f"{key} {label}" for key, label, _ in parts]]]
+        rows += [[s["number"], s["values"]["name"], f"{s['vcio']['done']} von {s['vcio']['total']}",
+                  *[_level(s["vcio"][group][key]["level"]) for key, _, group in parts]] for s in systems]
+        _sheet(wb.create_sheet(), "VDE SPEC 90012", rows, set())
+    if user.reads("area.risks"):
+        rows = [["Nr.", "Risiko", "Kategorie", "Beschreibung (Vorschlag)", *[f"{s['number']} {s['values']['name']}" for s in systems]]]
+        rows += [[r["id"], r["title"], c["title"], r["text"], *[_check(s["risk_check"]["entries"].get(r["id"])) for s in systems]]
+                 for c in risks.CATALOG for r in c["risks"]]
+        _sheet(wb.create_sheet(), "Risiken", rows, {4})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def markdown(system: dict) -> str:
+def markdown(system: dict, user) -> str:
     values = system["values"]
+    fields, labels = _readable(user)
     parts = [f"# {values['name']}", f"{system['number']} · Factsheet: {_review(system)}", "## [A] Factsheet"]
-    for f in schema.FIELDS:
+    for f in fields:
         parts += [f"### {schema.title(f)}", schema.shown(f, values)]
-    parts.append("## Datensätze")
-    for d in system["datasets"]:
-        parts += [f"### {ROLES[d['role']]} {d['number']}", "\n".join(f"- {label}: {d['values'][k] or OPEN}" for k, label in DATASET_LABELS.items())]
-    if not system["datasets"]:
-        parts.append(f"Testdatensatz: {schema.missing(values)}")
-    parts.append("## Risiken aus dem Katalog")
-    parts += [f"### {c['title']}\n\n" + "\n".join(f"- {r['id']} {r['title']}: {_check(system['risk_check']['entries'].get(r['id']))}" for r in c["risks"])
-              for c in risks.CATALOG]
-    parts.append(f"## Bewertung nach {vcio.SOURCE['title']}")
-    for v in vcio.MODEL:
-        parts += [f"### {v['title']}: {_level(system['vcio']['values'][v['id']]['level'])}", "\n".join(
-            f"- {i['id']} {i['title']}: {_level(r['level'])}{' (' + r['note'] + ')' if r['note'] else ''}"
-            for c in v["criteria"] for i in c["indicators"] for r in [system["assessment"]["entries"].get(i["id"], {"level": "", "note": ""})])]
+    if labels:
+        parts.append("## Datensätze")
+        for d in system["datasets"]:
+            parts += [f"### {ROLES[d['role']]} {d['number']}", "\n".join(f"- {label}: {d['values'][k] or OPEN}" for k, label in labels.items())]
+        if not system["datasets"]:
+            parts.append(f"Testdatensatz: {schema.missing(values)}")
+    if user.reads("area.risks"):
+        parts.append("## Risiken aus dem Katalog")
+        parts += [f"### {c['title']}\n\n" + "\n".join(f"- {r['id']} {r['title']}: {_check(system['risk_check']['entries'].get(r['id']))}" for r in c["risks"])
+                  for c in risks.CATALOG]
+    if user.reads("area.vcio"):
+        parts.append(f"## Bewertung nach {vcio.SOURCE['title']}")
+        for v in vcio.MODEL:
+            parts += [f"### {v['title']}: {_level(system['vcio']['values'][v['id']]['level'])}", "\n".join(
+                f"- {i['id']} {i['title']}: {_level(r['level'])}{' (' + r['note'] + ')' if r['note'] else ''}"
+                for c in v["criteria"] for i in c["indicators"] for r in [system["assessment"]["entries"].get(i["id"], {"level": "", "note": ""})])]
     for c in schema.CHAPTERS:
+        if not user.reads(f"chapter.{c['id']}"):
+            continue
         text = system["documentation"].get(c["id"], {}).get("text", "")
         if c["id"] == "A1":
             text = "\n\n".join(filter(None, [system["criteria"]["report"], text]))

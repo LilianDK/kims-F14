@@ -17,7 +17,7 @@ COOKIE = "portal_session"
 @dataclass(frozen=True)
 class User:
     name: str
-    role: str  # "admin" oder "user"; alles außer "admin" hat nur die Rechte eines normalen Nutzers
+    role: str  # "admin" oder "user"; die Rolle innerhalb von KIMS steht in access.py
 
     @property
     def is_admin(self) -> bool:
@@ -51,9 +51,3 @@ async def current_user(request: Request) -> User:
         return User(str(me["name"]), str(me["role"]))
     except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError):
         raise HTTPException(503, "Das Portal ist nicht erreichbar, die Anmeldung kann nicht geprüft werden.") from None
-
-
-async def admin_user(user: User = Depends(current_user)) -> User:
-    if not user.is_admin:
-        raise HTTPException(403, "Das darf nur ein Admin.")
-    return user

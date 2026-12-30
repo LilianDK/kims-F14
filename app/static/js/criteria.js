@@ -1,7 +1,7 @@
 // Prüfung nach Art. 3 Nr. 1 KI-Verordnung im Factsheet: je Merkmal Ergebnis, Begründung und Herkunft
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { edits, state } from "./state.js";
 
 const LABELS = { ja: "Ja", nein: "Nein" };
 const INPUTS = ["domain", "goal", "capability"];      // Felder 6 bis 8
@@ -15,29 +15,36 @@ function flag(origin) {
     ${origin.stale ? '<span class="sub stale">Die Felder 6 bis 8 wurden danach geändert, der Text kann veraltet sein.</span>' : ""}</div>`;
 }
 
+const fieldFor = (key) => state.schema.criteria_fields.find((f) => f.key === key);     // fehlt ohne Leserecht
+const editable = (id) => !!fieldFor(id)?.editable && !!fieldFor(`${id}_reason`)?.editable;
+
 function criterion(c, n, values, system) {
-  const id = c.id, origin = system?.criteria.origins[id];
-  const field = state.schema.criteria_fields.find((f) => f.key === id);
+  const id = c.id, origin = system?.criteria.origins[id], result = fieldFor(id), reason = fieldFor(`${id}_reason`);
+  if (!result && !reason) return "";
+  const shownResult = result?.options.find((o) => o.id === values[id])?.label ?? "offen";
   return `<fieldset class="criterion"><legend>${n}. ${esc(c.title)}${c.required ? "" : " (kein Pflichtmerkmal)"}</legend>
     <p class="hint">„${esc(c.wording)}“</p>
-    <select class="input" name="${id}" aria-label="Ergebnis ${esc(c.title)}"><option value="">offen</option>
-      ${field.options.map((o) => `<option value="${o.id}" ${o.id === values[id] ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
-    <textarea class="input" name="${id}_reason" rows="3" maxlength="${state.schema.limits[`${id}_reason`]}" placeholder="offen" aria-label="Begründung ${esc(c.title)}">${esc(values[`${id}_reason`])}</textarea>
+    ${!result ? "" : result.editable ? `<select class="input" name="${id}" aria-label="Ergebnis ${esc(c.title)}"><option value="">offen</option>
+      ${result.options.map((o) => `<option value="${o.id}" ${o.id === values[id] ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>` : `<p class="read"><strong>${esc(shownResult)}</strong></p>`}
+    ${!reason ? "" : reason.editable ? `<textarea class="input" name="${id}_reason" rows="3" maxlength="${state.schema.limits[`${id}_reason`]}" placeholder="offen" aria-label="Begründung ${esc(c.title)}">${esc(values[`${id}_reason`])}</textarea>`
+    : `<p class="read">${esc(values[`${id}_reason`]) || "offen"}</p>`}
     ${flag(origin)}
-    ${system ? `<div class="criterion-foot">${origin?.origin === "ki" ? `<button type="button" class="ghost" data-confirm="${id}">Bestätigen</button>` : ""}
-      <button type="button" class="ghost" data-generate="${id}" ${state.schema.ai ? "" : "disabled"}>${origin ? "Neu erzeugen" : "Erzeugen"}</button></div>` : ""}</fieldset>`;
+    ${system && editable(id) ? `<div class="criterion-foot">${origin?.origin === "ki" && edits("action.confirm") ? `<button type="button" class="ghost" data-confirm="${id}">Bestätigen</button>` : ""}
+      ${edits("action.generate") ? `<button type="button" class="ghost" data-generate="${id}" ${state.schema.ai ? "" : "disabled"}>${origin ? "Neu erzeugen" : "Erzeugen"}</button>` : ""}</div>` : ""}</fieldset>`;
 }
 
 export function criteriaHtml(f, values, system) {
   const why = !state.schema.ai ? "Es ist noch kein Sprachmodell eingerichtet." : INPUTS.some((k) => values[k]) ? "" : "Bitte zuerst die Felder 6 bis 8 ausfüllen und speichern.";
+  const all = state.schema.criteria.every((c) => editable(c.id)) && edits("action.generate"), rows = state.schema.criteria.map((c, i) => criterion(c, i + 1, values, system)).join("");
+  if (!system && !state.schema.criteria_fields.some((x) => x.editable)) return "";
   return `<div class="field"><span class="label-text">${esc(f.label)}</span><p class="hint">${esc(f.hint)}</p>
     <div class="input derived" id="eu-ai-result">${LABELS[values.eu_ai] ?? "offen"}</div>
-    <details class="criteria" id="criteria"><summary>Merkmale nach Art. 3 Nr. 1 prüfen</summary>
-      ${system ? `<div class="criteria-head"><button type="button" class="secondary" data-generate="" ${why ? "disabled" : ""}>Aus Feldern 6 bis 8 erzeugen</button>
-        <p class="hint">${why || "Die KI entwirft Ergebnis und Begründung. Texte unter Human Control bleiben dabei unverändert."}</p></div>
-        <div id="criteria-msg" class="msg" role="status"></div>` : '<p class="hint">Nach dem Anlegen kann die KI die Texte aus den Feldern 6 bis 8 entwerfen.</p>'}
-      ${state.schema.criteria.map((c, i) => criterion(c, i + 1, values, system)).join("")}
-      ${system ? `<p class="notice">${esc(system.criteria.conclusion)}</p>` : ""}</details></div>`;
+    ${rows ? `<details class="criteria" id="criteria"><summary>Merkmale nach Art. 3 Nr. 1 ${all ? "prüfen" : "ansehen"}</summary>
+      ${!system ? '<p class="hint">Nach dem Anlegen kann die KI die Texte aus den Feldern 6 bis 8 entwerfen.</p>' : `${all ? `<div class="criteria-head"><button type="button" class="secondary" data-generate="" ${why ? "disabled" : ""}>Aus Feldern 6 bis 8 erzeugen</button>
+        <p class="hint">${why || "Die KI entwirft Ergebnis und Begründung. Texte unter Human Control bleiben dabei unverändert."}</p></div>` : ""}
+        <div id="criteria-msg" class="msg" role="status"></div>`}
+      ${rows}
+      ${system?.criteria.conclusion ? `<p class="notice">${esc(system.criteria.conclusion)}</p>` : ""}</details>` : ""}</div>`;
 }
 
 /** Knöpfe im Factsheet. `current` liefert die Anwendung, `unsaved` ob es Eingaben gibt, `done` übernimmt den neuen Stand. */

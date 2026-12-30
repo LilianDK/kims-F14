@@ -200,11 +200,16 @@ def _current(db, system_id: str, revision: int) -> sqlite3.Row:
     return row
 
 
-def update(system_id: str, revision: int, values: dict, user: str) -> dict:
-    values = _clean(values)
+def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
+    """Nur die mitgeschickten Felder ändern. Prüfen und Zusammenführen gehören in dieselbe Transaktion."""
     with _lock, closing(_connect()) as db, db:
         row = _current(db, system_id, revision)
         before = json.loads(row["data"])
+        merged = {**before, **sent}
+        # Wer die Risikostufe nicht bearbeiten darf, schickt sie nicht mit. Entfällt sie durch die Änderung, wird sie geleert
+        if "risk" not in sent and not schema.has_risk({**merged, "eu_ai": criteria.result(merged)}):
+            merged["risk"] = ""
+        values = _clean(merged)
         changed = [f["label"] for f in schema.ALL_FIELDS if before[f["key"]] != values[f["key"]]]
         if changed:
             _store(db, system_id, values, _origins(before, values, json.loads(row["origins"]), user), user, "Factsheet geändert", ", ".join(changed))
@@ -375,10 +380,10 @@ def add_dataset(system_id: str, role: str, test_id: str | None, values: dict, us
     return get(system_id)
 
 
-def update_dataset(system_id: str, dataset_id: str, revision: int, values: dict, user: str) -> dict:
-    values = _clean_dataset(values)
+def update_dataset(system_id: str, dataset_id: str, revision: int, sent: dict, user: str) -> dict:
     with _lock, closing(_connect()) as db, db:
         before = _dataset(db, system_id, dataset_id)
+        values = _clean_dataset({**before["values"], **sent})
         if before["revision"] != revision:
             raise Conflict("Jemand hat den Datensatz inzwischen geändert. Bitte die Seite neu laden.")
         if before["values"] != values:
@@ -397,11 +402,6 @@ def delete_dataset(system_id: str, dataset_id: str, user: str) -> dict:
                 _log(db, system_id, user, "Datensatz gelöscht", _dataset_label(d))
         db.execute("DELETE FROM datasets WHERE id = ?", (dataset_id,))
     return get(system_id)
-
-
-def all_datasets() -> list[tuple[dict, dict]]:
-    with closing(_connect()) as db:
-        return [(s, d) for s in list_all() for d in datasets.of_system(db, s["id"])]
 
 
 # ---------- SBOMs ----------
@@ -468,11 +468,6 @@ def _save_entries(table: str, model, keys, field: str, action: str, system_id: s
 
 def assess(system_id: str, revision: int, ratings: dict, user: str) -> dict:
     return _save_entries("assessments", vcio, vcio.INDICATORS, "level", "Bewertung geändert", system_id, revision, ratings, user)
-
-
-def all_risk_checks() -> dict[str, dict]:
-    with closing(_connect()) as db:
-        return _entries(db, "risk_checks")
 
 
 def check_risks(system_id: str, revision: int, checks: dict, user: str) -> dict:

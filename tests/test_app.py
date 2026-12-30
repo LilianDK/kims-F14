@@ -138,7 +138,8 @@ def test_deleting_a_system_removes_its_datasets(client):
     s = new(client)
     client.post(f"/api/systems/{s['id']}/datasets", json={"role": "test", "values": {"name": "x"}})
     assert client.delete(f"/api/systems/{s['id']}").status_code == 200
-    assert inventory.all_datasets() == []
+    with inventory._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("location,status", [("s3://bucket/test/v1", 201), ("https://user:geheim@s3.example.com/x", 400),
