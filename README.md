@@ -107,6 +107,8 @@ Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB,
 | `LLM_JSON_MODE` | `llm.jsonMode` | `false`, wenn der Server `response_format` nicht kennt |
 | `LLM_CA_FILE` | `llm.caConfigMap` | Zertifikat der internen Zertifizierungsstelle, im Cluster eine ConfigMap mit `ca.crt`. Die Prüfung lässt sich nicht abschalten |
 
+Hinweis auf den Prototyp oben auf jeder Seite: `PROTOTYPE_BANNER`, im Chart `prototypeBanner`. `false` schaltet ihn ab.
+
 Secret anlegen: `kubectl create secret generic kims-f14-secrets -n kims-f14 --from-literal=LLM_API_KEY=…`
 
 ## In den Cluster bringen

@@ -61,3 +61,8 @@
 @media (max-width: 640px) {
   :root { --page-padding-x: var(--space-4); --page-padding-y: var(--space-5); --panel-padding-x: var(--space-4); }
 }
+
+/* Hinweis zum Prototyp: in Hell und Dunkel gleich, nicht wegklickbar */
+.prototype { position: relative; z-index: 1; padding: var(--space-2) var(--space-4); background: #ffd54a; color: #1a1a1a; text-align: center; font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.prototype p { margin: 0; }
+@media print { .prototype { display: none; } }

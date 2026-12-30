@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.13.4
+
+- Hinweis auf jeder Seite, dass KIMS ein Prototyp ist. Abschalten mit `PROTOTYPE_BANNER=false`
+
 ## 0.13.3
 
 - Neuer Aufbau einer KI-Anwendung: fünf Reiter und im Factsheet fünf Abschnitte mit höchstens fünf Angaben. Texte stehen zum Lesen da, Eingabefelder kommen mit „Bearbeiten“

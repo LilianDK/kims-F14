@@ -118,7 +118,7 @@ def healthz():
 @app.get("/api/info")
 def info():
     """Ohne Anmeldung erreichbar: nur, was die Seite für Kopfzeile und Portal-Link braucht."""
-    return {"version": VERSION, "portal_url": config.PORTAL_PUBLIC_URL}
+    return {"version": VERSION, "portal_url": config.PORTAL_PUBLIC_URL, "prototype": config.PROTOTYPE_BANNER}
 
 
 @app.get("/api/me")

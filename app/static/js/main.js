@@ -104,6 +104,7 @@ function initLocalRole() {
 
 async function start() {
   const info = await api.info();
+  $("prototype").hidden = !info.prototype;
   $("version").textContent = `v${info.version}`;
   $("portal-link").href = info.portal_url;
   try {

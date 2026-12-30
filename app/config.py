@@ -20,6 +20,9 @@ LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 LLM_JSON_MODE = os.getenv("LLM_JSON_MODE", "true").strip().lower() != "false"
 LLM_CA_FILE = os.getenv("LLM_CA_FILE", "").strip()   # PEM-Datei der internen Zertifizierungsstelle
 
+# Hinweis „Dies ist ein Prototyp“ ganz oben auf jeder Seite. Abschalten, wenn die Anwendung regulär läuft.
+PROTOTYPE_BANNER = os.getenv("PROTOTYPE_BANNER", "true").strip().lower() != "false"
+
 # Schnittstelle für Testergebnisse aus der Evaluation: Schlüssel, mit dem sich das Programm anmeldet. Leer = nur angemeldete Personen mit dem Recht dazu.
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
 MIN_TOKEN = 32

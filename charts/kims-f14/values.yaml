@@ -11,7 +11,9 @@ imagePullSecrets: []
 portal:
   url: http://app-portal.app-portal.svc.cluster.local # Service des Portals im Cluster
   publicUrl: / # Adresse des Portals im Browser; "/" = gleiche Domain, Portal an der Wurzel
-# On-Prem-LLM für die Entwürfe zu Art. 3 Nr. 1 KI-VO, wie bei quackflow-F14. baseUrl leer = ohne KI
+# Hinweis „Dies ist ein Prototyp“ oben auf jeder Seite, "false" = ohne
+prototypeBanner: "true"
+# On-Prem-LLM für die KI-Hilfe, wie bei quackflow-F14. baseUrl leer = ohne KI
 llm:
   baseUrl: http://ollama.ollama.svc.cluster.local:11434/v1
   model: gemma4
