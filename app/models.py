@@ -1,4 +1,6 @@
 """Eingaben der API. Die Felder des Factsheets prüft schema.clean()."""
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -116,13 +118,62 @@ class RiskCheck(Strict):
     note: str = ""
     likelihood: int = 0         # 1 bis 5, 0 = offen
     impact: int = 0
-    measure: str = ""
-    likelihood_after: int = 0   # nach der Maßnahme
+    likelihood_after: int = 0   # nach den Maßnahmen
     impact_after: int = 0
+    causes: list[str] = Field([], max_length=50)       # Verweise, siehe causes.py
 
 
 class RiskChecks(Revision):
     checks: dict[str, RiskCheck]
+
+
+class NewMeasure(Strict):
+    title: str
+    description: str = ""
+    responsible: str = ""
+    due: str = ""               # JJJJ-MM-TT
+    state: str = "offen"
+    risks: list[str] = Field([], max_length=200)
+    requirements: list[str] | None = Field(None, max_length=200)     # ohne Angabe bleiben die Vorgaben, wie sie sind
+
+
+class MeasureUpdate(NewMeasure):
+    revision: int
+
+
+class Filter(BaseModel):
+    feld: str
+    wert: str = Field("", max_length=200)
+    nicht: bool = False
+
+
+class Query(BaseModel):
+    """Abfrage aus dem festen Katalog in graph.py. Sie kommt vom Sprachmodell oder von einem Knopf und wird in jedem Fall geprüft."""
+    art: Literal["auswirkung", "liste", "steckbrief", "risiken", "massnahmen", "luecken", "ursachen", "fehlt", "suche", "unklar"]
+    thema: str = Field("", max_length=500)
+    filter: list[Filter] = Field([], max_length=8)
+    gruppe: str = ""
+    stufe: str = ""
+    stand: str = ""
+    unbehandelt: bool = False
+    ueberfaellig: bool = False
+
+
+class Earlier(Strict):
+    """Frühere Frage im selben Gespräch. KIMS speichert Gespräche nicht, die Oberfläche schickt sie mit."""
+    question: str = Field(max_length=1000)
+    understood: str = Field(max_length=1000)
+
+
+class Question(Strict):
+    question: str = Field("", max_length=1000)
+    query: Query | None = None      # statt einer Frage: Auswahl aus einer Rückfrage oder ein Vorschlag
+    earlier: list[Earlier] = Field([], max_length=4)
+
+
+class Answered(Strict):
+    question: str = Field("", max_length=1000)
+    query: Query
 
 
 class NewRisk(Strict):

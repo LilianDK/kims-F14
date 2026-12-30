@@ -2,6 +2,8 @@
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
 import { levelTag, renderMatrix, score } from "./matrix.js";
+import { measureLines, openMeasure, renderMeasures } from "./measures.js";
+import { initPickers, picked, pickerHtml, setOptions } from "./picker.js";
 import { edits, state } from "./state.js";
 
 let system = null, dirty = false;
@@ -98,12 +100,13 @@ function entry(r, check = { state: "", note: "" }) {
     <input class="input" data-risk-note="${r.id}" maxlength="2000" placeholder="Begründung" aria-label="Begründung zu ${r.id}" value="${esc(check.note)}">
     <div class="rating" ${check.state === "ja" ? "" : "hidden"}>
       <div>${scale("likelihood", r.id, check.likelihood, "Wahrscheinlichkeit", likelihood)}${scale("impact", r.id, check.impact, "Auswirkung", impact)}<span data-level="before"></span></div>
-      <input class="input" data-measure maxlength="2000" placeholder="Maßnahme" aria-label="Maßnahme zu ${r.id}" value="${esc(check.measure)}">
+      <div class="linked"><span class="label-text">Ursache</span>${pickerHtml("cause-options", `Ursache zu ${r.id}`, "KI-Modell, Daten oder Paket tippen", (check.causes ?? []).map((ref) => ({ ref, label: system.risk_check.causes[ref] ?? ref })), !edits("area.risks"))}</div>
+      <div class="linked"><span class="label-text">Maßnahmen</span><ul data-against="${r.id}"></ul>${edits("area.risks") ? `<button type="button" class="expand" data-new-measure="${r.id}">+ Maßnahme<span class="visually-hidden"> gegen ${r.id}</span></button>` : ""}</div>
       <div>${scale("likelihood_after", r.id, check.likelihood_after, "Wahrscheinlichkeit danach", likelihood)}${scale("impact_after", r.id, check.impact_after, "Auswirkung danach", impact)}<span data-level="after"></span></div>
     </div></div>`;
 }
 
-const readEntry = (el) => ({ state: el.querySelector("[data-risk]").value, note: el.querySelector("[data-risk-note]").value, measure: el.querySelector("[data-measure]").value,
+const readEntry = (el) => ({ state: el.querySelector("[data-risk]").value, note: el.querySelector("[data-risk-note]").value, causes: picked(el),
   ...Object.fromEntries(RATING.map((k) => [k, Number(el.querySelector(`[data-rate="${k}"]`).value)])) });
 
 /** Stufen neben den Feldern und Matrix folgen den Eingaben, auch vor dem Speichern */
@@ -119,10 +122,22 @@ function refresh() {
   renderMatrix($("risk-matrix"), items);
 }
 
+let causesOf = "";
+/** Modelle, Daten und Pakete dieser Anwendung als mögliche Ursachen */
+async function loadCauses() {
+  const key = `${system.id} ${system.sboms?.map((b) => b.id)} ${system.datasets.map((d) => d.id + d.revision)}`;
+  if (!edits("area.risks") || key === causesOf) return;
+  causesOf = key;
+  try { setOptions("cause-options", await api.causes(system)); } catch (err) { causesOf = ""; $("risk-msg").innerHTML = errorHtml(err.message); }
+}
+
 export function renderRisks(current) {
   system = current;
+  renderMeasures(current);
+  loadCauses();
   const { user, at, entries } = current.risk_check, { applies, done, total } = current.risks;
   $("risk-state").textContent = user ? `${done} von ${total} geprüft, ${applies.length} treffen zu, zuletzt ${user}, ${moment(at)}` : "Noch nichts geprüft.";
+  renderAgainst();
   if (dirty) return;               // Eingaben nicht verlieren, wenn etwas anderes auf der Seite gespeichert wird
   const opened = [...$("risk-list").querySelectorAll("details[data-category][open]")].map((d) => d.dataset.category);
   const category = (c) => {
@@ -133,10 +148,18 @@ export function renderRisks(current) {
   const shown = (g) => categories(g).map((c) => ({ ...c, risks: c.risks.filter((r) => !r.retired || entries[r.id]) })).filter((c) => c.risks.length);     // stillgelegte nur, wo sie eingetragen sind
   $("risk-list").innerHTML = state.schema.risks.groups.map((g) => `<h3 lang="en">${esc(g.title)}</h3>${shown(g).map(category).join("") || '<p class="hint">Noch keine Risiken in dieser Gruppe.</p>'}`).join("");
   if (!edits("area.risks")) $("risk-list").querySelectorAll("select, input").forEach((c) => { c.disabled = true; });
+  renderAgainst();
   refresh();
 }
 
+const renderAgainst = () => $("risk-list").querySelectorAll("[data-against]").forEach((el) => { el.innerHTML = measureLines(el.dataset.against) || '<li class="open">keine</li>'; });
+
 export function initRisks(accept) {
+  initPickers($("risk-form"));
+  $("risk-list").addEventListener("click", (e) => {
+    const id = e.target.closest("[data-measure]")?.dataset.measure, risk = e.target.closest("[data-new-measure]")?.dataset.newMeasure;
+    if (id || risk) openMeasure(id ?? "", risk ? [risk] : []);
+  });
   $("risk-form").addEventListener("input", () => { dirty = true; refresh(); });
   $("risk-form").addEventListener("submit", async (e) => {
     e.preventDefault();

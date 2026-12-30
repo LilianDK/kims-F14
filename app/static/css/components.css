@@ -300,7 +300,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .entity.main:not([aria-pressed="true"]) text { fill: var(--text); }
 .entity:hover rect { stroke: var(--text); }
 .entity:focus-visible rect { stroke: var(--text); stroke-width: 3; stroke-dasharray: 5 3; }
-.relation { stroke: var(--control-line); stroke-width: 1.5; }
+.relation { fill: none; stroke: var(--control-line); stroke-width: 1.5; }
 .relation-count { fill: var(--muted); font: 12px var(--font-sans); }
 .model-table { width: 100%; }
 .model-table tbody tr { cursor: default; }
@@ -454,6 +454,44 @@ span.right { display: inline-block; border-color: transparent; background: trans
 @media (max-width: 760px) { .requirement { grid-template-columns: minmax(0, 1fr); } }
 .cert-table { width: 100%; }
 .cert-table tbody tr, .cert-table td { cursor: default; }
+
+/* Maßnahmen und Ursachen */
+.picker { display: grid; gap: var(--space-1); min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.chip { display: inline-flex; align-items: center; max-width: 100%; padding: 2px var(--space-2); border: var(--border-width) solid var(--control-line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.chip button { min-width: 24px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--muted); }
+.rating .linked { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: start; }
+.linked ul, .relations { margin: 0; padding: 0; list-style: none; }
+.linked .expand { grid-column: 2; justify-self: start; }
+.dialog-form fieldset { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--line); border-radius: var(--radius-sm); }
+.dialog-form .check { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; }
+.relations li { padding: 2px 0; }
+@media (max-width: 640px) { .rating .linked { grid-template-columns: minmax(0, 1fr); } .linked .expand { grid-column: 1; } }
+
+/* Chat neben der Liste */
+.list-columns { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.chat { display: flex; flex-direction: column; min-width: 0; }
+.chat-log { display: grid; gap: var(--space-4); min-width: 0; }
+.chat-turn { min-width: 0; padding-top: var(--space-3); border-top: var(--border-width) solid var(--line); font-size: var(--text-md); }
+.chat-turn p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.chat-question { width: fit-content; max-width: 90%; margin-left: auto !important; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--input); font-weight: var(--weight-bold); }
+.chat-wait { color: var(--muted); font-style: italic; }
+.chat-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
+.chat-buttons button { padding: 4px 10px; font-size: var(--text-sm); text-align: left; }
+.chat-turn .table-wrap { margin-bottom: var(--space-2); }
+.chat-table { width: 100%; font-size: var(--text-sm); }
+.chat-table th, .chat-table td { min-width: 90px; max-width: 340px; padding: 4px 8px; white-space: normal; vertical-align: top; overflow-wrap: anywhere; cursor: default; }
+.chat-table tbody th { position: static; background: var(--row); color: var(--text); font-size: inherit; text-align: left; }
+.chat-table tr { cursor: default; }
+.cite { font-size: var(--text-xs); text-decoration: none; }
+.facts { margin: var(--space-2) 0; padding-left: 2em; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.chat-form { display: flex; gap: var(--space-2); align-items: end; margin-top: var(--space-3); }
+@media (min-width: 1100px) {
+  .list-columns.with-chat { grid-template-columns: minmax(0, 1fr) minmax(380px, 40%); }
+  .with-chat .chat { position: sticky; top: calc(var(--topbar-height) + var(--space-3)); max-height: calc(100vh - var(--topbar-height) - 2 * var(--space-3)); }
+  .with-chat .chat-log { overflow-y: auto; }
+}
+
 .hit-list { display: grid; gap: var(--space-1); max-height: 240px; margin-top: var(--space-2); overflow-y: auto; }
 .hit-list label { min-height: 24px; margin: 0; font-weight: var(--weight-normal); overflow-wrap: anywhere; }
 .hit-set { margin: var(--space-3) 0; padding: 0; border: 0; }

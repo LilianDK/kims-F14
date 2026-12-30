@@ -20,6 +20,14 @@ LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 LLM_JSON_MODE = os.getenv("LLM_JSON_MODE", "true").strip().lower() != "false"
 LLM_CA_FILE = os.getenv("LLM_CA_FILE", "").strip()   # PEM-Datei der internen Zertifizierungsstelle
 
+# Optional für die Textsuche des Chats, beide mit eigener Adresse (mit /v1 am Ende). Leer = der Chat sucht nur nach Wörtern.
+EMBED_BASE_URL = os.getenv("EMBED_BASE_URL", "").strip().rstrip("/")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3").strip()
+EMBED_API_KEY = os.getenv("EMBED_API_KEY", "").strip()
+RERANK_BASE_URL = os.getenv("RERANK_BASE_URL", "").strip().rstrip("/")
+RERANK_MODEL = os.getenv("RERANK_MODEL", "bge-reranker-v2-m3").strip()
+RERANK_API_KEY = os.getenv("RERANK_API_KEY", "").strip()
+
 # Schnittstelle für Testergebnisse aus der Evaluation: Schlüssel, mit dem sich das Programm anmeldet. Leer = nur angemeldete Personen mit dem Recht dazu.
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
 MIN_TOKEN = 32

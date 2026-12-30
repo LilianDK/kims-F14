@@ -11,16 +11,27 @@ let data = null, selected = "system", editing = null;
 
 const objectOf = (id) => data.objects.find((o) => o.id === id);
 
-/** Kästen in Spalten und Zeilen, die KI-Anwendung reicht über alle Zeilen. So sind alle Linien waagerecht. */
+/** Linie zwischen zwei Kästen: waagerecht in einer Zeile, senkrecht zum Kasten darunter, sonst mit einem Knick im Zwischenraum.
+    Weiter entfernte in derselben Spalte bekommen keine Linie, sie stehen im Text unter dem Bild. */
+function path(a, b, x, y) {
+  if (a.column === b.column) return Math.abs(a.row - b.row) === 1 ? { d: `M${x(a) + W / 2} ${Math.min(y(a), y(b)) + H}V${Math.max(y(a), y(b))}` } : null;
+  const line = y(a.id === "system" ? b : a) + H / 2;
+  if (a.id === "system" || b.id === "system" || a.row === b.row) return { d: `M${x(a) + W} ${line}H${x(b)}`, line };
+  if (b.column - a.column > 1) return null;
+  return { d: `M${x(a) + W} ${line + (b.row > a.row ? 12 : -12)}H${x(a) + W + GAP_X / 2}V${y(b) + H / 2 + (b.row > a.row ? -12 : 12)}H${x(b)}` };
+}
+
+/** Kästen in Spalten und Zeilen, die KI-Anwendung reicht über alle Zeilen. */
 function renderPicture() {
   const rows = Math.max(...data.objects.map((o) => o.row)) + 1, columns = Math.max(...data.objects.map((o) => o.column)) + 1;
   const x = (o) => PAD + o.column * (W + GAP_X), y = (o) => PAD + o.row * (H + GAP_Y), tall = rows * (H + GAP_Y) - GAP_Y;
   $("m-svg").setAttribute("viewBox", `0 0 ${2 * PAD + columns * (W + GAP_X) - GAP_X} ${2 * PAD + tall}`);
   $("m-svg").innerHTML = data.relations.map((r) => {
-    const [a, b] = [objectOf(r.from), objectOf(r.to)].sort((m, n) => m.column - n.column), line = y(a.id === "system" ? b : a) + H / 2, flip = a.id !== r.from;
+    const [a, b] = [objectOf(r.from), objectOf(r.to)].sort((m, n) => m.column - n.column), way = path(a, b, x, y), flip = a.id !== r.from;
+    if (!way) return "";
     const [left, right] = flip ? [r.to_count, r.from_count] : [r.from_count, r.to_count];
-    return `<g aria-hidden="true"><line class="relation" x1="${x(a) + W}" y1="${line}" x2="${x(b)}" y2="${line}"/>
-      <text class="relation-count" x="${x(a) + W + 4}" y="${line - 5}">${esc(left)}</text><text class="relation-count" x="${x(b) - 4}" y="${line - 5}" text-anchor="end">${esc(right)}</text></g>`;
+    return `<g aria-hidden="true"><path class="relation" d="${way.d}"/>${way.line ? `
+      <text class="relation-count" x="${x(a) + W + 4}" y="${way.line - 5}">${esc(left)}</text><text class="relation-count" x="${x(b) - 4}" y="${way.line - 5}" text-anchor="end">${esc(right)}</text>` : ""}</g>`;
   }).join("") + data.objects.map((o) => {
     const high = o.id === "system" ? tall : H, middle = y(o) + high / 2;
     return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === selected}" aria-label="${esc(o.title)} ${o.attributes.length} Attribute, ${esc(relationText(o))}">
@@ -33,7 +44,8 @@ const relationText = (o) => data.relations.filter((r) => [r.from, r.to].includes
 
 function renderObject() {
   const o = objectOf(selected), retired = data.fields.filter((f) => f.retired && f.object === selected);
-  $("m-object").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><p class="hint">Beziehungen: ${esc(relationText(o))}</p>
+  $("m-object").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${o.airo ? `<p class="hint">In der AI Risk Ontology (AIRO): <span class="mono">${esc(o.airo)}</span></p>` : ""}
+    <h4>Beziehungen</h4><ul class="relations">${data.relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => `<li>${esc(objectOf(r.from).title)} <strong>${esc(r.label)}</strong> ${esc(objectOf(r.to).title)} <span class="sub">${esc(r.from_count)} zu ${esc(r.to_count)}${r.airo ? `, AIRO: ${esc(r.airo)}` : ""}</span></li>`).join("")}</ul>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Angaben</th></tr></thead><tbody>
     ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${esc(a.label)} bearbeiten">Bearbeiten</button>` : ""}</td></tr>`).join("")}
     ${retired.map((f) => `<tr><td class="mono nowrap">${esc(f.id)}</td><th scope="row">${esc(f.label)}</th><td>${esc(data.types[f.type])}</td><td>stillgelegt <button type="button" class="expand" data-edit="${esc(f.key)}" aria-label="${esc(f.label)} bearbeiten">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>`;

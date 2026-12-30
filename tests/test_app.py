@@ -511,7 +511,7 @@ def test_additional_risks_are_maintained_and_only_retired_once_used(client):
 def test_risk_rating_gives_level_before_and_after_the_measure(client):
     s = new(client)
     url = f"/api/systems/{s['id']}/risks"
-    checks = {"TD-01": {"state": "ja", "likelihood": 5, "impact": 4, "measure": "Prüfung", "likelihood_after": 2, "impact_after": 4}, "TD-02": {"state": "ja", "likelihood": 3},
+    checks = {"TD-01": {"state": "ja", "likelihood": 5, "impact": 4, "likelihood_after": 2, "impact_after": 4}, "TD-02": {"state": "ja", "likelihood": 3},
               "TD-03": {"state": "nein", "likelihood": 5, "impact": 5}}
     saved = client.put(url, json={"revision": 0, "checks": checks}).json()
     assert saved["risks"]["ratings"] == {"TD-01": {"likelihood": 5, "impact": 4, "likelihood_after": 2, "impact_after": 4}, "TD-02": {"likelihood": 3}}

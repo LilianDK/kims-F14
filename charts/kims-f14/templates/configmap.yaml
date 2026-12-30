@@ -21,4 +21,8 @@ data:
   LLM_MODEL: {{ .Values.llm.model | quote }}
   LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}
   LLM_JSON_MODE: {{ .Values.llm.jsonMode | quote }}
+  EMBED_BASE_URL: {{ .Values.search.embedUrl | quote }}
+  EMBED_MODEL: {{ .Values.search.embedModel | quote }}
+  RERANK_BASE_URL: {{ .Values.search.rerankUrl | quote }}
+  RERANK_MODEL: {{ .Values.search.rerankModel | quote }}
   LLM_CA_FILE: {{ if .Values.llm.caConfigMap }}"/etc/kims-ca/ca.crt"{{ else }}""{{ end }}

@@ -217,6 +217,8 @@ def delete_risk(risk_id: str, user: str) -> None:
         before = _additional(db, risk_id)
         if any(risk_id in checks for checks in inventory.entries(db, "risk_checks").values()):
             raise store.Conflict("Das Risiko ist bei KI-Anwendungen eingetragen. Bitte stilllegen statt löschen.")
+        if db.execute("SELECT 1 FROM measures, json_each(measures.data, '$.risks') WHERE json_each.value = ?", (risk_id,)).fetchone():
+            raise store.Conflict("Zu diesem Risiko gibt es Maßnahmen. Bitte stilllegen statt löschen.")
         db.execute("DELETE FROM additional_risks WHERE number = ?", (risks.number(risk_id),))
         store.log_catalog(db, user, f"{risk_id} „{before['title']}“ gelöscht")
 

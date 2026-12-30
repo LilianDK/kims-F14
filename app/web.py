@@ -38,6 +38,11 @@ def visible(user: Access) -> list[dict]:
     return [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
 
 
+def detailed(user: Access) -> list[dict]:
+    """Wie visible(), dazu Dokumentation, Datensätze, Risikoprüfung, Maßnahmen und Verlauf"""
+    return [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
+
+
 def download(content: bytes, media_type: str, filename: str) -> Response:
     return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 

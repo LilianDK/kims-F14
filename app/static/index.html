@@ -128,6 +128,26 @@
   </form>
 </dialog>
 
+<dialog id="me-dialog" class="notes-dialog" aria-labelledby="me-title">
+  <div class="notes-head">
+    <h2 id="me-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <form id="me-form" class="dialog-form">
+    <div class="field"><label for="me-name">Maßnahme (Pflicht)</label><input class="input" id="me-name" name="title" maxlength="200" required></div>
+    <div class="field"><label for="me-text">Beschreibung</label><textarea class="input" id="me-text" name="description" rows="3" maxlength="2000" placeholder="offen"></textarea></div>
+    <div class="field"><label for="me-who">Verantwortlich</label><input class="input" id="me-who" name="responsible" maxlength="200" placeholder="offen"></div>
+    <div class="field"><label for="me-due">Fällig am</label><input class="input" id="me-due" name="due" type="date"></div>
+    <div class="field"><label for="me-state">Stand</label><select class="input" id="me-state" name="state"></select></div>
+    <fieldset class="field"><legend>Wirkt gegen</legend><div id="me-risks"></div></fieldset>
+    <fieldset id="me-standards" class="field"><legend>Erfüllt Vorgabe</legend><div id="me-requirements"></div><datalist id="requirement-options"></datalist></fieldset>
+    <p id="me-changed" class="hint"></p>
+    <div id="me-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button id="me-remove" class="ghost" type="button">Löschen</button><span class="spacer"></span>
+      <button class="ghost" type="button" data-close>Schließen</button><button id="me-save" class="primary" type="submit">Speichern</button></div>
+  </form>
+</dialog>
+
 <dialog id="ar-dialog" class="notes-dialog" aria-labelledby="ar-title">
   <div class="notes-head">
     <h2 id="ar-title"></h2>
@@ -189,11 +209,13 @@
     <span id="counting-note" class="hint"></span>
   </div>
   <div id="stats" class="stats" role="group" aria-label="KI-Anwendungen je Risikostufe nach KI-Verordnung"></div>
+  <div id="list-columns" class="list-columns">
   <div class="panel">
     <div class="results-head">
       <div class="count" role="status"><strong id="count">0</strong> KI-Anwendungen</div>
       <span class="spacer"></span>
       <a class="button" href="api/export" data-can="action.export" download>Excel exportieren</a>
+      <button id="chat-open" class="secondary" type="button" hidden>Chat öffnen</button>
       <button id="new-open" data-can="action.create" class="primary" type="button">+ Neue KI-Anwendung</button>
     </div>
     <div class="filters">
@@ -208,6 +230,15 @@
       <table><thead id="head"></thead><tbody id="rows"></tbody></table>
     </div>
     <p id="empty" class="hint"></p>
+  </div>
+  <section id="chat" class="panel chat" aria-labelledby="chat-title" hidden>
+    <div class="results-head"><h2 id="chat-title">Chat</h2><span class="spacer"></span><button id="chat-clear" class="ghost" type="button" hidden>Neu beginnen</button><button id="chat-close" class="icon" type="button" aria-label="Chat schließen">✕</button></div>
+    <p class="hint">Hier antwortet eine KI. Zahlen und Tabellen kommen aus KIMS, den Text formuliert ein Sprachmodell. Prüfe ihn an den Belegen. Der Chat ändert nichts und speichert keine Gespräche.</p>
+    <div id="chat-start"><p>Zum Beispiel:</p><div id="chat-examples" class="chat-buttons"></div></div>
+    <div id="chat-log" class="chat-log"></div>
+    <p id="chat-status" class="visually-hidden" role="status"></p>
+    <form id="chat-form" class="chat-form"><textarea id="chat-input" class="input" rows="2" maxlength="1000" placeholder="Frage stellen …" aria-label="Frage an den Chat"></textarea><button id="chat-send" class="primary" type="submit">Fragen</button></form>
+  </section>
   </div>
 </div>
 
@@ -470,7 +501,11 @@
       <section class="panel" data-can="area.risks">
         <div class="results-head"><h2>Risiken</h2></div>
         <div id="risk-matrix"></div>
-        <p class="hint">Je Risiko angeben, ob es auf diese Anwendung zutrifft. Bei zutreffenden Risiken erscheinen Bewertung und Maßnahme. Die deutschen Texte sind ein ungeprüfter Vorschlag.</p>
+        <p class="hint">Je Risiko angeben, ob es auf diese Anwendung zutrifft. Bei zutreffenden Risiken erscheinen Bewertung, Ursache und Maßnahmen. Die deutschen Texte sind ein ungeprüfter Vorschlag.</p>
+        <div class="results-head"><h3>Maßnahmen</h3><span class="spacer"></span><button id="me-add" data-can-edit="area.risks" class="secondary" type="button">+ Maßnahme</button></div>
+        <div id="me-list" class="ds"></div>
+        <datalist id="cause-options"></datalist>
+        <h3>Risikoprüfung</h3>
         <form id="risk-form">
           <div id="risk-list" class="folds"></div>
           <p id="risk-state" class="hint"></p>

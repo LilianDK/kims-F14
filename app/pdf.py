@@ -168,15 +168,15 @@ def _risks(pdf: Sheet, user, system: dict, setup: dict) -> None:
         return
     checks = {i: entries[i] for i in applies}
     top = pdf.get_y()
-    _matrix(pdf, checks, risks.BEFORE, starts, "Vor der Maßnahme", 16, top)
-    _matrix(pdf, checks, risks.AFTER, starts, "Nach der Maßnahme", 107, top)
+    _matrix(pdf, checks, risks.BEFORE, starts, "Vor den Maßnahmen", 16, top)
+    _matrix(pdf, checks, risks.AFTER, starts, "Nach den Maßnahmen", 107, top)
     pdf.set_xy(16, top + 72)
     titles, names = {r["id"]: r["title"] for c in setup["catalog"] for r in c["risks"]}, dict(risks.LEVELS)
 
     def rated(check, pair):
         value = risks.score(check, pair)
         return f"{names[risks.level(value, starts)]} ({value})" if value else "nicht bewertet"
-    pdf.grid([["Risiko", "Vorher", "Maßnahme", "Nachher"], *[[f"{i} {titles[i]}" + (f"\n{c['note']}" if c["note"] else ""), rated(c, risks.BEFORE), c.get("measure") or export.OPEN, rated(c, risks.AFTER)]
+    pdf.grid([["Risiko", "Vorher", "Maßnahmen", "Nachher"], *[[f"{i} {titles[i]}" + (f"\n{c['note']}" if c["note"] else ""), rated(c, risks.BEFORE), export.against(system, i) or export.OPEN, rated(c, risks.AFTER)]
                                                                 for i, c in checks.items()]], (36, 14, 36, 14))
 
 

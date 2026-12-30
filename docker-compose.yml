@@ -26,6 +26,12 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
       LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:-}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-}
+      RERANK_MODEL: ${RERANK_MODEL:-bge-reranker-v2-m3}
+      RERANK_API_KEY: ${RERANK_API_KEY:-}
       LLM_CA_FILE: ${LLM_CA_FILE:-}   # Datei nach ./data legen und /data/<Name> eintragen
     extra_hosts:
       - "host.docker.internal:host-gateway"

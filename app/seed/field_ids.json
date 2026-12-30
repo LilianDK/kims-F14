@@ -159,5 +159,16 @@
   "requirement.Hinweise": 158,
   "requirement.Sicherheitsniveau": 159,
   "requirement.Zielobjekte": 160,
-  "requirement.Entspricht": 161
+  "requirement.Entspricht": 161,
+  "check.Ursachen": 162,
+  "measure.Nr.": 163,
+  "measure.Maßnahme": 164,
+  "measure.Beschreibung": 165,
+  "measure.Verantwortlich": 166,
+  "measure.Fällig am": 167,
+  "measure.Stand": 168,
+  "measure.Risiken": 169,
+  "measure.Vorgaben": 170,
+  "measure.Von": 171,
+  "measure.Am": 172
 }

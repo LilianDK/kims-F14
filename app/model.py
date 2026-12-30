@@ -10,6 +10,8 @@ from pathlib import Path
 
 import criteria
 import datasets
+import measures
+import ontology
 import risks
 import schema
 import sources
@@ -206,29 +208,28 @@ def entities(own: list[dict]) -> dict:
         ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
         ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",
          [("Nr.", "Kennung", "vergibt KIMS"), ("Art", "Auswahl", ", ".join(datasets.ROLES.values())), ("Gehört zu Testdatensatz", "Verweis"), *profile]),
-        ("source", "Eintrag im Datenkatalog", 3, 4, "Datenbestand, den eine oder mehrere KI-Anwendungen nutzen. Hier stehen nur Angaben, keine Daten. Auch hier kannst du Felder ergänzen.",
+        ("source", "Eintrag im Datenkatalog", 3, 1, "Datenbestand, den eine oder mehrere KI-Anwendungen nutzen. Hier stehen nur Angaben, keine Daten. Auch hier kannst du Felder ergänzen.",
          [("Nr.", "Kennung", "vergibt KIMS"), *[(f["label"], _kind(f), note(f), f["key"] if f["key"] in added else "") for f in sources.FIELDS], ("Genutzt von", "Verweise", "KI-Anwendungen"), *_WHO]),
-        ("sbom", "SBOM", 3, 1, "Hochgeladene Stückliste, eine Anwendung kann mehrere haben.", [("Name", "Text"), ("Format", "Text"), ("Erstellt", "Zeitpunkt"), ("Hinweis", "Text"), *_WHO]),
-        ("check", "Risikoprüfung", 3, 2, "Ob ein Risiko zutrifft und wie es bewertet ist.",
-         [("Trifft zu", "Auswahl", ", ".join(risks.STATES.values())), ("Begründung", "Text"), ("Wahrscheinlichkeit", "1 bis 5"), ("Auswirkung", "1 bis 5"), ("Maßnahme", "Text"),
+        ("sbom", "SBOM", 3, 2, "Hochgeladene Stückliste, eine Anwendung kann mehrere haben.", [("Name", "Text"), ("Format", "Text"), ("Erstellt", "Zeitpunkt"), ("Hinweis", "Text"), *_WHO]),
+        ("check", "Risikoprüfung", 3, 3, "Ob ein Risiko zutrifft und wie es bewertet ist.",
+         [("Trifft zu", "Auswahl", ", ".join(risks.STATES.values())), ("Begründung", "Text"), ("Wahrscheinlichkeit", "1 bis 5"), ("Auswirkung", "1 bis 5"), ("Ursachen", "Verweise", "Modelle und Pakete aus der SBOM, Datensätze, Einträge im Datenkatalog"),
           ("Wahrscheinlichkeit nach der Maßnahme", "1 bis 5"), ("Auswirkung nach der Maßnahme", "1 bis 5"), *_WHO]),
-        ("assessment", "Bewertung VDE SPEC 90012", 3, 3, "Stufe je Indikator, Grundlage des Management-Reports.", [("Indikator", "fest"), ("Stufe", "A bis G"), ("Notiz", "Text"), *_WHO]),
+        ("measure", "Maßnahme", 3, 4, "Was gegen Risiken getan wird. Eine Maßnahme kann mehrere Risiken einer Anwendung mindern und Vorgaben erfüllen.",
+         [("Nr.", "Kennung", "vergibt KIMS"), ("Maßnahme", "Text", "Pflicht"), ("Beschreibung", "langer Text"), ("Verantwortlich", "Text"), ("Fällig am", "Datum"), ("Stand", "Auswahl", ", ".join(measures.STATES.values())),
+          ("Risiken", "Verweise"), ("Vorgaben", "Verweise"), *_WHO]),
+        ("assessment", "Bewertung VDE SPEC 90012", 3, 6, "Stufe je Indikator, Grundlage des Management-Reports.", [("Indikator", "fest"), ("Stufe", "A bis G"), ("Notiz", "Text"), *_WHO]),
         ("requirement_check", "Stand einer Vorgabe", 3, 5, "Ob eine Anforderung erfüllt ist, je KI-Anwendung oder für die ganze Organisation.",
          [("Stand", "Auswahl", ", ".join(standards.STATES.values())), ("Nachweis", "Text", "Pflicht bei „nicht anwendbar“"), *_WHO]),
         ("requirement", "Vorgabe", 4, 5, "Anforderung aus Grundschutz++ (geladen vom BSI) oder ISO/IEC 27001. Steht fest.",
          [("Nr.", "Kennung"), ("Standard", "fest", ", ".join(s["title"] for s in standards.STANDARDS.values())), ("Thema", "Text"), ("Titel", "Text"), ("Anforderung", "langer Text"), ("Hinweise", "langer Text"),
           ("Sicherheitsniveau", "Auswahl", "normal, erhöht"), ("Zielobjekte", "Text"), ("Entspricht", "Verweise", "Anhang A der ISO 27001 und Grundschutz++, nach der Zuordnung des BSI")]),
-        ("component", "Paket", 4, 1, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
-        ("vulnerability", "Sicherheitslücke", 5, 1, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
+        ("component", "Paket", 4, 2, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
+        ("vulnerability", "Sicherheitslücke", 5, 2, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
          [("Kennung", "Text", "meist CVE-Nummer"), ("Schwere", "Auswahl", ", ".join(vulns.SEVERITIES.values())), ("CVSS", "Zahl"), ("Wird ausgenutzt", "Ja oder Nein", "nach der Liste der CISA"), ("Betroffen ab", "Text"),
           ("Behoben ab", "Text"), ("Beschreibung", "langer Text"), ("Quelle", "Text")]),
-        ("risk", "Risiko im Katalog", 4, 2, "Macro Risks stehen fest, Additional Risks pflegt die Verwaltung.",
+        ("risk", "Risiko im Katalog", 4, 3, "Macro Risks stehen fest, Additional Risks pflegt die Verwaltung.",
          [("ID", "Kennung"), ("Gruppe", "fest"), ("Kategorie", "Text"), ("Titel", "Text"), ("Beschreibung", "langer Text"), ("Quelle", "Text"), ("Stillgelegt", "Ja oder Nein")]),
     ]
-    # von, nach, Anzahl bei von, Anzahl bei nach
-    relations = [("choice", "system", "0..1", "n"), ("criterion", "system", "7", "1"), ("chapter", "system", "n", "1"), ("person", "system", "n", "n"), ("audit", "system", "n", "1"),
-                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "source", "n", "n"), ("system", "requirement_check", "1", "n"), ("requirement_check", "requirement", "n", "1"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
-                 ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("component", "vulnerability", "n", "n"), ("check", "risk", "n", "1")]
     keys = {"system": {f["label"]: f["key"] for f in schema.FIELDS}, "dataset": {f["label"]: f["key"] for f in datasets.FIELDS}, "source": {f["label"]: f["key"] for f in sources.FIELDS}}
     own_ids = {f["key"]: f["id"] for f in (*own, *sources.FIELDS) if "id" in f}
 
@@ -237,5 +238,5 @@ def entities(own: list[dict]) -> dict:
             key = keys.get(object_id, {}).get(a["label"], a["label"])
             a["id"] = own_ids[key] if object_id in OBJECTS and key in own_ids else field_id(FIXED_IDS[f"{object_id}.{key}"])
         return attributes
-    return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
-            "relations": [{"from": a, "to": b, "from_count": x, "to_count": y} for a, b, x, y in relations]}
+    return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "airo": ontology.CLASSES.get(i, ""), "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
+            "relations": ontology.relations()}

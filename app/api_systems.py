@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 import access
 import catalogs
+import causes
 import config
 import criteria
 import datasets
@@ -17,9 +18,9 @@ import sbom
 import schema
 import vulnfeeds
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewSystem, Revision, RiskChecks, SystemUpdate, TestResults
+from models import Assessment, ChapterText, DatasetUpdate, Generate, MeasureUpdate, NewDataset, NewMeasure, NewSystem, Revision, RiskChecks, SystemUpdate, TestResults
 from portal import current_user
-from web import LoggedIn, VERSION, download, editable, excel, visible
+from web import LoggedIn, VERSION, detailed, download, editable, excel, visible
 
 api = APIRouter()
 
@@ -174,7 +175,41 @@ def put_assessment(system_id: str, body: Assessment, user: LoggedIn):
 def put_risks(system_id: str, body: RiskChecks, user: LoggedIn):
     user.enter(system_id)
     user.need("area.risks")
-    return access.view(user, inventory.check_risks(system_id, body.revision, {k: c.model_dump() for k, c in body.checks.items()}, user.name))
+    return access.view(user, inventory.check_risks(system_id, body.revision, {k: c.model_dump() for k, c in body.checks.items()}, user.name, lambda ref: user.reads(causes.right(ref))))
+
+
+@api.get("/api/systems/{system_id}/causes")
+def get_causes(system_id: str, user: LoggedIn):
+    """Modelle, Daten und Pakete, die als Ursache eines Risikos in Frage kommen"""
+    user.enter(system_id)
+    user.need("area.risks")
+    return [o for o in inventory.cause_options(system_id) if user.reads(causes.right(o["ref"]))]
+
+
+def _measure(body: NewMeasure, user: Access) -> dict:
+    user.need("area.risks")
+    if body.requirements is not None:
+        user.need_read("area.standards")
+    return body.model_dump(exclude={"revision"} | ({"requirements"} if body.requirements is None else set()))
+
+
+@api.post("/api/systems/{system_id}/measures", status_code=201)
+def add_measure(system_id: str, body: NewMeasure, user: LoggedIn):
+    user.enter(system_id)
+    return access.view(user, inventory.save_measure(system_id, "", 0, _measure(body, user), user.name))
+
+
+@api.put("/api/systems/{system_id}/measures/{measure_id}")
+def put_measure(system_id: str, measure_id: str, body: MeasureUpdate, user: LoggedIn):
+    user.enter(system_id)
+    return access.view(user, inventory.save_measure(system_id, measure_id, body.revision, _measure(body, user), user.name))
+
+
+@api.delete("/api/systems/{system_id}/measures/{measure_id}")
+def delete_measure(system_id: str, measure_id: str, user: LoggedIn):
+    user.enter(system_id)
+    user.need("area.risks")
+    return access.view(user, inventory.delete_measure(system_id, measure_id, user.name))
 
 
 # ---------- Schnittstelle zur Evaluation ----------
@@ -204,8 +239,7 @@ def put_test_results(system: str, body: TestResults, user: Annotated[Access | No
 @api.get("/api/export")
 def export_list(user: LoggedIn):
     user.need(access.EXPORT)
-    systems = [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
-    return excel(export.workbook(systems, user, catalogs.risk_setup()), "ki-anwendungen")
+    return excel(export.workbook(detailed(user), user, catalogs.risk_setup()), "ki-anwendungen")
 
 
 def _export_view(system_id: str, user: Access) -> tuple[dict, str]:

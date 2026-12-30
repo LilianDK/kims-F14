@@ -84,6 +84,14 @@ function renderGaps() {
     .filter(Boolean).join("<br>");
 }
 
+/** Aus dem Chat: den Graph gleich mit einem Paket oder einer Lücke öffnen */
+export function showInGraph(target) {
+  focus = target.vulnerability ?? "";
+  $("p-search").value = target.package ?? "";
+  for (const field of ["p-app", "p-kind", "p-only"]) $(field).value = "";
+  settings.set("kims-packages", "graph");
+}
+
 export async function openPackages() {
   $("packages").hidden = false;
   [packages] = await Promise.all([api.packages(), loadVulns()]);

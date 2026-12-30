@@ -4,7 +4,8 @@
 _CATALOG. Kennung, Kategorie und Titel stammen aus dem Wiki. Der dortige Text ist auf ein Forschungswerkzeug zugeschnitten und steht
 nicht hier, die deutsche Fassung ist ein eigener, ungeprüfter Vorschlag. "Additional Risks" pflegt die Verwaltung, sie liegen in der Datenbank.
 
-Zu jedem zutreffenden Risiko gehören Wahrscheinlichkeit und Auswirkung von 1 bis 5, eine Maßnahme und beide Werte danach.
+Zu jedem zutreffenden Risiko gehören Wahrscheinlichkeit und Auswirkung von 1 bis 5, beide Werte nach den Maßnahmen und die Ursachen
+(causes.py). Die Maßnahmen selbst sind eigene Einträge (measures.py).
 Wahrscheinlichkeit mal Auswirkung ergibt die Stufe. Sie hat nichts mit der Risikostufe nach KI-Verordnung zu tun.
 """
 import json
@@ -95,24 +96,26 @@ def level(value: int, starts: list[int]) -> str:
     return LEVELS[sum(value >= start for start in starts)][0]
 
 
-def clean(checks: dict, known: set[str]) -> dict:
+def clean(checks: dict, known: set[str], causes: set[str] = frozenset()) -> dict:
     """{"LR-01": {"state": "ja", "note": "…", "likelihood": 4, …}}, leere Einträge fallen weg. Ungültiges führt zu ValueError.
-    Bewertet wird nur, was zutrifft."""
+    Bewertet wird nur, was zutrifft. causes: Verweise, die bei dieser Anwendung als Ursache möglich sind."""
     result = {}
     for key, check in checks.items():
         if key not in known:
             raise ValueError(f"Das Risiko {key} gibt es nicht oder nicht mehr.")
-        state, texts = check.get("state", ""), {k: check.get(k, "").strip() for k in ("note", "measure")}
+        state, note, linked = check.get("state", ""), check.get("note", "").strip(), list(dict.fromkeys(check.get("causes") or []))
         if state and state not in STATES:
             raise ValueError(f"Ungültige Angabe bei {key}.")
-        if any(len(t) > MAX_NOTE for t in texts.values()):
+        if len(note) > MAX_NOTE:
             raise ValueError(f"Der Text bei {key} ist zu lang (höchstens {MAX_NOTE} Zeichen).")
+        if set(linked) - causes:
+            raise ValueError(f"Unbekannte Ursache bei {key}. Möglich sind Modelle und Pakete aus der SBOM, Datensätze und Einträge im Datenkatalog dieser Anwendung.")
         rating = {k: check.get(k) or 0 for k in RATING}
         if any(v not in range(6) for v in rating.values()):
             raise ValueError(f"Bewertung bei {key} bitte von 1 bis 5.")
-        entry = {"state": state, "note": texts["note"]}
+        entry = {"state": state, "note": note}
         if state == "ja":
-            entry |= {k: v for k, v in {**rating, "measure": texts["measure"]}.items() if v}
+            entry |= {k: v for k, v in {**rating, "causes": linked}.items() if v}
         if state or entry["note"]:
             result[key] = entry
     return result
