@@ -5,7 +5,7 @@ import { edits, fieldOf, reads, state } from "./state.js";
 
 const MAX_ROWS = 200, OLD_AFTER = 3 * 24 * 3600 * 1000;        // ab drei Tagen gelten die Listen als veraltet
 const HIGH = ["critical", "high"];
-const none = { findings: [], feeds: [], unchecked: {}, checked: {}, manual: [], auto: false, running: false, step: "" };
+const none = { findings: [], feeds: [], unchecked: {}, checked: {}, notices: {}, manual: [], auto: false, running: false, step: "" };
 let data = none, byPackage = new Map(), shownIds = [], changed = () => {}, timer = 0;
 
 export const mayVulns = () => reads("area.vulns") && reads("area.sbom");
@@ -49,8 +49,11 @@ const hitsHtml = (f) => [...Map.groupBy(f.hits, (h) => `${h.kind}/${h.name}`).va
 const fixedHtml = (f) => { const fixed = [...new Set(f.hits.map((h) => h.fixed).filter(Boolean))], open = f.hits.some((h) => !h.fixed);
   return `${fixed.slice(0, 3).map((v) => `<div class="mono">${esc(v)}</div>`).join("")}${fixed.length > 3 ? `<span class="sub">und ${fixed.length - 3} weitere</span>` : ""}${open ? `<span class="sub">${fixed.length ? "teils " : ""}keine Behebung bekannt</span>` : ""}`; };
 
+const certLink = (a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.id)}<span class="visually-hidden"> (neues Fenster)</span></a>`;
+const certHtml = (list) => (list.length ? `<span class="sub">CERT-Bund: ${list.slice(0, 2).map((a) => `${certLink(a)} ${esc(a.title)}`).join(", ")}${list.length > 2 ? ` und ${list.length - 2} weitere` : ""}</span>` : "");
+
 const row = (f) => { const ids = systemsOf(f); return `<tr><td>${idHtml(f)}${f.manual.length ? '<span class="sub">von Hand erfasst</span>' : ""}</td>
-  <td>${severity(f)} ${exploitedHtml(f)}</td><td>${hitsHtml(f)}<span class="sub clamp" title="${esc(f.summary)}">${esc(f.summary)}</span></td><td>${fixedHtml(f)}</td>
+  <td>${severity(f)} ${exploitedHtml(f)}</td><td>${hitsHtml(f)}<span class="sub clamp" title="${esc(f.summary)}">${esc(f.summary)}</span>${certHtml(f.cert)}</td><td>${fixedHtml(f)}</td>
   <td>${ids.map((id) => `<a href="#${esc(id)}">${esc(nameOf(id))}</a>`).join(", ")}</td><td>${esc(departments(ids))}</td>
   <td><button type="button" class="secondary nowrap" data-graph="${esc(f.id)}">Im Graph<span class="visually-hidden">: ${esc(f.id)}</span></button></td></tr>`; };
 
@@ -68,6 +71,9 @@ function renderState() {
   $("v-feeds").innerHTML = data.feeds.map((f) => `<tr><td>${esc(f.label)}</td><td>${f.data_at ? esc(moment(f.data_at)) : ""}</td><td>${f.checked_at ? esc(moment(f.checked_at)) : "noch nie"}</td><td>${esc(f.error)}</td></tr>`).join("");
   $("v-gaps").innerHTML = state.systems.map((s) => { const reasons = Object.entries(data.unchecked[s.id] ?? {});
     return `<tr><td><a href="#${esc(s.id)}">${esc(s.values.name)}</a></td><td class="number">${data.checked[s.id] ?? 0}</td><td>${s.packages ? reasons.map(([why, count]) => `<div>${esc(why)}${count > 1 ? ` (${count})` : ""}</div>`).join("") || "nichts" : "<strong>nicht prüfbar, es gibt keine SBOM</strong>"}</td></tr>`; }).join("");
+  const noticed = Object.entries(data.notices);
+  $("v-cert").hidden = !noticed.length;
+  $("v-cert-rows").innerHTML = noticed.flatMap(([id, list]) => list.map((a) => `<tr><td><a href="#${esc(id)}">${esc(nameOf(id))}</a></td><td>${certLink(a)}</td><td>${esc(a.title)}</td><td>${severity({ severity: a.severity })}</td><td>${esc(a.updated.split("-").reverse().join("."))}</td></tr>`)).join("");
   $("v-refresh").disabled = data.running;
   $("v-manual").innerHTML = data.manual.map((m) => `<li><strong>${esc(m.cve)}</strong>: ${esc(m.name)} <span class="sub">${esc(m.user)}, ${esc(moment(m.at))}</span> <button type="button" class="ghost" data-drop="${esc(m.id)}">Entfernen<span class="visually-hidden">: ${esc(m.cve)}</span></button></li>`).join("");
 }
@@ -76,7 +82,7 @@ function renderState() {
 export function renderVulns(words, kind, app) {
   const level = $("v-level").value;
   const found = data.findings.filter((f) => (!app || f.hits.some((h) => h.systems.includes(app))) && (!kind || f.hits.some((h) => h.kind === kind))
-    && (level !== "high" || f.exploited || f.manual.length || HIGH.includes(f.severity)) && (level !== "exploited" || f.exploited) && (level !== "fixed" || f.hits.some((h) => h.fixed)) && (level !== "manual" || f.manual.length)
+    && (level !== "high" || f.exploited || f.manual.length || HIGH.includes(f.severity)) && (level !== "exploited" || f.exploited) && (level !== "fixed" || f.hits.some((h) => h.fixed)) && (level !== "manual" || f.manual.length) && (level !== "cert" || f.cert.length)
     && words.every((w) => f.id.toLowerCase().includes(w) || f.hits.some((h) => h.name.toLowerCase().includes(w) || h.version.toLowerCase().startsWith(w))));
   shownIds = found.map((f) => f.id);
   $("v-rows").innerHTML = found.slice(0, MAX_ROWS).map(row).join("");

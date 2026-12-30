@@ -294,7 +294,7 @@
       <select id="p-app" class="input" aria-label="Nach KI-Anwendung filtern"></select>
       <select id="p-only" class="input" aria-label="Nach Verbreitung filtern"><option value="shared">In mehreren Anwendungen</option>
         <option value="">Alle Pakete</option><option value="versions">In verschiedenen Versionen</option><option value="vulns">Mit Sicherheitslücke</option></select>
-      <select id="v-level" class="input" aria-label="Lücken filtern" hidden><option value="high">Dringende Lücken</option><option value="">Alle Lücken</option><option value="exploited">Wird ausgenutzt</option><option value="fixed">Update vorhanden</option><option value="manual">Von Hand erfasst</option></select>
+      <select id="v-level" class="input" aria-label="Lücken filtern" hidden><option value="high">Dringende Lücken</option><option value="">Alle Lücken</option><option value="exploited">Wird ausgenutzt</option><option value="fixed">Update vorhanden</option><option value="cert">Mit Hinweis von CERT-Bund</option><option value="manual">Von Hand erfasst</option></select>
     </div>
     <div id="p-focus" class="notice focus-bar" hidden><span id="p-focus-text"></span><button id="p-focus-off" class="secondary" type="button">Wieder alle Pakete zeigen</button></div>
     <div id="p-vulns" hidden>
@@ -305,12 +305,15 @@
       </div>
       <p id="v-more" class="hint"></p>
       <p id="v-empty" class="hint" hidden>Keine bekannte Lücke passt zu Suche und Filter. Was sich nicht prüfen ließ, steht unten.</p>
+      <section id="v-cert" hidden><h2>Hinweise von CERT-Bund zu Anwendungen ohne SBOM</h2>
+        <p class="hint">Hier vergleicht KIMS nur den Namen des Produkts. Ob eure Version betroffen ist, steht im Hinweis selbst.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Hinweise von CERT-Bund"><table class="cert-table"><thead><tr><th>KI-Anwendung</th><th>Hinweis</th><th>Titel</th><th>Schwere</th><th>Aktualisiert</th></tr></thead><tbody id="v-cert-rows"></tbody></table></div></section>
       <ul id="v-manual" class="plain-list"></ul>
       <details><summary>Was geprüft wurde und was nicht</summary>
         <p class="hint">„Nicht prüfbar“ heißt nicht „nicht betroffen“. Verglichen wird die Version aus der SBOM. Ob der betroffene Teil eines Pakets wirklich genutzt wird, zeigt der Abgleich nicht.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Abdeckung je Anwendung"><table><thead><tr><th>KI-Anwendung</th><th>Geprüfte Pakete</th><th>Nicht prüfbar</th></tr></thead><tbody id="v-gaps"></tbody></table></div></details>
       <details><summary>Quellen und Stand der Listen</summary>
-        <p class="hint">Quellen: <a href="https://osv.dev" target="_blank" rel="noopener noreferrer">OSV.dev</a> für Pakete, <a href="https://nvd.nist.gov" target="_blank" rel="noopener noreferrer">NVD</a> für Laufzeiten und Server, <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA</a> für bereits ausgenutzte Lücken. Die Listen werden im Ganzen geladen und nur hier abgeglichen, eure Pakete verlassen KIMS nicht. KIMS nutzt Daten der NVD, ist aber nicht von ihr geprüft oder empfohlen.</p>
+        <p class="hint">Quellen: <a href="https://osv.dev" target="_blank" rel="noopener noreferrer">OSV.dev</a> für Pakete, <a href="https://nvd.nist.gov" target="_blank" rel="noopener noreferrer">NVD</a> für Laufzeiten und Server, <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA</a> für bereits ausgenutzte Lücken, <a href="https://wid.cert-bund.de" target="_blank" rel="noopener noreferrer">CERT-Bund</a> (BSI) für Hinweise auf Deutsch, zurück bis ein Jahr vor dem ersten Laden. Die Listen werden im Ganzen geladen und nur hier abgeglichen, eure Pakete verlassen KIMS nicht. KIMS nutzt Daten der NVD, ist aber nicht von ihr geprüft oder empfohlen.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Stand der Listen"><table><thead><tr><th>Liste</th><th>Stand der Daten</th><th>Zuletzt geladen</th><th>Fehler beim letzten Versuch</th></tr></thead><tbody id="v-feeds"></tbody></table></div></details>
     </div>
     <div id="p-graph" class="graph">

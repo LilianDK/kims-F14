@@ -16,6 +16,7 @@ data:
   VULN_OSV_URL: {{ .Values.vulnerabilities.osvUrl | quote }}
   VULN_NVD_URL: {{ .Values.vulnerabilities.nvdUrl | quote }}
   VULN_KEV_URL: {{ .Values.vulnerabilities.kevUrl | quote }}
+  VULN_CERT_URL: {{ .Values.vulnerabilities.certUrl | quote }}
   LLM_BASE_URL: {{ .Values.llm.baseUrl | quote }}
   LLM_MODEL: {{ .Values.llm.model | quote }}
   LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}

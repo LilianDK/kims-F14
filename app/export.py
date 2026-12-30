@@ -170,12 +170,14 @@ def vulnerabilities(view: dict, systems: list[dict]) -> bytes:
     """Sicherheitslücken mit den betroffenen Anwendungen. Was sich nicht prüfen ließ und wie alt die Daten sind, steht dabei."""
     wb, by_id = Workbook(), {s["id"]: s for s in systems}
     rows = [[f["id"], vulns.SEVERITIES[f["severity"]], "" if f["score"] is None else f"{f['score']:.1f}".replace(".", ","), f"ja, seit {f['exploited']['since']}" if f["exploited"] else "nein",
-             h["name"], sbom.KINDS[h["kind"]], h["version"], h["fixed"] or "keine Behebung bekannt", *_about(by_id[i]), f["summary"], f["published"], ", ".join(f["sources"])]
+             h["name"], sbom.KINDS[h["kind"]], h["version"], h["fixed"] or "keine Behebung bekannt", *_about(by_id[i]), f["summary"], f["published"], ", ".join(f["sources"]), ", ".join(a["id"] for a in f["cert"])]
             for f in view["findings"] for h in f["hits"] for i in h["systems"] if i in by_id]
-    _sheet(wb.active, "Sicherheitslücken", [["Lücke", "Schwere", "CVSS", "Wird ausgenutzt (CISA)", "Paket", "Art", "Eingesetzte Version", "Behoben ab", *ABOUT, "Beschreibung", "Veröffentlicht", "Quelle"], *rows], {5, 14})
+    _sheet(wb.active, "Sicherheitslücken", [["Lücke", "Schwere", "CVSS", "Wird ausgenutzt (CISA)", "Paket", "Art", "Eingesetzte Version", "Behoben ab", *ABOUT, "Beschreibung", "Veröffentlicht", "Quelle", "CERT-Bund"], *rows], {5, 14})
     unknown = [[*_about(s), f"SBOM {schema.missing(s['values'])}", "alle"] if not s["packages"] else [*_about(s), reason, str(count)]
                for s in systems for reason, count in (view["unchecked"].get(s["id"], {}) if s["packages"] else {"": 0}).items()]
     _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund", "Einträge"], *unknown], {6})
+    _sheet(wb.create_sheet(), "CERT-Bund nach Namen", [[*ABOUT, "Hinweis", "Titel", "Schwere", "Aktualisiert", "Adresse"],
+                                                       *[[*_about(s), a["id"], a["title"], vulns.SEVERITIES[a["severity"]], a["updated"], a["url"]] for s in systems for a in view["notices"].get(s["id"], [])]], {7})
     _sheet(wb.create_sheet(), "Stand der Daten", [["Liste", "Stand der Daten", "Zuletzt geladen", "Fehler beim letzten Versuch"],
                                                   *[[f["label"], f["data_at"][:16].replace("T", " "), f["checked_at"][:16].replace("T", " ") or "noch nie", f["error"]] for f in view["feeds"]]], {4})
     buf = io.BytesIO()

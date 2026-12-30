@@ -1,8 +1,9 @@
-"""Schwachstellenlisten herunterladen: OSV.dev, NVD und CISA KEV, einmal am Tag.
+"""Schwachstellenlisten herunterladen: OSV.dev, NVD, CISA KEV und CERT-Bund, einmal am Tag.
 
 Geladen werden immer ganze Listen oder alles, was sich seit dem letzten Mal geändert hat. Welche Pakete die App kennt, erfährt niemand:
 Gefiltert wird erst hier. Nach außen sichtbar ist nur, welche Listen gebraucht werden, zum Beispiel die für Python.
-Die Quellen: https://google.github.io/osv.dev/data, https://nvd.nist.gov/vuln/data-feeds, https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+Die Quellen: https://google.github.io/osv.dev/data, https://nvd.nist.gov/vuln/data-feeds, https://www.cisa.gov/known-exploited-vulnerabilities-catalog,
+https://wid.cert-bund.de (CSAF 2.0)
 """
 import codecs
 import csv
@@ -27,6 +28,7 @@ import vulns
 
 log = logging.getLogger("uvicorn.error")
 EVERY, RETRY, FULL_EVERY = timedelta(hours=24), timedelta(hours=2), timedelta(days=30)
+CERT_BACK = timedelta(days=365)  # so weit reichen die Hinweise von CERT-Bund beim ersten Laden zurück
 MAX_SINGLE = 3000               # so viele geänderte Einträge werden einzeln geladen, sonst die ganze Liste
 MAX_BYTES = 4 * 1024 ** 3
 FIRST_YEAR = 2002
@@ -218,6 +220,68 @@ def _kev(client) -> dict:
     return {"rows": rows, "data_at": d["dateReleased"], "full": True, "gone": [], "covered": set()}
 
 
+# ---------- CERT-Bund ----------
+def _cert_index(client) -> list[tuple[datetime, str]]:
+    """Alle öffentlichen Hinweise mit dem Zeitpunkt der letzten Änderung. Das Verzeichnis nennt die Metadatei (CSAF 2.0, Abschnitt 7.1)."""
+    found = []
+    for d in json.loads(_get(client, config.VULN_CERT_URL)).get("distributions") or []:
+        if base := d.get("directory_url"):
+            base = base.rstrip("/")
+            if not base.endswith(("/white", "/clear")) and "white" not in base:
+                continue
+            found += [(row[1], f"{base}/{row[0]}") for row in csv.reader(_get(client, f"{base}/changes.csv").decode().splitlines()) if len(row) > 1]
+        for feed in (d.get("rolie") or {}).get("feeds") or []:
+            if feed.get("tlp_label") in ("WHITE", "CLEAR"):
+                found += [(e["updated"], e["content"]["src"]) for e in json.loads(_get(client, feed["url"]))["feed"].get("entry") or []]
+    dated = {url: datetime.fromisoformat(at) for at, url in found}
+    if not dated:
+        raise ValueError("Das Verzeichnis von CERT-Bund ist leer.")
+    return sorted((at if at.tzinfo else at.replace(tzinfo=timezone.utc), url) for url, at in dated.items())
+
+
+_CERT_WORDS = {"kritisch": "critical", "hoch": "high", "mittel": "medium", "niedrig": "low"}
+
+
+def _cert_row(d: dict) -> tuple:
+    names = {}
+
+    def walk(node):
+        if p := node.get("product"):
+            names[p["product_id"]] = p["name"]
+        for child in node.get("branches") or []:
+            walk(child)
+    tree, doc = d.get("product_tree") or {}, d["document"]
+    walk(tree)
+    names |= {p["product_id"]: p["name"] for p in tree.get("full_product_names") or []}
+    hit = {i for v in d.get("vulnerabilities") or [] for k in ("known_affected", "first_affected", "last_affected") for i in (v.get("product_status") or {}).get(k) or []}
+    record = doc["tracking"]["id"]
+    return record, "", "", {"title": _short(doc["title"]), "severity": _CERT_WORDS.get((doc.get("aggregate_severity") or {}).get("text", "").lower(), "unknown"),
+                            "cves": sorted({v["cve"] for v in d.get("vulnerabilities") or [] if v.get("cve")}), "products": sorted({names[i] for i in hit if i in names})[:100],
+                            "updated": doc["tracking"]["current_release_date"][:10], "url": f"https://wid.cert-bund.de/portal/wid/securityadvisory?name={quote(record.replace('-W-', '-'))}"}
+
+
+def _cert(client, old: dict | None) -> dict:
+    index, first = _cert_index(client), not (old and old["data_at"])
+    since = _now() - CERT_BACK if first else datetime.fromisoformat(old["data_at"])
+    urls = [url for at, url in index if at > since]
+
+    def load(url, tries=3):
+        if _stop.is_set():
+            raise _Stopped
+        try:
+            r = client.get(url)
+        except httpx.TransportError:        # bei einigen Tausend Abrufen darf einer haken
+            if tries == 1:
+                raise
+            return load(url, tries - 1)
+        if r.status_code == 404:        # inzwischen zurückgezogen
+            return None
+        return _cert_row(json.loads(r.raise_for_status().content))
+    with ThreadPoolExecutor(6) as pool:
+        rows = [r for r in pool.map(load, urls) if r]
+    return {"rows": rows, "data_at": index[-1][0].isoformat(), "full": first, "gone": [r[0] for r in rows], "covered": set()}
+
+
 # ---------- Ablauf ----------
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -255,11 +319,11 @@ def update(force: bool = False) -> None:
                 with _client() as client:
                     if feed == vulns.NVD:
                         with closing(inventory._connect()) as db:
-                            open_ = {k for r in db.execute("SELECT record, data FROM vuln_records WHERE feed NOT IN (?, ?)", (vulns.NVD, vulns.KEV))
+                            open_ = {k for r in db.execute("SELECT record, data FROM vuln_records WHERE feed NOT IN (?, ?, ?)", (vulns.NVD, vulns.KEV, vulns.CERT))
                                      for d in [json.loads(r["data"])] if d["severity"] == "unknown" for k in vulns._names(r["record"], d)}
                         new = _nvd(client, want[feed], known.get(feed), open_)
                     else:
-                        new = _kev(client) if feed == vulns.KEV else _osv(client, feed, want[feed], known.get(feed))
+                        new = _kev(client) if feed == vulns.KEV else _cert(client, known.get(feed)) if feed == vulns.CERT else _osv(client, feed, want[feed], known.get(feed))
                 with inventory._lock, closing(inventory._connect()) as db, db:
                     vulns.store(db, feed, new["rows"], new["covered"], new["data_at"], _now().isoformat(timespec="seconds"), full=new["full"], gone=new["gone"])
             except _Stopped:

@@ -12,9 +12,9 @@ import versions
 
 SEVERITIES = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "gering", "unknown": "ohne Angabe"}
 RANK = {s: i for i, s in enumerate(SEVERITIES)}
-KEV, NVD = "CISA", "NVD"
+KEV, NVD, CERT = "CISA", "NVD", "CERT-Bund"
 LABELS = {"PyPI": "OSV: Python", "npm": "OSV: JavaScript", "Go": "OSV: Go", "crates.io": "OSV: Rust", "Debian": "OSV: Debian", "Ubuntu": "OSV: Ubuntu", "Alpine": "OSV: Alpine",
-          "Red Hat": "OSV: Red Hat", NVD: "NVD: Laufzeiten", KEV: "CISA: ausgenutzte Lücken"}
+          "Red Hat": "OSV: Red Hat", NVD: "NVD: Laufzeiten", KEV: "CISA: ausgenutzte Lücken", CERT: "CERT-Bund: Sicherheitshinweise"}
 _LANGUAGES = {"pypi": "PyPI", "npm": "npm", "golang": "Go", "cargo": "crates.io"}
 # Laufzeiten und Server, die als Image oder als einzelne Datei in einer SBOM stehen: Name -> (Hersteller:Produkt in der NVD, nötige Stellen der Version)
 RUNTIMES = {"python": ("python:python", 3), "node": ("nodejs:node.js", 3), "nodejs": ("nodejs:node.js", 3), "redis": ("redis:redis", 3), "postgres": ("postgresql:postgresql", 2),
@@ -95,7 +95,7 @@ def _components(db) -> list[dict]:
 
 def wanted(db) -> dict[str, set[tuple[str, str]]]:
     """Je Liste die Pakete, zu denen Einträge gebraucht werden. Bleibt in der App."""
-    result: dict[str, set] = {KEV: set()}
+    result: dict[str, set] = {KEV: set(), CERT: set()}
     for c in _components(db):
         for feed, area, name, _, _ in _places(c)[0]:
             result.setdefault(feed, set()).add((area, name))
@@ -200,6 +200,27 @@ def _scheme(kind: str) -> str:
     return kind if kind in (*_LANGUAGES, "deb", "apk", "rpm") else "cpe"
 
 
+# ---------- Hinweise von CERT-Bund ----------
+def advisories(db) -> list[dict]:
+    return [{"id": r["record"], **json.loads(r["data"])} for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ?", (CERT,))]
+
+
+def _plain(name: str) -> str:
+    return f" {re.sub(r'[^a-z0-9äöüß]+', ' ', name.lower()).strip()} "
+
+
+def notices(db) -> dict[str, list[dict]]:
+    """Anwendungen ohne SBOM, meist eingekaufte, lassen sich nur nach dem Namen vergleichen. Ob die eigene Version betroffen ist, bleibt offen."""
+    names = {r["id"]: _plain(json.loads(r["data"])["name"]) for r in db.execute("SELECT id, data FROM systems WHERE id NOT IN (SELECT system_id FROM sboms)")}
+    result: dict[str, list] = {}
+    for a in advisories(db) if names else []:
+        products = {p for p in map(_plain, a["products"]) if len(p.split()) > 1}       # ein einzelnes Wort trifft zu viel
+        for system_id, name in names.items():
+            if any(p in name or name in p for p in products):
+                result.setdefault(system_id, []).append({k: a[k] for k in ("id", "title", "severity", "url", "updated")})
+    return {i: sorted(found, key=lambda a: a["updated"], reverse=True) for i, found in result.items()}
+
+
 _cache: tuple = (None, None)
 
 
@@ -215,10 +236,14 @@ def result(db) -> dict:
 
 def _match(db) -> dict:
     records: dict[tuple, list] = {}
-    for r in db.execute("SELECT feed, record, area, name, data FROM vuln_records WHERE feed <> ? AND area <> 'score'", (KEV,)):
+    for r in db.execute("SELECT feed, record, area, name, data FROM vuln_records WHERE feed NOT IN (?, ?) AND area <> 'score'", (KEV, CERT)):
         records.setdefault((r["feed"], r["area"], r["name"]), []).append((r["record"], json.loads(r["data"])))
     scores = {r["record"]: json.loads(r["data"]) for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ? AND area = 'score'", (NVD,))}
     exploited = {r["record"]: json.loads(r["data"]) for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ?", (KEV,))}
+    advised: dict[str, list] = {}
+    for a in advisories(db):
+        for cve in a["cves"]:
+            advised.setdefault(cve, []).append({k: a[k] for k in ("id", "title", "severity", "url")})
     loaded, manual = {k for k, f in feeds(db).items() if f["checked_at"]}, [dict(r) for r in db.execute("SELECT * FROM vuln_manual")]
     found: dict[str, dict] = {}
     unchecked: dict[str, Counter] = {}
@@ -276,6 +301,9 @@ def _match(db) -> dict:
                 inside, fixed = True, m["fixed"]        # lieber einmal zu viel melden
             if inside:
                 add(m["cve"], c, fixed, "von Hand", m["severity"], None, m["summary"], m["at"][:10], m["id"])
-    findings = [{**f, "hits": list(f["hits"].values()), "exploited": exploited.get(f["id"])} for f in found.values()]
+    findings = [{**f, "hits": list(f["hits"].values()), "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
+    for f in findings:
+        if f["severity"] == "unknown" and f["cert"]:
+            f["severity"] = min((a["severity"] for a in f["cert"]), key=RANK.get)
     findings.sort(key=lambda f: (not f["exploited"], RANK[f["severity"]], -(f["score"] or 0), f["id"]))
     return {"findings": findings, "unchecked": {i: dict(r.most_common()) for i, r in unchecked.items() if r}, "checked": dict(checked)}

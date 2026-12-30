@@ -343,7 +343,7 @@ def vulnerabilities(a: Access, found: dict) -> dict:
         hits = [{**h, "systems": ids} for h in f["hits"] if (ids := mine(h["systems"]))]
         if hits:
             findings.append({**f, "hits": hits})
-    return {"findings": findings, **{k: {i: found[k][i] for i in mine(found[k])} for k in ("unchecked", "checked")}}
+    return {"findings": findings, **{k: {i: found[k][i] for i in mine(found[k])} for k in ("unchecked", "checked", "notices")}}
 
 
 # ---------- Verwaltung ----------

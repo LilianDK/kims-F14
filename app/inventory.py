@@ -599,7 +599,7 @@ def vulnerabilities() -> dict:
     with closing(_connect()) as db:
         needed, known = vulns.wanted(db), vulns.feeds(db)
         feeds = [{"id": f, "label": label, **{k: known.get(f, {}).get(k, "") for k in ("data_at", "checked_at", "error")}} for f, label in vulns.LABELS.items() if f in needed]
-        return {"result": vulns.result(db), "feeds": feeds, "manual": [dict(r) for r in db.execute("SELECT * FROM vuln_manual ORDER BY at DESC")]}
+        return {"result": {**vulns.result(db), "notices": vulns.notices(db)}, "feeds": feeds, "manual": [dict(r) for r in db.execute("SELECT * FROM vuln_manual ORDER BY at DESC")]}
 
 
 def add_vulnerability(entry: dict, user: str) -> None:

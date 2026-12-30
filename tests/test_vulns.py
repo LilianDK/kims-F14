@@ -46,6 +46,12 @@ def nvd(cve, product, end):
                     "configurations": [{"nodes": [{"cpeMatch": [{"vulnerable": True, "criteria": f"cpe:2.3:a:{product}:*:*:*:*:*:*:*:*", "versionStartIncluding": "3.0", "versionEndExcluding": end}]}]}]}}
 
 
+def cert(record, day, cves, product):
+    return {"document": {"title": f"{product}: Mehrere Schwachstellen", "aggregate_severity": {"text": "hoch"}, "tracking": {"id": record, "current_release_date": f"{day}T10:00:00.000+00:00"}},
+            "product_tree": {"branches": [{"name": "Hersteller", "branches": [{"product": {"product_id": "T1", "name": product}}, {"product": {"product_id": "T2", "name": "Microsoft Copilot Studio"}}]}]},
+            "vulnerabilities": [{"cve": c, "product_status": {"known_affected": ["T1"], "fixed": ["T2"]}} for c in cves]}
+
+
 class Net:
     """Ersatz für die drei Quellen, merkt sich jede Anfrage"""
 
@@ -54,6 +60,7 @@ class Net:
                                osv("GHSA-bbbb", "PyPI", "geheimpaket", "0.9"), osv("GHSA-cccc", "PyPI", "anderes", "9")],
                       "Debian": [osv("DEBIAN-CVE-2026-2", "Debian:13", "openssl", "3.5.10-1~deb13u1", upstream=["CVE-2026-2"]), osv("DEBIAN-CVE-2026-3", "Debian:12", "openssl", "9", upstream=["CVE-2026-3"])]}
         self.asked, self.broken = [], set()
+        self.cert = [cert("WID-SEC-W-2026-0001", "2026-12-20", ["CVE-2026-1"], "Muster geheimpaket"), cert("WID-SEC-W-2026-0002", "2026-12-21", ["CVE-2026-99"], "Microsoft Copilot"), cert("WID-SEC-W-2020-0003", "2020-01-01", ["CVE-2026-1"], "alt")]
 
     def __call__(self, request):
         path = httpx.URL(str(request.url)).path
@@ -62,6 +69,12 @@ class Net:
             return httpx.Response(503)
         if path.endswith("known_exploited_vulnerabilities.json"):
             return httpx.Response(200, json={"dateReleased": "2026-12-30T00:00:00Z", "vulnerabilities": [{"cveID": "CVE-2026-1", "dateAdded": "2026-11-05", "knownRansomwareCampaignUse": "Known"}]})
+        if path.endswith("provider-metadata.json"):
+            return httpx.Response(200, json={"distributions": [{"directory_url": "https://cert.test/csaf/white/"}, {"directory_url": "https://cert.test/csaf/green/"}]})
+        if path.endswith("changes.csv"):
+            return httpx.Response(200, text="".join(f'"2026/{d["document"]["tracking"]["id"].lower()}.json","{d["document"]["tracking"]["current_release_date"]}"\r\n' for d in self.cert))
+        if "/wid-sec" in path:
+            return httpx.Response(200, json=next(d for d in self.cert if d["document"]["tracking"]["id"].lower() in path))
         if "nvdcve" in path:
             entries = [nvd("CVE-2026-4", "nodejs:node.js", "24.5.1")] if "2026" in path else []
             return httpx.Response(200, stream=httpx.ByteStream(gzip.compress(json.dumps({"format": "NVD_CVE", "vulnerabilities": entries}, indent=1).encode())))
@@ -167,3 +180,18 @@ def test_old_database_gets_distribution_for_delivered_sboms(client):
         assert db.execute("SELECT COUNT(*) FROM components WHERE kind = 'deb' AND distro = ''").fetchone()[0] <= 1
         assert ("Debian:13", "openssl") in vulns.wanted(db)["Debian"]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_cert_bund_adds_german_advisories_and_checks_bought_systems_by_name(client, net):
+    vulnfeeds.update()
+    data, found = view(client)
+    assert [(a["id"], a["severity"]) for a in found["CVE-2026-1"]["cert"]] == [("WID-SEC-W-2026-0001", "high")] and found["CVE-2026-1"]["cert"][0]["url"].endswith("name=WID-SEC-2026-0001")
+    names = {s["id"]: s["values"]["name"] for s in client.get("/api/systems").json()}
+    assert {names[i]: [a["id"] for a in found] for i, found in data["notices"].items()} == {n: ["WID-SEC-W-2026-0002"] for n in ("Microsoft Copilot Studio", "Microsoft Copilot Chat")}
+    assert not any("w-2020" in path or "green" in path for path in net.asked)
+    net.asked.clear()
+    net.cert[0] = cert("WID-SEC-W-2026-0001", "2026-12-29", ["CVE-2026-2"], "Muster geheimpaket")
+    vulnfeeds.update(force=True)
+    vulns._cache = (None, None)         # beide Läufe liegen in derselben Sekunde
+    _, found = view(client)
+    assert sum("/wid-sec" in p for p in net.asked) == 1 and not found["CVE-2026-1"]["cert"] and found["CVE-2026-2"]["cert"]

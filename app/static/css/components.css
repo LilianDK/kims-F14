@@ -452,3 +452,5 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .requirement .input { width: 100%; margin-bottom: var(--space-1); }
 .switch-label { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; font-size: var(--text-md); }
 @media (max-width: 760px) { .requirement { grid-template-columns: minmax(0, 1fr); } }
+.cert-table { width: 100%; }
+.cert-table tbody tr, .cert-table td { cursor: default; }

@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.12.0
+
+- Sicherheitshinweise von CERT-Bund (BSI): Bei jeder Lücke steht der passende deutsche Hinweis, auch in der Excel-Tabelle
+- Eingekaufte Anwendungen ohne SBOM vergleicht KIMS nach dem Produktnamen mit den Hinweisen. Ob die eigene Version betroffen ist, sagt der Hinweis
+
 ## 0.11.0
 
 - Neue Ansicht „Vorgaben“: Grundschutz++ und ISO/IEC 27001 mit Stand und Nachweis je Anforderung, getrennt für die Organisation und jede KI-Anwendung, auch als Excel-Tabelle
