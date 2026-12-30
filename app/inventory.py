@@ -22,6 +22,7 @@ import risks
 import sbom
 import schema
 import vcio
+import vulns
 
 SEED = Path(__file__).parent / "seed" / "systems.json"
 SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed_sboms.py
@@ -68,12 +69,17 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE + vulns.TABLES)
         with db:
+            sbom.upgrade(db, _delivered())
             model.start(db)
         schema.load(model.all_fields(db))
     _add_new_fields()
     _seed()
+
+
+def _delivered() -> dict[tuple[str, str], dict]:
+    return {(e["name"], e["note"]): e for path in SEED_SBOMS.glob("*.json") for e in json.loads(path.read_text(encoding="utf-8"))}
 
 
 def _add_new_fields() -> None:
@@ -445,6 +451,32 @@ def packages() -> list[dict]:
         return sbom.packages(db)
 
 
+# ---------- Sicherheitslücken ----------
+def vulnerabilities() -> dict:
+    with closing(_connect()) as db:
+        needed, known = vulns.wanted(db), vulns.feeds(db)
+        feeds = [{"id": f, "label": label, **{k: known.get(f, {}).get(k, "") for k in ("data_at", "checked_at", "error")}} for f, label in vulns.LABELS.items() if f in needed]
+        return {"result": vulns.result(db), "feeds": feeds, "manual": [dict(r) for r in db.execute("SELECT * FROM vuln_manual ORDER BY at DESC")]}
+
+
+def add_vulnerability(entry: dict, user: str) -> None:
+    with _lock, closing(_connect()) as db, db:
+        try:
+            vulns.add_manual(db, uuid.uuid4().hex, entry, user, _now())
+        except ValueError as exc:
+            raise Invalid(str(exc)) from None
+        _log_catalog(db, user, f"Lücke {entry['cve']} von Hand erfasst: {entry['name']}")
+
+
+def delete_vulnerability(entry_id: str, user: str) -> None:
+    with _lock, closing(_connect()) as db, db:
+        row = db.execute("SELECT cve, name FROM vuln_manual WHERE id = ?", (entry_id,)).fetchone()
+        if not row:
+            raise NotFound("Diesen Eintrag gibt es nicht.")
+        db.execute("DELETE FROM vuln_manual WHERE id = ?", (entry_id,))
+        _log_catalog(db, user, f"Lücke {row['cve']} entfernt: {row['name']}")
+
+
 # ---------- Bewertung nach VDE SPEC 90012 und Risiken ----------
 def _entries(db, table: str) -> dict[str, dict]:
     return {r["system_id"]: json.loads(r["data"]) for r in db.execute(f"SELECT system_id, data FROM {table}")}
@@ -496,7 +528,7 @@ def risk_setup() -> dict:
 def catalog_log(prefix: str = "") -> list[dict]:
     """Protokoll des Risikokatalogs, mit prefix „Feld “ das des Datenmodells"""
     with closing(_connect()) as db:
-        test = "detail LIKE 'Feld „%'" if prefix else "detail NOT LIKE 'Feld „%'"
+        test = "detail LIKE 'Feld „%'" if prefix else "detail NOT LIKE 'Feld „%' AND detail NOT LIKE 'Lücke %'"
         return [dict(r) for r in db.execute(f"SELECT at, user, detail FROM catalog_log WHERE {test} ORDER BY id DESC LIMIT 200")]
 
 
@@ -610,7 +642,7 @@ def save_field(key: str, revision: int, sent: dict, user: str, granted) -> None:
                     raise Conflict(f"Noch in Gebrauch: {'; '.join(lost)}. Bitte stilllegen statt entfernen.")
                 if {o["id"] for o in sent["options"] if o["id"]} - known.keys():
                     raise Invalid("Unbekannter Wert.")
-                data = {k: v for k, v in before.items() if k not in ("key", "revision")}
+                data = {k: v for k, v in before.items() if k not in ("key", "revision", "id")}
                 if data != field:
                     db.execute("UPDATE model_fields SET data = ?, revision = revision + 1 WHERE key = ?", (json.dumps(field, ensure_ascii=False), key))
                     names = {"label": "Bezeichnung", "hint": "Erklärung", "group": "Gruppe", "column": "Spalte", "filter": "Filter", "optional": "darf leer bleiben",

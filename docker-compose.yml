@@ -18,6 +18,7 @@ services:
       PORTAL_URL: ${PORTAL_URL:-http://host.docker.internal:8097}
       PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-http://localhost:8097}
       LOCAL_USER: ${LOCAL_USER:-}
+      VULN_UPDATE: ${VULN_UPDATE:-true}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-gemma4}
       LLM_API_KEY: ${LLM_API_KEY:-}

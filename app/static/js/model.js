@@ -35,9 +35,9 @@ const relationText = (o) => data.relations.filter((r) => [r.from, r.to].includes
 function renderObject() {
   const o = objectOf(selected), retired = selected === "system" ? data.fields.filter((f) => f.retired) : [];
   $("m-object").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><p class="hint">Beziehungen: ${esc(relationText(o))}</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Angaben</th></tr></thead><tbody>
-    ${o.attributes.map((a) => `<tr><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${esc(a.label)} bearbeiten">Bearbeiten</button>` : ""}</td></tr>`).join("")}
-    ${retired.map((f) => `<tr><th scope="row">${esc(f.label)}</th><td>${esc(data.types[f.type])}</td><td>stillgelegt <button type="button" class="expand" data-edit="${esc(f.key)}" aria-label="${esc(f.label)} bearbeiten">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>`;
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Angaben</th></tr></thead><tbody>
+    ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${esc(a.label)} bearbeiten">Bearbeiten</button>` : ""}</td></tr>`).join("")}
+    ${retired.map((f) => `<tr><td class="mono nowrap">${esc(f.id)}</td><th scope="row">${esc(f.label)}</th><td>${esc(data.types[f.type])}</td><td>stillgelegt <button type="button" class="expand" data-edit="${esc(f.key)}" aria-label="${esc(f.label)} bearbeiten">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function render() {

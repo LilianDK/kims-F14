@@ -38,6 +38,27 @@ class DatasetUpdate(Revision):
     values: dict[str, str]
 
 
+class PackageChoice(Strict):
+    """Auswahl im Paketgraph: Art und Name je Paket, apps = nur diese Anwendungen"""
+    packages: list[tuple[str, str]]
+    apps: list[str] | None = None
+
+
+class FindingChoice(Strict):
+    """Kennungen der Sicherheitslücken für die Tabelle, in der Reihenfolge der Ansicht"""
+    ids: list[str]
+
+
+class NewVulnerability(Strict):
+    cve: str
+    kind: str
+    name: str
+    since: str = ""         # betroffen ab, leer = alle Versionen
+    fixed: str = ""         # behoben ab, leer = noch nicht
+    severity: str = "unknown"
+    summary: str
+
+
 class Rating(BaseModel):
     level: str = ""
     note: str = ""

@@ -6,16 +6,23 @@ Ein Feld gibt es also genau dann, wenn es hier definiert ist.
 """
 import json
 import re
+from pathlib import Path
 
 import criteria
 import datasets
 import risks
 import schema
+import vulns
 
 TABLE = """
     CREATE TABLE IF NOT EXISTS model_fields (
         key TEXT PRIMARY KEY, position INTEGER NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS field_ids (number INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL);
 """
+# Eindeutige ID je Feld (F-001). Die mitgelieferten stehen in dieser Datei und sind überall gleich. Eigene Felder zählt die Tabelle field_ids
+# ab OWN_FROM weiter. Eine ID bleibt beim Umbenennen bestehen und wird nie ein zweites Mal vergeben, auch nicht nach dem Löschen.
+FIXED_IDS = json.loads((Path(__file__).parent / "seed" / "field_ids.json").read_text(encoding="utf-8"))
+OWN_FROM = 500
 TYPES = {"text": "Text, eine Zeile", "long": "Text, mehrere Zeilen", "choice": "Auswahl, ein Wert", "multi": "Auswahl, mehrere Werte", "tests": "Liste mit Stand, Datum und Ergebnis", "flag": "Ja oder Nein", "date": "Datum", "number": "Zahl"}
 MAX_LABEL, MAX_HINT, MAX_OPTION, MAX_OPTIONS = 60, 500, 60, 200
 
@@ -53,18 +60,34 @@ START = [
 
 # ---------- Speichern ----------
 def all_fields(db) -> list[dict]:
-    return [{"key": r["key"], "revision": r["revision"], **json.loads(r["data"])} for r in db.execute("SELECT * FROM model_fields ORDER BY position")]
+    numbers = {r["key"]: r["number"] for r in db.execute("SELECT MAX(number) AS number, key FROM field_ids GROUP BY key")}
+    return [{"key": r["key"], "revision": r["revision"], **json.loads(r["data"]), "id": field_id(FIXED_IDS.get(f"system.{r['key']}") or numbers.get(r["key"], 0))}
+            for r in db.execute("SELECT * FROM model_fields ORDER BY position")]
 
 
 def insert(db, field: dict) -> None:
-    data = {k: v for k, v in field.items() if k not in ("key", "revision")}
+    data = {k: v for k, v in field.items() if k not in ("key", "revision", "id")}
     db.execute("INSERT INTO model_fields VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM model_fields), 1, ?)", (field["key"], json.dumps(data, ensure_ascii=False)))
+    _number(db, field["key"])
+
+
+def _number(db, key: str) -> None:
+    if f"system.{key}" not in FIXED_IDS:
+        db.execute("INSERT INTO field_ids VALUES ((SELECT MAX(?, COALESCE((SELECT seq + 1 FROM sqlite_sequence WHERE name = 'field_ids'), 0))), ?)", (OWN_FROM, key))
+
+
+def field_id(number: int) -> str:
+    return f"F-{number:03d}"
 
 
 def start(db) -> None:
     for field in START:
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"field:{field['key']}",)).rowcount:
             insert(db, field)
+    numbered = {r["key"] for r in db.execute("SELECT key FROM field_ids")}
+    for field in all_fields(db):        # Felder von vor der Einführung der IDs
+        if field["key"] not in numbered:
+            _number(db, field["key"])
 
 
 def new_key(label: str, taken: set[str]) -> str:
@@ -152,12 +175,23 @@ def entities(own: list[dict]) -> dict:
           ("Wahrscheinlichkeit nach der Maßnahme", "1 bis 5"), ("Auswirkung nach der Maßnahme", "1 bis 5"), *_WHO]),
         ("assessment", "Bewertung VDE SPEC 90012", 3, 3, "Stufe je Indikator, Grundlage des Management-Reports.", [("Indikator", "fest"), ("Stufe", "A bis G"), ("Notiz", "Text"), *_WHO]),
         ("component", "Paket", 4, 1, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
+        ("vulnerability", "Sicherheitslücke", 5, 1, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
+         [("Kennung", "Text", "meist CVE-Nummer"), ("Schwere", "Auswahl", ", ".join(vulns.SEVERITIES.values())), ("CVSS", "Zahl"), ("Wird ausgenutzt", "Ja oder Nein", "nach der Liste der CISA"), ("Betroffen ab", "Text"),
+          ("Behoben ab", "Text"), ("Beschreibung", "langer Text"), ("Quelle", "Text")]),
         ("risk", "Risiko im Katalog", 4, 2, "Macro Risks stehen fest, Additional Risks pflegt die Verwaltung.",
          [("ID", "Kennung"), ("Gruppe", "fest"), ("Kategorie", "Text"), ("Titel", "Text"), ("Beschreibung", "langer Text"), ("Quelle", "Text"), ("Stillgelegt", "Ja oder Nein")]),
     ]
     # von, nach, Anzahl bei von, Anzahl bei nach
     relations = [("choice", "system", "0..1", "n"), ("criterion", "system", "7", "1"), ("chapter", "system", "n", "1"), ("person", "system", "n", "n"), ("audit", "system", "n", "1"),
                  ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
-                 ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("check", "risk", "n", "1")]
-    return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": _attributes(*rows)} for i, title, x, y, text, rows in objects],
+                 ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("component", "vulnerability", "n", "n"), ("check", "risk", "n", "1")]
+    keys = {"system": {f["label"]: f["key"] for f in schema.FIELDS}, "dataset": {f["label"]: f["key"] for f in datasets.FIELDS}}
+    own_ids = {f["key"]: f["id"] for f in own}
+
+    def numbered(object_id, attributes):
+        for a in attributes:
+            key = keys.get(object_id, {}).get(a["label"], a["label"])
+            a["id"] = own_ids[key] if object_id == "system" and key in own_ids else field_id(FIXED_IDS[f"{object_id}.{key}"])
+        return attributes
+    return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
             "relations": [{"from": a, "to": b, "from_count": x, "to_count": y} for a, b, x, y in relations]}

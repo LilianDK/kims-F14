@@ -10,9 +10,12 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 import criteria
+import model
 import risks
+import sbom
 import schema
 import vcio
+import vulns
 from datasets import FIELDS as DATASET_FIELDS, ROLES
 
 OPEN, NO_ACCESS = "offen", "kein Zugriff"
@@ -61,14 +64,22 @@ def _readable(user) -> tuple[list[dict], dict[str, str]]:
     return [f for f in schema.FIELDS if f["key"] in keys], {k: label for k, label in DATASET_LABELS.items() if k in user.dataset_fields()}
 
 
+def _fields(user) -> list[list[str]]:
+    """Alle Felder der beiden Blätter mit ihrer eindeutigen ID, soweit die Rolle sie lesen darf"""
+    allowed = {"system": {f["label"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")}, "dataset": {f["label"] for f in DATASET_FIELDS if user.reads(f"dataset.{f['key']}")}}
+    return [["ID", "Objekt", "Feld", "Art", "Angaben"], *[[a["id"], o["title"], a["label"], a["type"], a["note"]]
+            for o in model.entities([f for f in schema.FIELDS if "id" in f])["objects"] if o["id"] in allowed for a in o["attributes"] if a["label"] in allowed[o["id"]]]]
+
+
 def workbook(systems: list[dict], user, setup: dict) -> bytes:
     wb = Workbook()
     fields, labels = _readable(user)
-    sbom, tests = user.reads("area.sbom"), bool(labels)
-    rows = [["Nr.", *map(schema.title, fields), *["Testdatensätze"] * tests, *["Pakete (SBOM)"] * sbom, "Status"]]
+    has_sbom, tests = user.reads("area.sbom"), bool(labels)
+    rows = [["Nr.", *map(schema.title, fields), *["Testdatensätze"] * tests, *["Pakete (SBOM)"] * has_sbom, "Status"]]
     rows += [[s["number"], *[schema.shown(f, s["values"]) for f in fields], *([str(s["test_datasets"] or schema.missing(s["values"]))] if tests else []),
-              *([str(s["packages"] or schema.missing(s["values"]))] if sbom else []), _review(s)] for s in systems]
+              *([str(s["packages"] or schema.missing(s["values"]))] if has_sbom else []), _review(s)] for s in systems]
     _sheet(wb.active, "KI-Anwendungen", rows, {c for c, f in enumerate(fields, start=2) if f["long"]})
+    _sheet(wb.create_sheet(), "Felder", _fields(user), {4, 5})
     if tests:
         linked = [(s, d) for s in systems for d in s["datasets"]]
         numbers = {d["id"]: d["number"] for _, d in linked}
@@ -102,6 +113,43 @@ def workbook(systems: list[dict], user, setup: dict) -> bytes:
         rows += [[s["number"], s["values"]["name"], i, titles[i], *_rating(check, risks.BEFORE, setup["starts"]["from"]), check["note"] or OPEN, check.get("measure") or OPEN,
                   *_rating(check, risks.AFTER, setup["starts"]["from"])] for s in systems for i in s["risks"]["applies"] for check in [s["risk_check"]["entries"][i]]]
         _sheet(wb.create_sheet(), "Risikomatrix", rows, {4, 9, 10})
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _about(s: dict) -> list[str]:
+    fields = {f["key"]: f for f in schema.FIELDS}
+    return [s["number"], s["values"]["name"], *[schema.shown(fields[k], s["values"]) if k in s["values"] and k in fields else NO_ACCESS for k in ("version", "family", "department")]]
+
+
+ABOUT = ["Nr.", "KI-Anwendung", "Version der Anwendung", "Anwendungsgruppe", "Abteilungen"]
+
+
+def vulnerabilities(view: dict, systems: list[dict]) -> bytes:
+    """Sicherheitslücken mit den betroffenen Anwendungen. Was sich nicht prüfen ließ und wie alt die Daten sind, steht dabei."""
+    wb, by_id = Workbook(), {s["id"]: s for s in systems}
+    rows = [[f["id"], vulns.SEVERITIES[f["severity"]], "" if f["score"] is None else f"{f['score']:.1f}".replace(".", ","), f"ja, seit {f['exploited']['since']}" if f["exploited"] else "nein",
+             h["name"], sbom.KINDS[h["kind"]], h["version"], h["fixed"] or "keine Behebung bekannt", *_about(by_id[i]), f["summary"], f["published"], ", ".join(f["sources"])]
+            for f in view["findings"] for h in f["hits"] for i in h["systems"] if i in by_id]
+    _sheet(wb.active, "Sicherheitslücken", [["Lücke", "Schwere", "CVSS", "Wird ausgenutzt (CISA)", "Paket", "Art", "Eingesetzte Version", "Behoben ab", *ABOUT, "Beschreibung", "Veröffentlicht", "Quelle"], *rows], {5, 14})
+    unknown = [[*_about(s), f"SBOM {schema.missing(s['values'])}", "alle"] if not s["packages"] else [*_about(s), reason, str(count)]
+               for s in systems for reason, count in (view["unchecked"].get(s["id"], {}) if s["packages"] else {"": 0}).items()]
+    _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund", "Einträge"], *unknown], {6})
+    _sheet(wb.create_sheet(), "Stand der Daten", [["Liste", "Stand der Daten", "Zuletzt geladen", "Fehler beim letzten Versuch"],
+                                                  *[[f["label"], f["data_at"][:16].replace("T", " "), f["checked_at"][:16].replace("T", " ") or "noch nie", f["error"]] for f in view["feeds"]]], {4})
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def impact(packages: list[dict], systems: list[dict], apps: list[str] | None) -> bytes:
+    """Welche Anwendung nutzt welches Paket in welcher Version. Anwendungen ohne SBOM stehen auf einem eigenen Blatt: über sie ist nichts bekannt."""
+    wb, by_id = Workbook(), {s["id"]: s for s in systems if apps is None or s["id"] in apps}
+    rows = [[p["name"], sbom.KINDS[p["kind"]], version or "ohne Angabe", p["license"] or "ohne Angabe", *_about(by_id[i])]
+            for p in packages for version, ids in p["versions"].items() for i in ids if i in by_id]
+    _sheet(wb.active, "Auswirkung", [["Paket", "Art", "Version", "Lizenz", *ABOUT], *rows], {1, 9})
+    _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund"], *[[*_about(s), f"SBOM {schema.missing(s['values'])}"] for s in by_id.values() if not s["packages"]]], {5, 6})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

@@ -18,12 +18,19 @@ llm:
   timeout: "300"
   jsonMode: "true"
   caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
+# Schwachstellenlisten, einmal am Tag. Braucht ausgehend HTTPS zu diesen Adressen oder zu einem internen Spiegel. update "false" = ohne
+vulnerabilities:
+  update: "true"
+  osvUrl: https://storage.googleapis.com/osv-vulnerabilities
+  nvdUrl: https://nvd.nist.gov/feeds/json/cve/2.0
+  kevUrl: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
 # Optionales Secret mit LLM_API_KEY, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
 existingSecret: kims-f14-secrets
 # Factsheets, Dokumentation und Verlauf werden dauerhaft gespeichert (nur Text, braucht wenig Platz).
+# Beim ersten Laden der Liste für Ubuntu liegt dort kurz eine Datei mit 1 GB.
 persistence:
   enabled: true
-  size: 1Gi
+  size: 3Gi
   storageClass: "" # leer = Standard-StorageClass des Clusters
   accessMode: ReadWriteOnce
 # Externer Zugriff läuft über HTTPRoute/ListenerSet der Plattform (Gateway API),

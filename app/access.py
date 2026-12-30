@@ -50,6 +50,7 @@ def _resources() -> list[dict]:
     add("Ansichten", "area.risks", "Risiken der Anwendung")
     add("Ansichten", "area.vcio", "Bewertung nach VDE SPEC 90012")
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
+    add("Ansichten", "area.vulns", "Sicherheitslücken", hint="Setzt voraus, dass die Rolle SBOM und Paketgraph sehen darf. Bearbeiten erlaubt, Lücken von Hand zu erfassen und die Listen sofort zu laden.")
     add("Ansichten", "area.report", "Management-Report", "r", hint="Zeigt nur, was die Rolle auch sonst lesen darf.")
     add("Ansichten", "area.history", "Verlauf und wer zuletzt geändert oder geprüft hat", "r")
     for c in schema.CHAPTERS:
@@ -131,22 +132,24 @@ def init() -> None:
                 db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, scope, json.dumps(_clean(rights, role_id)), position))
         for key in [f["key"] for f in model.all_fields(db)]:
             if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key}",)).rowcount:
-                grant(db, key, {r["id"]: "edit" if START_EDIT.get(key) == r["id"] else r["rights"].get(f"field.{LIKE}", "") for r in _roles(db)}, "Start")
+                grant(db, f"field.{key}", {r["id"]: "edit" if START_EDIT.get(key) == r["id"] else r["rights"].get(f"field.{LIKE}", "") for r in _roles(db)}, "Start")
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.vulns')").rowcount:      # neue Ansicht: wer Pakete sieht, sieht auch ihre Lücken
+            grant(db, "area.vulns", {r["id"]: "edit" if r["id"] == "risk-manager" else r["rights"].get("area.sbom", "") for r in _roles(db)}, "Start")
 
 
 def grant(db, key: str, levels: dict[str, str], user: str) -> None:
-    """Rechte an einem neuen Feld je Rolle. Rollen ohne Angabe sehen es nicht."""
-    db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key}",))
+    """Ein neues Recht je Rolle, zum Beispiel field.status. Rollen ohne Angabe bekommen keinen Zugriff."""
+    db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key.removeprefix('field.')}",))
     if any(v not in LEVELS["rw"] for v in levels.values()):
         raise inventory.Invalid("Unbekanntes Recht.")
     words = []
     for role in _roles(db):
         level = levels.get(role["id"], "")
         if role["id"] != ADMIN:
-            rights = {**role["rights"], f"field.{key}": level}
+            rights = {**role["rights"], key: level}
             db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps({k: v for k, v in rights.items() if v}), role["id"]))
             words.append(f"{role['name']} {WORDS[level]}")
-    _log(db, user, f"Neues Feld „{key}“: {', '.join(words)}")
+    _log(db, user, f"{'Neues Feld' if key.startswith('field.') else 'Neue Ansicht'} „{BY_ID[key]['label'] if key in BY_ID else key.removeprefix('field.')}“: {', '.join(words)}")
 
 
 def revoke(db, key: str) -> None:
@@ -299,6 +302,18 @@ def packages(a: Access, found: list[dict]) -> list[dict]:
         if versions:
             result.append({**p, "versions": versions, "systems": len({i for ids in versions.values() for i in ids})})
     return result
+
+
+def vulnerabilities(a: Access, found: dict) -> dict:
+    """Sicherheitslücken nur für die Anwendungen, die die Person sehen darf"""
+    def mine(ids):
+        return [i for i in ids if a.scope == "all" or i in a.own]
+    findings = []
+    for f in found["findings"]:
+        hits = [{**h, "systems": ids} for h in f["hits"] if (ids := mine(h["systems"]))]
+        if hits:
+            findings.append({**f, "hits": hits})
+    return {"findings": findings, **{k: {i: found[k][i] for i in mine(found[k])} for k in ("unchecked", "checked")}}
 
 
 # ---------- Verwaltung ----------

@@ -7,14 +7,15 @@ Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
 - **docsi:** Je Anwendung lässt sich die Adresse ihres Buchs in docsi eintragen, die Liste zeigt dann den Link. docsi öffnet immer das zuletzt gewählte Projekt, ein Link in ein anderes Projekt führt deshalb erst nach dessen Auswahl ans Ziel.
 - **KI-System oder nicht:** Beides wird getrennt mit Begründung festgehalten. Der Bereichsausschluss nach Art. 2 KI-Verordnung ist ein eigenes Feld mit Auswahl (zum Beispiel Militär, Forschung, quelloffene Lizenz). Ist eine Anwendung kein KI-System nach Art. 3 Nr. 1 oder ausgeschlossen, entfällt die Risikostufe. Nach ISO/IEC 22989 ist „ja“ vorbelegt und änderbar.
 - **Datensätze:** Jeder Datensatz hat ein Datenprofil mit 18 Attributen (`PROFILE` in `app/datasets.py`), dazu Version und Ablageort. Jedes KI-System braucht mindestens einen Testdatensatz. Zu jedem Testdatensatz können ein Validierungs- und ein Trainingsdatensatz gehören. Gespeichert werden Angaben und Ablageort, nicht die Daten.
-- **SBOM und Pakete:** Je Anwendung lassen sich SBOMs als CycloneDX oder SPDX hochladen. Die Ansicht „Pakete“ zeigt als Graph oder Tabelle zu jedem Bestandteil, wie viele und welche KI-Anwendungen ihn in welcher Version enthalten, auch gemeinsame Modelle und Basis-Images. Auf Schwachstellen prüft KIMS nicht.
+- **SBOM und Pakete:** Je Anwendung lassen sich SBOMs als CycloneDX oder SPDX hochladen. Die Ansicht „Pakete“ zeigt als Graph oder Tabelle zu jedem Bestandteil, wie viele und welche KI-Anwendungen ihn in welcher Version enthalten, auch gemeinsame Modelle und Basis-Images. Darüber stehen Anwendungsgruppen und Abteilungen, so ist zu sehen, wen ein Paket betrifft.
+- **Sicherheitslücken:** Einmal am Tag lädt KIMS die Listen von [OSV.dev](https://google.github.io/osv.dev/data), der [NVD](https://nvd.nist.gov/vuln/data-feeds) und der [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) und gleicht sie mit den SBOMs ab (`app/vulns.py`, `app/vulnfeeds.py`). Geladen werden ganze Listen, Paketnamen gehen nie nach außen. Verglichen wird die Version aus der SBOM, ob der betroffene Teil genutzt wird, zeigt das nicht. Nicht prüfbar sind Anwendungen ohne SBOM, Laufzeiten ohne genaue Version (etwa `python:3.12`) und Pakete von Wolfi, deren Daten nicht frei nutzbar sind. KIMS nutzt Daten der NVD, ist aber nicht von ihr geprüft oder empfohlen.
 - **KI-System nach KI-Verordnung:** Das Ergebnis ergibt sich aus den Merkmalen nach Art. 3 Nr. 1, geprüft wird in der Tabelle in Kapitel A1. Sechs sind Pflicht, die Anpassungsfähigkeit ist es nicht. Alle sechs erfüllt heißt KI-System, eines nicht erfüllt heißt kein KI-System, sonst offen.
   Per Knopfdruck entwirft ein On-Prem-LLM Ergebnis und Begründung, Eingabe sind nur die Felder 6 bis 8. Unter jedem Feld steht „KI-generiert“ oder nach einer Änderung oder Bestätigung „Human Control“. Den Prompt sehen und ändern Admins unter „Verwaltung“.
 - **Risiken:** Katalog in drei Gruppen. „Macro Risks“ sind 21 Risiken in 6 Kategorien nach der Risikoliste im OSF-Projekt jrxyn (`app/risks.py`), die deutschen Texte sind ein eigener, ungeprüfter Vorschlag. „MITRE Risks“ ist noch leer. „Additional Risks“ pflegt man in der Verwaltung. Schon eingetragene lassen sich nur stilllegen.
 - **Risikomatrix:** Je Anwendung wird eingetragen, welche Risiken zutreffen, dazu Wahrscheinlichkeit und Auswirkung (1 bis 5), Begründung, Maßnahme und beide Werte danach. Der Wert ist Wahrscheinlichkeit mal Auswirkung. Die Schwellen 5, 10 und 15 für Mittel, Hoch und Sehr hoch sind ein Vorschlag und in der Verwaltung änderbar. Der Management-Report zeigt alle Anwendungen in einer Matrix. Die Stufe ist unabhängig von der Risikostufe nach KI-Verordnung.
 - **Management-Report:** Bewertung der Vertrauenswürdigkeit nach [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO-Modell: 5 Werte, 15 Kriterien, 53 Indikatoren), dazu Einstufung und Handlungsbedarf. Er wird immer live aus der Liste berechnet. Bewertet wird auf der Seite der Anwendung, solange Indikatoren fehlen, steht im Report „nicht bewertet“. Die Kurztexte sind eigene Formulierungen, was die Stufen verlangen, steht in der Spezifikation.
 - **Dokumentation:** 13 Kapitel je Anwendung, jedes Speichern ergibt eine neue Version. Export als Markdown.
-- **Datenmodell:** Alle Objekte und Beziehungen stehen in der Verwaltung als Bild und Tabelle. Dort legen Admins neue Felder an und pflegen Auswahlwerte wie Abteilungskürzel. Felder und Werte in Gebrauch lassen sich nur stilllegen, nicht löschen.
+- **Datenmodell:** Alle Objekte und Beziehungen stehen in der Verwaltung als Bild und Tabelle. Dort legen Admins neue Felder an und pflegen Auswahlwerte wie Abteilungskürzel. Felder und Werte in Gebrauch lassen sich nur stilllegen, nicht löschen. Jedes Feld hat eine eindeutige ID wie F-001. Die mitgelieferten stehen in `app/seed/field_ids.json`, eigene Felder zählen ab F-500 weiter.
 - **Entwurf und geprüft:** Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung macht es wieder zum Entwurf. Der Verlauf zeigt, wer was geändert hat.
 
 Die KI entwirft nur die Begründungen zu Art. 3 Nr. 1. Alles andere folgt festen Regeln. Risikostufen sind eine Orientierung und keine Rechtsberatung.
@@ -59,6 +60,15 @@ Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in
 | just another dude | Name, Herkunft, Version, Anwendungsbereich, Ziel | nur lesen |
 
 Wer sich zum ersten Mal anmeldet, ist „just another dude“. Der Server prüft jede Anfrage (`app/access.py`), die Oberfläche blendet nur aus. Neue Ansichten sind gesperrt, bis ein Admin sie freigibt. Die Rechte an neuen Feldern wählt der Admin beim Anlegen. Drucken über den Browser lässt sich technisch nicht verhindern. Mit `LOCAL_USER` erscheint oben „Ansicht als“, um Rollen auszuprobieren.
+
+## Schwachstellenlisten
+
+| Variable | Helm-Wert | Bedeutung |
+|---|---|---|
+| `VULN_UPDATE` | `vulnerabilities.update` | `false` lädt nichts aus dem Internet |
+| `VULN_OSV_URL`, `VULN_NVD_URL`, `VULN_KEV_URL` | `vulnerabilities.osvUrl`, `.nvdUrl`, `.kevUrl` | Adressen der Listen, zum Beispiel ein interner Spiegel |
+
+Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB, danach nur die Änderungen. Einmal im Monat werden alle Listen neu geladen. Der Datenordner braucht dafür kurz 1 GB frei. Hinter einem Proxy zählt `HTTPS_PROXY`.
 
 ## Sprachmodell
 

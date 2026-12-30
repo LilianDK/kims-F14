@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Erzeugt app/seed/sboms/*.json aus den Repositories der vorbelegten Anwendungen.
 
-Aufruf: python tools/seed_sboms.py ORDNER      ORDNER enthält die geklonten Repositories (leaper-arc, docsi-f14, …)
-Übernommen werden nur Art, Name, Version und Lizenz. Zwei Repositories legen keine SBOM ab, dort werden die Pakete mit pip aus
+Aufruf: python tools/seed_sboms.py ORDNER [ANWENDUNG …]      ohne Namen alle. ORDNER enthält die geklonten Repositories (leaper-arc, docsi-f14, …)
+Übernommen werden nur Art, Name, Version, Lizenz und bei Systempaketen Quellpaket und Distribution. Zwei Repositories legen keine SBOM ab, dort werden die Pakete mit pip aus
 requirements.txt aufgelöst (braucht Python 3.12 und Netz). Modelle und Basis-Images stehen in keiner der SBOMs außer
 bei firefly und docsi, sie kommen aus Dockerfile und Helm-Werten und sind unten eingetragen.
 """
@@ -47,8 +47,10 @@ def resolve(requirements: Path) -> bytes:
         {"type": "library", "name": p["name"], "version": p["version"], "purl": f"pkg:pypi/{p['name']}@{p['version']}"} for p in listed]}).encode()
 
 
-def main(folder: Path) -> None:
+def main(folder: Path, only: list[str]) -> None:
     for app, (source, base, models) in APPS.items():
+        if only and app not in only:
+            continue
         repo = ROOT if app == OWN else folder / app.lower()
         commit = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h"], check=True, capture_output=True, text=True).stdout.strip()
         entries = []
@@ -62,11 +64,11 @@ def main(folder: Path) -> None:
         entries.append({"name": "modelle-und-basis-image", "format": "von Hand", "created": "", "components": sorted(parts),
                         "note": f"Aus Dockerfile, README und Helm-Werten (Stand {commit}). Der Betrieb kann andere Modelle nutzen."})
         lines = ",\n".join(json.dumps({**e, "components": None}, ensure_ascii=False)[:-len("null}")] + "[\n"
-                           + ",\n".join(json.dumps(c, ensure_ascii=False) for c in e["components"]) + "]}"
+                           + ",\n".join(json.dumps(c if any(c[4:]) else c[:4], ensure_ascii=False) for c in e["components"]) + "]}"
                            for e in ({**{k: v for k, v in x.items() if k != "components"}, "components": x["components"]} for x in entries))
         (ROOT / "app" / "seed" / "sboms" / f"{app}.json").write_text(f"[{lines}]\n", encoding="utf-8")
         print(app, [(e["name"], len(e["components"])) for e in entries])
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(Path(sys.argv[1]).resolve(), sys.argv[2:])

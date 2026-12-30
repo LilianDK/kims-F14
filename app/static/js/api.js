@@ -14,6 +14,15 @@ async function answer(r) {
   return body;
 }
 
+/** Datei erzeugen lassen und speichern */
+async function download(path, data) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) await answer(r);
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await r.blob()), download: r.headers.get("Content-Disposition").match(/filename="(.+)"/)[1] });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 const system = (id) => `api/systems/${encodeURIComponent(id)}`;
 
 export const api = {
@@ -32,6 +41,13 @@ export const api = {
   updateDataset: (s, d, values) => request(`${system(s.id)}/datasets/${d.id}`, "PUT", { revision: d.revision, values }),
   removeDataset: (s, d) => request(`${system(s.id)}/datasets/${d.id}`, "DELETE"),
   packages: () => request("api/packages"),
+  /** Excel-Tabelle zur Auswahl im Paketgraph. apps begrenzt auf einzelne Anwendungen */
+  exportPackages: (packages, apps) => download("api/packages/export", { packages, apps }),
+  vulnerabilities: () => request("api/vulnerabilities"),
+  refreshVulnerabilities: () => request("api/vulnerabilities/refresh", "POST"),
+  addVulnerability: (entry) => request("api/vulnerabilities/manual", "POST", entry),
+  removeVulnerability: (id) => request(`api/vulnerabilities/manual/${encodeURIComponent(id)}`, "DELETE"),
+  exportVulnerabilities: (ids) => download("api/vulnerabilities/export", { ids }),
   async addSbom(s, file) {
     const r = await fetch(`${system(s.id)}/sboms/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: file });
     return answer(r);

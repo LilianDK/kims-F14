@@ -19,3 +19,9 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 LLM_JSON_MODE = os.getenv("LLM_JSON_MODE", "true").strip().lower() != "false"
 LLM_CA_FILE = os.getenv("LLM_CA_FILE", "").strip()   # PEM-Datei der internen Zertifizierungsstelle
+
+# Schwachstellenlisten, einmal am Tag. Ohne Internet: VULN_UPDATE=false oder Adressen eines internen Spiegels eintragen.
+VULN_UPDATE = os.getenv("VULN_UPDATE", "true").strip().lower() != "false"
+VULN_OSV_URL = os.getenv("VULN_OSV_URL", "https://storage.googleapis.com/osv-vulnerabilities").strip().rstrip("/")
+VULN_NVD_URL = os.getenv("VULN_NVD_URL", "https://nvd.nist.gov/feeds/json/cve/2.0").strip().rstrip("/")
+VULN_KEV_URL = os.getenv("VULN_KEV_URL", "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json").strip()

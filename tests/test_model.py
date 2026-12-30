@@ -5,6 +5,8 @@ import json
 import pytest
 from openpyxl import load_workbook
 
+import model
+
 FIELD = {"label": "Kostenstelle", "type": "text", "group": "Umsetzung", "rights": {"auditor": "read", "architect": "edit"}}
 
 
@@ -13,7 +15,7 @@ def field(client, label):
 
 
 def put(client, f, **changes):
-    return client.put(f"/api/model/fields/{f['key']}", json={k: v for k, v in {**f, **changes}.items() if k != "key"})
+    return client.put(f"/api/model/fields/{f['key']}", json={k: v for k, v in {**f, **changes}.items() if k not in ("key", "id")})
 
 
 def system(client, n=0):
@@ -132,3 +134,39 @@ def test_tests_have_state_date_and_result_per_kind(client):
     for bad in ("x", "[]", "3", '{"w1": 1}', '{"w99": {"state": "bestanden"}}', '{"w1": {"state": "gut"}}', '{"w1": {"state": "", "date": "2026-12-01"}}', '{"w1": {"state": "bestanden", "date": "morgen"}}'):
         assert write(client, system(client), tests=bad).status_code == 400, bad
     assert write(client, system(client), tests="{}").json()["values"]["tests"] == ""
+
+
+def test_impact_table_names_groups_departments_and_unknown(client):
+    model = put(client, field(client, "Abteilung"), options=[{"label": "IT"}]).json()
+    it = next(f for f in model["fields"] if f["key"] == "department")["options"][0]["id"]
+    s = write(client, system(client), department=it).json()
+    r = client.post("/api/packages/export", json={"packages": [["pypi", "fastapi"]]})
+    book = load_workbook(io.BytesIO(r.content))
+    rows = list(book["Auswirkung"].iter_rows(values_only=True))
+    assert rows[0][0] == "Paket" and len(rows) > 5 and {row[0] for row in rows[1:]} == {"fastapi"}
+    mine = next(row for row in rows if row[5] == s["values"]["name"])
+    assert mine[7:] == ("F14", "IT")
+    assert [row[1] for row in book["Nicht prüfbar"].iter_rows(values_only=True)][1:] == ["Microsoft Copilot Studio", "Microsoft Copilot Chat"]
+    only = load_workbook(io.BytesIO(client.post("/api/packages/export", json={"packages": [["pypi", "fastapi"]], "apps": [s["id"]]}).content))["Auswirkung"]
+    assert only.max_row == 2
+
+
+def test_every_attribute_has_one_id_that_is_never_reused(client):
+    def ids():
+        return {a["id"]: (o["id"], a["label"]) for o in client.get("/api/model").json()["objects"] for a in o["attributes"]}
+    objects = client.get("/api/model").json()["objects"]
+    assert len(ids()) == sum(len(o["attributes"]) for o in objects) and len(set(model.FIXED_IDS.values())) == len(model.FIXED_IDS) < model.OWN_FROM
+    before = ids()
+    created = client.post("/api/model/fields", json=FIELD).json()
+    f = next(f for f in created["fields"] if f["label"] == "Kostenstelle")
+    assert f["id"] == "F-500" and ids() == before | {"F-500": ("system", "Kostenstelle")}
+    f = next(x for x in put(client, f, label="Kostenträger").json()["fields"] if x["key"] == f["key"])
+    assert f["id"] == "F-500"
+    assert client.delete(f"/api/model/fields/{f['key']}?revision={f['revision']}").status_code == 200
+    assert field_ids(client.post("/api/model/fields", json=FIELD).json(), "Kostenstelle") == "F-501"
+    sheet = load_workbook(io.BytesIO(client.get("/api/export").content))["Felder"]
+    assert ("F-501", "KI-Anwendung", "Kostenstelle") in [row[:3] for row in sheet.iter_rows(values_only=True)]
+
+
+def field_ids(data, label):
+    return next(f["id"] for f in data["fields"] if f["label"] == label)

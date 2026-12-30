@@ -92,7 +92,7 @@ def load(own: list[dict]) -> None:
     """Eigene Felder aus der Verwaltung einfügen, sie stehen im Factsheet gleich nach dem Namen. Stillgelegte fehlen überall, ihre Werte bleiben gespeichert."""
     global FIELDS, ALL_FIELDS, LIMITS
     added = [{**_field(f["key"], None, f["label"], "", f["hint"], long=f["type"] == "long"), **{k: f[k] for k in ("type", "group", "column", "filter", "optional")},
-              "options": f["options"] if f["type"] in LISTS else [{"id": i, "label": label} for i, label in YES_NO] if f["type"] == "flag" else None, "short": f["label"], "own": True}
+              "options": f["options"] if f["type"] in LISTS else [{"id": i, "label": label} for i, label in YES_NO] if f["type"] == "flag" else None, "short": f["label"], "own": True, "id": f.get("id", "")}
              for f in own if not f["retired"]]
     FIELDS = [CORE[0], *added, *CORE[1:]]
     ALL_FIELDS = FIELDS + CRITERIA_FIELDS

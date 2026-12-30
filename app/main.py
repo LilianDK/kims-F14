@@ -7,6 +7,9 @@ Aufbau:
   seed/         Anwendungen, die beim ersten Start angelegt werden
   datasets.py   Test-, Validierungs- und Trainingsdatensätze der KI-Systeme
   sbom.py       SBOMs lesen und Pakete über alle KI-Anwendungen vergleichen
+  versions.py   Versionen je Paketart vergleichen
+  vulns.py      Abgleich der SBOMs mit bekannten Sicherheitslücken
+  vulnfeeds.py  Listen dafür herunterladen: OSV.dev, NVD, CISA
   vcio.py       Bewertung nach VDE SPEC 90012, Grundlage des Management-Reports
   criteria.py   Prüfung der Merkmale nach Art. 3 Nr. 1 KI-Verordnung
   llm.py        Aufruf des On-Prem-LLM
@@ -41,13 +44,16 @@ import risks
 import sbom
 import schema
 import vcio
+import vulnfeeds
+import vulns
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
+from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
 VERSION = (HERE / "VERSION").read_text(encoding="utf-8").strip()
 BUILD = os.getenv("APP_BUILD", "").strip()  # im Cluster der Image-Tag (sha-…)
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CSP = "default-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
 
 
@@ -56,7 +62,10 @@ async def lifespan(_app: FastAPI):
     inventory.init()
     access.refresh()
     access.init()
+    if config.VULN_UPDATE:
+        vulnfeeds.start()
     yield
+    vulnfeeds.stop()
 
 
 # Ohne /docs und /openapi.json: Die Schnittstellen sind nur für die eigene Oberfläche gedacht
@@ -148,7 +157,7 @@ def get_schema(user: LoggedIn):
     return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
-            "package_kinds": sbom.KINDS, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
+            "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
             "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}
@@ -286,7 +295,7 @@ def get_model(_user: Admin):
 
 @app.post("/api/model/fields", status_code=201)
 def add_field(body: NewField, user: Admin):
-    inventory.save_field("", 0, {**body.model_dump(), "retired": False}, user.name, lambda db, key: access.grant(db, key, body.rights, user.name))
+    inventory.save_field("", 0, {**body.model_dump(), "retired": False}, user.name, lambda db, key: access.grant(db, f"field.{key}", body.rights, user.name))
     access.refresh()
     return _model()
 
@@ -403,7 +412,9 @@ async def _body(request: Request) -> bytes:
 
 @app.put("/api/systems/{system_id}/sboms/{name}")
 def put_sbom(system_id: str, name: str, user: Annotated[Access, Depends(_sbom_editor)], content: Annotated[bytes, Depends(_body)]):
-    return access.view(user, inventory.add_sbom(system_id, name, content, user.name))
+    system = inventory.add_sbom(system_id, name, content, user.name)
+    vulnfeeds.look()
+    return access.view(user, system)
 
 
 @app.delete("/api/systems/{system_id}/sboms/{sbom_id}")
@@ -415,6 +426,67 @@ def delete_sbom(system_id: str, sbom_id: str, user: Annotated[Access, Depends(_s
 def list_packages(user: LoggedIn):
     user.need_read("area.sbom")
     return access.packages(user, inventory.packages())
+
+
+@app.post("/api/packages/export")
+def export_packages(body: PackageChoice, user: LoggedIn):
+    """Auswirkung als Tabelle: je Paket, Version und Anwendung eine Zeile, mit Gruppe und Abteilungen"""
+    user.need(access.EXPORT)
+    user.need_read("area.sbom")
+    chosen = {tuple(p) for p in body.packages}
+    found = [p for p in access.packages(user, inventory.packages()) if (p["kind"], p["name"]) in chosen]
+    systems = [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+    return _download(export.impact(found, systems, body.apps), XLSX, f"auswirkung_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
+
+
+# ---------- Sicherheitslücken ----------
+def _vulns(user: Access, edit: bool = False) -> None:
+    user.need_read("area.sbom")
+    user.need("area.vulns") if edit else user.need_read("area.vulns")
+
+
+def _vuln_view(user: Access) -> dict:
+    data = inventory.vulnerabilities()
+    return {**access.vulnerabilities(user, data["result"]), "feeds": data["feeds"], "manual": data["manual"] if user.edits("area.vulns") else [], "auto": config.VULN_UPDATE, **vulnfeeds.state}
+
+
+@app.get("/api/vulnerabilities")
+def list_vulnerabilities(user: LoggedIn):
+    _vulns(user)
+    return _vuln_view(user)
+
+
+@app.post("/api/vulnerabilities/refresh")
+def refresh_vulnerabilities(user: LoggedIn):
+    _vulns(user, edit=True)
+    if not config.VULN_UPDATE:
+        raise HTTPException(409, "Das Laden der Listen ist abgeschaltet (VULN_UPDATE).")
+    vulnfeeds.refresh()
+    return {}
+
+
+@app.post("/api/vulnerabilities/manual", status_code=201)
+def add_vulnerability(body: NewVulnerability, user: LoggedIn):
+    _vulns(user, edit=True)
+    inventory.add_vulnerability(body.model_dump(), user.name)
+    return _vuln_view(user)
+
+
+@app.delete("/api/vulnerabilities/manual/{entry_id}")
+def delete_vulnerability(entry_id: str, user: LoggedIn):
+    _vulns(user, edit=True)
+    inventory.delete_vulnerability(entry_id, user.name)
+    return _vuln_view(user)
+
+
+@app.post("/api/vulnerabilities/export")
+def export_vulnerabilities(body: FindingChoice, user: LoggedIn):
+    """Eine Zeile je Lücke, Paket, Version und Anwendung"""
+    user.need(access.EXPORT)
+    _vulns(user)
+    view, wanted = _vuln_view(user), set(body.ids)
+    systems = [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+    return _download(export.vulnerabilities({**view, "findings": [f for f in view["findings"] if f["id"] in wanted]}, systems), XLSX, f"sicherheitsluecken_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
 # ---------- Bewertung ----------
@@ -441,7 +513,7 @@ def _download(content: bytes, media_type: str, filename: str) -> Response:
 def export_list(user: LoggedIn):
     user.need(access.EXPORT)
     systems = [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
-    return _download(export.workbook(systems, user, inventory.risk_setup()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    return _download(export.workbook(systems, user, inventory.risk_setup()), XLSX,
                      f"ki-anwendungen_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 

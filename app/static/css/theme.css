@@ -96,6 +96,8 @@
   --input-focus: #ffffff;
 
   --warn: #c58a00;            /* Warnungen */
+  --severe: #b3261e;          /* kritische Sicherheitslücken, nie ohne Text oder Zeichen */
+  --on-severe: #ffffff;
   --risk-verboten: #a4161a;   /* Einstufung: Fläche der Marken, Schrift darauf ist weiß */
   --risk-hoch: #b34700;
   --risk-begrenzt: #1f5fbf;
@@ -149,5 +151,7 @@
   --graph-edge: #34507f;
 
   --warn: #e0a526;
+  --severe: #ff7a5c;
+  --on-severe: #10131a;
   --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }

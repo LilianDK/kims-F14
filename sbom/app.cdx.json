@@ -466,6 +466,32 @@
       "version": "1.46.2"
     },
     {
+      "bom-ref": "packaging==26.4",
+      "description": "Core utilities for Python packages",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://packaging.pypa.io/"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Source",
+          "type": "other",
+          "url": "https://github.com/pypa/packaging"
+        }
+      ],
+      "licenses": [
+        {
+          "acknowledgement": "declared",
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ],
+      "name": "packaging",
+      "purl": "pkg:pypi/packaging@26.4",
+      "type": "library",
+      "version": "26.4"
+    },
+    {
       "bom-ref": "pip==26.3.1",
       "description": "The PyPA recommended tool for installing Python packages.",
       "externalReferences": [
@@ -832,6 +858,9 @@
       "ref": "opentelemetry-api==1.46.2"
     },
     {
+      "ref": "packaging==26.4"
+    },
+    {
       "ref": "pip==26.3.1"
     },
     {
@@ -988,7 +1017,7 @@
       "type": "application",
       "bom-ref": "kims-f14-app",
       "name": "kims-f14-app",
-      "version": "0.1.0",
+      "version": "0.8.0",
       "licenses": [
         {
           "license": {

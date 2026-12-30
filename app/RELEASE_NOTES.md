@@ -3,6 +3,14 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.8.0
+
+- Paketgraph mit Abteilungen und Anwendungsgruppen über den Anwendungen. Gruppen lassen sich zuklappen, jede Auswahl zeigt, wie viele Anwendungen und welche Abteilungen betroffen sind, auch als Excel-Tabelle
+- Neue Ansicht „Sicherheitslücken“ unter Pakete: KIMS vergleicht die SBOMs einmal am Tag mit OSV.dev, NVD und der Liste ausgenutzter Lücken der CISA. Verglichen wird nur in KIMS, die Pakete verlassen die App nicht
+- Jede Lücke lässt sich im Graph zeigen, vom Paket bis zu den Abteilungen, und als Excel-Tabelle laden. Lücken, die in keiner Liste stehen, kann man von Hand erfassen
+- Was sich nicht prüfen lässt und wie alt die Listen sind, steht dabei
+- Jedes Feld im Datenmodell hat eine eindeutige ID (F-001), sie bleibt beim Umbenennen gleich und wird nie neu vergeben. Excel mit neuem Blatt „Felder“
+
 ## 0.7.0
 
 - Datenmodell in der Verwaltung: alle Objekte mit Attributen und Beziehungen als Bild und Tabelle. Neue Felder der KI-Anwendung lassen sich dort anlegen und erscheinen im Factsheet, in der Übersicht, in den Rechten und im Export

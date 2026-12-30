@@ -1,10 +1,10 @@
 """SBOMs (Software-Stücklisten) der KI-Anwendungen und ihre Vernetzung über gemeinsame Pakete.
 
-Gelesen werden CycloneDX und SPDX als JSON. Gespeichert wird nur, was für die Suche nötig ist: Art, Name, Version, Lizenz.
+Gelesen werden CycloneDX und SPDX als JSON. Gespeichert wird nur, was für die Suche nötig ist: Art, Name, Version, Lizenz und bei Systempaketen Quellpaket und Distribution.
 Eine Anwendung kann mehrere SBOMs haben (zum Beispiel je Dienst eine). Gleicher Dateiname ersetzt die ältere.
 """
 import json
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 MAX_BYTES = 30 * 1024 * 1024
 MAX_COMPONENTS = 50_000
@@ -19,34 +19,43 @@ TABLES = """
     CREATE TABLE IF NOT EXISTS components (
         sbom_id TEXT NOT NULL REFERENCES sboms (id) ON DELETE CASCADE,
         kind TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL, license TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '', distro TEXT NOT NULL DEFAULT '',
         PRIMARY KEY (sbom_id, kind, name, version)) WITHOUT ROWID;
 """
 
 
-def _from_purl(purl: str) -> tuple[str, str, str]:
-    """pkg:npm/%40scope/name@1.0?arch=x -> ("npm", "@scope/name", "1.0")"""
-    kind, _, rest = purl.removeprefix("pkg:").split("#")[0].split("?")[0].strip("/").partition("/")
+def _from_purl(purl: str) -> tuple[str, str, str, str, str]:
+    """pkg:npm/%40scope/name@1.0?arch=x -> ("npm", "@scope/name", "1.0", "", "")
+    pkg:deb/debian/libssl3@3.5-1?distro=debian-13.8&upstream=openssl -> ("deb", "libssl3", "3.5-1", "openssl", "debian-13.8")
+    Schwachstellenlisten der Distributionen nennen meist das Quellpaket, hier openssl."""
+    path, _, query = purl.removeprefix("pkg:").split("#")[0].partition("?")
+    kind, _, rest = path.strip("/").partition("/")
     path, at, version = rest.rpartition("@")
     if not at:
         path, version = rest, ""
-    path = unquote(path)
+    path, version, source, distro = unquote(path), unquote(version), "", ""
     if kind in ("deb", "apk", "rpm"):
         path = path.rpartition("/")[2]   # ohne den Namen der Distribution
+        extra = {k: v[0] for k, v in parse_qs(query).items()}
+        source, distro = extra.get("upstream", ""), extra.get("distro", "")
+        if kind == "rpm" and extra.get("epoch", "0") != "0" and ":" not in version:
+            version = f"{extra['epoch']}:{version}"
     if kind == "pypi":
         path = path.lower().replace("_", "-").replace(".", "-")
-    return kind, path, unquote(version)
+    return kind, path, version, source, distro
 
 
-def _component(kind: str, name: str, version: str, purl: str, license_: str) -> tuple[str, str, str, str] | None:
+def _component(kind: str, name: str, version: str, purl: str, license_: str) -> tuple | None:
+    source = distro = ""
     if kind in ("container", "machine-learning-model", "operating-system"):
         kind = {"container": "container", "machine-learning-model": "model", "operating-system": "os"}[kind]
     elif purl.startswith("pkg:"):
-        kind, name, version = _from_purl(purl)
+        kind, name, version, source, distro = _from_purl(purl)
         kind = {"oci": "container", "docker": "container", "huggingface": "model"}.get(kind, kind if kind in KINDS else "other")
     else:
         kind = "other"
     name, version = name.strip()[:300], version.strip()[:200]
-    return (kind, name, "" if version == "UNKNOWN" else version, license_[:300]) if name else None
+    return (kind, name, "" if version == "UNKNOWN" else version, license_[:300], source[:300], distro[:100]) if name else None
 
 
 def _cyclonedx(document: dict):
@@ -72,7 +81,7 @@ def _spdx(document: dict):
 
 
 def parse(content: bytes) -> dict:
-    """{"format", "created", "components": [(Art, Name, Version, Lizenz)]}, sonst ValueError mit Text für die Oberfläche."""
+    """{"format", "created", "components": [(Art, Name, Version, Lizenz, Quellpaket, Distribution)]}, sonst ValueError mit Text für die Oberfläche."""
     if len(content) > MAX_BYTES:
         raise ValueError(f"Die Datei ist zu groß (höchstens {MAX_BYTES // 1024 // 1024} MB).")
     try:
@@ -85,7 +94,11 @@ def parse(content: bytes) -> dict:
             found = _spdx(document)
         else:
             raise ValueError
-        components = {c[:3]: c for c in found if c}
+        components = {}
+        for c in filter(None, found):
+            old = components.get(c[:3])
+            # Gleiches Paket in mehreren Images: alle Distributionen merken
+            components[c[:3]] = c if not old else (*c[:3], c[3] or old[3], old[4] or c[4], ",".join(sorted({*filter(None, old[5].split(",")), *filter(None, [c[5]])})))
     except (ValueError, AttributeError, TypeError, RecursionError):
         raise ValueError("Das ist keine lesbare SBOM. Unterstützt werden CycloneDX und SPDX als JSON.") from None
     if not components:
@@ -93,6 +106,23 @@ def parse(content: bytes) -> dict:
     if len(components) > MAX_COMPONENTS:
         raise ValueError(f"Die SBOM hat zu viele Einträge (höchstens {MAX_COMPONENTS}).")
     return {"format": format_[:50], "created": str(created or "")[:40], "components": sorted(components.values())}
+
+
+def upgrade(db, delivered: dict[tuple[str, str], dict]) -> None:
+    """Ältere Datenbank: Quellpaket und Distribution gab es noch nicht. Die mitgelieferten SBOMs bekommen sie nachgetragen."""
+    if "distro" in {r["name"] for r in db.execute("PRAGMA table_info(components)")}:
+        return
+    for column in ("source", "distro"):
+        db.execute(f"ALTER TABLE components ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    for row in db.execute("SELECT id, name, note FROM sboms WHERE user = 'Vorbelegung'").fetchall():
+        entry = delivered.get((row["name"], row["note"]))
+        if entry:
+            db.execute("DELETE FROM components WHERE sbom_id = ?", (row["id"],))
+            _insert(db, row["id"], entry["components"])
+
+
+def _insert(db, sbom_id: str, components) -> None:
+    db.executemany("INSERT INTO components VALUES (?, ?, ?, ?, ?, ?, ?)", [(sbom_id, *c, *[""] * (6 - len(c))) for c in components])
 
 
 def of_system(db, system_id: str) -> list[dict]:
@@ -125,4 +155,4 @@ def replace(db, system_id: str, sbom_id: str, name: str, parsed: dict, note: str
     db.execute("DELETE FROM sboms WHERE system_id = ? AND name = ?", (system_id, name))
     db.execute("INSERT INTO sboms VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                (sbom_id, system_id, name, parsed["format"], parsed["created"], note, user, at))
-    db.executemany("INSERT INTO components VALUES (?, ?, ?, ?, ?)", [(sbom_id, *c) for c in parsed["components"]])
+    _insert(db, sbom_id, parsed["components"])
