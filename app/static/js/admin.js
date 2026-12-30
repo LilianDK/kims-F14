@@ -2,7 +2,7 @@
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
 import { openAccess } from "./access.js";
-import { openCatalog } from "./risks.js";
+import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
 
 let prompt = null, dirty = false;
@@ -26,10 +26,11 @@ export async function openAdmin() {
   $("prompt-msg").textContent = "";
   $("admin").hidden = false;
   if (prompt) render();
-  if (reads("admin.catalog")) openCatalog();
+  if (reads("admin.catalog")) await openCatalog();
 }
 
 export function initAdmin() {
+  initCatalog();
   $("prompt-text").addEventListener("input", () => { dirty = true; });
   $("prompt-default").addEventListener("click", () => {
     $("prompt-text").value = prompt.default;

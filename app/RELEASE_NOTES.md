@@ -3,6 +3,15 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.5.0
+
+- Risikomatrix: Zu jedem zutreffenden Risiko gibt es Wahrscheinlichkeit und Auswirkung von 1 bis 5, eine Maßnahme und die Bewertung danach. Die Matrix steht auf der Seite der Anwendung und für alle gemeinsam im Management-Report, umschaltbar vor und nach der Maßnahme
+- Additional Risks: In der Verwaltung lassen sich eigene Risiken anlegen, ändern, stilllegen und löschen
+- Schwellen der Matrix in der Verwaltung einstellbar
+- Excel mit neuem Blatt „Risikomatrix“
+- Handlungsbedarf nennt sehr hohe und noch nicht bewertete Risiken
+- Schmale Kacheln: Text neben der Blüte besser lesbar
+
 ## 0.4.0
 
 - Die Kirschzweige im Hintergrund wiegen sich leicht im Wind

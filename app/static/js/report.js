@@ -1,6 +1,7 @@
 // Management-Report: wird bei jedem Öffnen aus der Liste der KI-Anwendungen berechnet, ohne eigene Daten
 import { $, esc, moment, riskTag } from "./dom.js";
 import { bought, classified, reads, resultLabel, resultOf, results, state } from "./state.js";
+import { levelOf, renderMatrix, score } from "./matrix.js";
 import { affected, allRisks } from "./risks.js";
 import { levelTag } from "./vcio.js";
 
@@ -38,6 +39,8 @@ function actions(all) {
   return [       // [Text, Prüfung, darf die Rolle das sehen?]
     ["Als verboten eingestuft, Einsatz klären", (s) => resultOf(s) === "verboten", legal],
     ["Hochrisiko, Pflichten der KI-Verordnung umsetzen", (s) => resultOf(s) === "hoch", legal],
+    ["Risiko der Stufe „Sehr hoch“, auch nach der Maßnahme oder ohne Bewertung danach", (s) => Object.values(s.risks.ratings).some((r) => { const value = score(r, "after") || score(r, "before"); return value && levelOf(value).id === "sehr-hoch"; }), reads("area.risks")],
+    ["Zutreffendes Risiko noch nicht bewertet", (s) => Object.values(s.risks.ratings).some((r) => !score(r, "before")), reads("area.risks")],
     ["Stufe F oder G in mindestens einem Wert", weak, vcio],
     ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen", legal],
     ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion, legal],
@@ -68,7 +71,11 @@ export function openReport() {
   document.querySelectorAll("#r-risks [data-share]").forEach((bar) => { bar.style.width = `${bar.dataset.share}%`; });
   $("r-classes").hidden = !classified();
   if (reads("area.vcio")) matrix(all);
-  if (reads("area.risks")) catalog();
+  if (reads("area.risks")) {
+    const known = new Map(allRisks().map((r) => [r.id, r]));
+    renderMatrix($("r-matrix"), all.flatMap((s) => s.risks.applies.map((id) => ({ risk: known.get(id), rating: s.risks.ratings[id], system: s }))));
+    catalog();
+  }
   $("r-actions").innerHTML = actions(all) || "<li>Nichts offen.</li>";
   $("report").hidden = false;
 }

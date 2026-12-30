@@ -105,6 +105,9 @@
   --risk-minimal: #2b7a3d;
   --risk-offen: #5b6b82;
 
+  --level-1: #fbeaf0; --level-2: #f3bfd0; --level-3: #d9789b; --level-4: #861d4a;   /* Risikomatrix: niedrig bis sehr hoch */
+  --on-level: #2b0a18; --on-level-4: #ffffff;
+
   --graph-model: #b0307a;     /* KI-Modelle im Paketgraph */
   --graph-edge: #b9c5d6;      /* Verbindungen, solange nichts ausgewählt ist */
 }
@@ -144,6 +147,9 @@
 
   --input: #132c55;
   --input-focus: #173462;
+
+  --level-1: #2a2347; --level-2: #55305c; --level-3: #974673; --level-4: #f3a9c6;
+  --on-level: #ffffff; --on-level-4: #2b0a18;
 
   --graph-model: #e0679f;
   --graph-edge: #34507f;

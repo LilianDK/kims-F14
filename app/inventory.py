@@ -67,7 +67,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES)
     _add_new_fields()
     _seed()
 
@@ -111,13 +111,13 @@ def _row(db, system_id: str) -> sqlite3.Row:
     return row
 
 
-def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, ratings: dict, checks: dict) -> dict:
+def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, ratings: dict, checks: dict, catalog: list[dict]) -> dict:
     values, origins = json.loads(row["data"]), json.loads(row["origins"])
     if any(values[i] or values[f"{i}_reason"] for i in criteria.IDS) and "A1" not in filled:
         filled = ["A1", *filled]    # füllt sich aus der Prüfung im Factsheet
     return {"id": row["id"], "number": f"KI-{row['number']:03d}", "revision": row["revision"], "values": values,
             "open": schema.open_fields(values), "chapters": filled, "test_datasets": tests, "packages": packages, "vcio": vcio.summary(ratings),
-            "risks": risks.summary(checks), "criteria": {"conclusion": criteria.conclusion(values), "report": criteria.report(values, origins),
+            "risks": risks.summary(checks, catalog), "criteria": {"conclusion": criteria.conclusion(values), "report": criteria.report(values, origins),
             "origins": {k: {**{x: o[x] for x in ("origin", "model", "user", "at")}, "stale": o["basis"] != criteria.basis(values)} for k, o in origins.items()}},
             "reviewed_by": row["reviewed_by"],
             "reviewed_at": row["reviewed_at"], "updated_by": row["updated_by"], "updated_at": row["updated_at"]}
@@ -135,10 +135,10 @@ def list_all() -> list[dict]:
     with closing(_connect()) as db:
         chapters = _latest_chapters(db)
         tests, packages = datasets.test_counts(db), sbom.package_counts(db)
-        ratings, checks = _entries(db, "assessments"), _entries(db, "risk_checks")
+        ratings, checks, catalog = _entries(db, "assessments"), _entries(db, "risk_checks"), risks.catalog(db)
         changed = dict(db.execute("SELECT system_id, MAX(at) FROM audit GROUP BY system_id").fetchall())
         return [{**_view(row, [c for c, r in chapters.get(row["id"], {}).items() if r["text"]], tests.get(row["id"], 0), packages.get(row["id"], 0),
-                      ratings.get(row["id"], {}), checks.get(row["id"], {})), "changed_at": changed[row["id"]]}
+                      ratings.get(row["id"], {}), checks.get(row["id"], {}), catalog), "changed_at": changed[row["id"]]}
                 for row in db.execute("SELECT * FROM systems ORDER BY number")]
 
 
@@ -151,7 +151,7 @@ def get(system_id: str) -> dict:
         linked = datasets.of_system(db, system_id)
         assessment, risk_check = _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id)
         return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
-                        sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"]),
+                        sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
                 "assessment": assessment, "risk_check": risk_check,
                 "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],
                 "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
@@ -446,29 +446,101 @@ def _stand(db, table: str, system_id: str) -> dict:
         else {"revision": 0, "entries": {}, "user": "", "at": ""}
 
 
-def _save_entries(table: str, model, keys, field: str, action: str, system_id: str, revision: int, entries: dict, user: str) -> dict:
-    try:
-        entries = model.clean(entries)
-    except ValueError as exc:
-        raise Invalid(str(exc)) from None
+def _save_entries(table: str, clean, describe, action: str, system_id: str, revision: int, entries: dict, user: str) -> dict:
     with _lock, closing(_connect()) as db, db:
         _row(db, system_id)
         stand = _stand(db, table, system_id)
         if stand["revision"] != revision:
             raise Conflict("Jemand hat diese Angaben inzwischen geändert. Bitte die Seite neu laden.")
         old = stand["entries"]
-        changed = [k for k in keys if old.get(k) != entries.get(k)]
+        try:
+            entries = clean(db, old, entries)
+        except ValueError as exc:
+            raise Invalid(str(exc)) from None
+        changed = [k for k in dict.fromkeys([*entries, *old]) if old.get(k) != entries.get(k)]
         if changed:
             db.execute(f"INSERT OR REPLACE INTO {table} VALUES (?, ?, ?, ?, ?)",
                        (system_id, revision + 1, json.dumps(entries, ensure_ascii=False), user, _now()))
             _log(db, system_id, user, action,
-                 ", ".join(f"{k} {old.get(k, {}).get(field) or 'offen'} zu {entries.get(k, {}).get(field) or 'offen'}" for k in changed))
+                 ", ".join(f"{k} {describe(old.get(k, {}))} zu {describe(entries.get(k, {}))}" for k in changed))
     return get(system_id)
 
 
 def assess(system_id: str, revision: int, ratings: dict, user: str) -> dict:
-    return _save_entries("assessments", vcio, vcio.INDICATORS, "level", "Bewertung geändert", system_id, revision, ratings, user)
+    return _save_entries("assessments", lambda _db, _old, new: vcio.clean(new), lambda r: r.get("level") or "offen", "Bewertung geändert", system_id, revision, ratings, user)
 
 
 def check_risks(system_id: str, revision: int, checks: dict, user: str) -> dict:
-    return _save_entries("risk_checks", risks, risks.RISKS, "state", "Risiken geändert", system_id, revision, checks, user)
+    def clean(db, old, new):        # Stillgelegte Risiken bleiben änderbar, wo sie schon eingetragen sind
+        return risks.clean(new, {r["id"] for c in risks.catalog(db) for r in c["risks"] if not r["retired"] or r["id"] in old})
+    return _save_entries("risk_checks", clean, risks.describe, "Risiken geändert", system_id, revision, checks, user)
+
+
+# ---------- Risikokatalog ----------
+def risk_setup() -> dict:
+    """Katalog und Schwellen der Risikomatrix"""
+    with closing(_connect()) as db:
+        return {"catalog": risks.catalog(db), "starts": risks.starts(db)}
+
+
+def catalog_log() -> list[dict]:
+    with closing(_connect()) as db:
+        return [dict(r) for r in db.execute("SELECT at, user, detail FROM catalog_log ORDER BY id DESC LIMIT 200")]
+
+
+def _log_catalog(db, user: str, detail: str) -> None:
+    db.execute("INSERT INTO catalog_log (at, user, detail) VALUES (?, ?, ?)", (_now(), user, detail))
+
+
+def _additional(db, risk_id: str, revision: int | None = None) -> dict:
+    found = next((r for r in risks.additional(db) if r["id"] == risk_id), None)
+    if not found:
+        raise NotFound("Dieses Risiko gibt es nicht oder es lässt sich nicht ändern.")
+    if revision is not None and found["revision"] != revision:
+        raise Conflict("Jemand hat dieses Risiko inzwischen geändert. Bitte die Seite neu laden.")
+    return found
+
+
+def save_risk(risk_id: str, revision: int, values: dict, retired: bool, user: str) -> None:
+    """Additional Risk anlegen (ohne Kennung) oder ändern"""
+    try:
+        values = risks.clean_risk(values)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+    with _lock, closing(_connect()) as db, db:
+        row = tuple(values[k] for k in risks.TEXTS)
+        if not risk_id:
+            number = db.execute("INSERT INTO additional_risks (revision, title, category, text, source, retired) VALUES (1, ?, ?, ?, ?, 0)", row).lastrowid
+            _log_catalog(db, user, f"AR-{number:02d} „{values['title']}“ angelegt")
+            return
+        before = _additional(db, risk_id, revision)
+        changes = [label for k, (label, _) in risks.TEXTS.items() if before[k] != values[k]]
+        if before["retired"] != retired:
+            changes.append("stillgelegt" if retired else "wieder aktiv")
+        if changes:
+            db.execute("UPDATE additional_risks SET title = ?, category = ?, text = ?, source = ?, retired = ?, revision = revision + 1 WHERE number = ?",
+                       (*row, retired, risks.number(risk_id)))
+            _log_catalog(db, user, f"{risk_id} „{before['title']}“ geändert: {', '.join(changes)}")
+
+
+def delete_risk(risk_id: str, user: str) -> None:
+    with _lock, closing(_connect()) as db, db:
+        before = _additional(db, risk_id)
+        if any(risk_id in checks for checks in _entries(db, "risk_checks").values()):
+            raise Conflict("Das Risiko ist bei KI-Anwendungen eingetragen. Bitte stilllegen statt löschen.")
+        db.execute("DELETE FROM additional_risks WHERE number = ?", (risks.number(risk_id),))
+        _log_catalog(db, user, f"{risk_id} „{before['title']}“ gelöscht")
+
+
+def save_risk_levels(revision: int, starts: list[int], user: str) -> None:
+    try:
+        starts = risks.clean_starts(starts)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+    with _lock, closing(_connect()) as db, db:
+        before = risks.starts(db)
+        if before["revision"] != revision:
+            raise Conflict("Jemand hat die Schwellen inzwischen geändert. Bitte die Seite neu laden.")
+        if before["from"] != starts:
+            db.execute("INSERT OR REPLACE INTO risk_levels VALUES (1, ?, ?)", (revision + 1, json.dumps(starts)))
+            _log_catalog(db, user, f"Schwellen der Risikomatrix: {before['from']} zu {starts}")

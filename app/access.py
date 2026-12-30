@@ -56,7 +56,7 @@ def _resources() -> list[dict]:
     add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
     add("Schnittstellen", "interface.evaluation", "Evaluation (MLflow)", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
-    add("Verwaltung", "admin.catalog", "Risikokatalog sehen und Additional Risks pflegen", "yes")
+    add("Verwaltung", "admin.catalog", "Risikokatalog sehen, Additional Risks und Schwellen der Risikomatrix pflegen", "yes")
     return rows
 
 

@@ -1,11 +1,15 @@
-"""Risikokatalog in drei Gruppen: Je KI-Anwendung wird geprüft, welche Risiken zutreffen.
+"""Risikokatalog in drei Gruppen und Bewertung für die Risikomatrix.
 
-"Macro Risks" sind die 21 Risiken in 6 Kategorien aus dem OSF-Wiki (Seite gx842). "MITRE Risks" und "Additional Risks" sind
-angelegt und noch leer. Neue Risiken kommen in _CATALOG unter ihre Gruppe, jede Kennung gibt es nur einmal.
+"Macro Risks" sind 21 Risiken in 6 Kategorien aus dem OSF-Wiki (Projekt jrxyn), "MITRE Risks" ist noch leer. Beide stehen fest in
+_CATALOG. Kennung, Kategorie und Titel stammen aus dem Wiki. Der dortige Text ist auf ein Forschungswerkzeug zugeschnitten und steht
+nicht hier, die deutsche Fassung ist ein eigener, ungeprüfter Vorschlag. "Additional Risks" pflegt die Verwaltung, sie liegen in der Datenbank.
 
-Kennung, Kategorie und Titel stammen aus dem Wiki. Der dortige Text ist auf ein Forschungswerkzeug zugeschnitten und steht nicht
-hier, die deutsche Fassung ist ein eigener, ungeprüfter Vorschlag für beliebige KI-Anwendungen.
+Zu jedem zutreffenden Risiko gehören Wahrscheinlichkeit und Auswirkung von 1 bis 5, eine Maßnahme und beide Werte danach.
+Wahrscheinlichkeit mal Auswirkung ergibt die Stufe. Sie hat nichts mit der Risikostufe nach KI-Verordnung zu tun.
 """
+import json
+import re
+
 MAX_NOTE = 2000
 STATES = {"ja": "trifft zu", "nein": "trifft nicht zu"}
 GROUPS = [{"id": "macro", "title": "Macro Risks", "source": {"title": "OSF-Projekt jrxyn, Risikoliste", "url": ""}},
@@ -69,27 +73,110 @@ _CATALOG = {"macro": [
          "Trotz mitgelieferter Erklärung lässt sich kaum prüfen, warum ein bestimmtes Ergebnis entstanden ist."),
     ]),
 ], "mitre": [], "additional": []}
-CATALOG = [{"group": group["id"], "title": category, "risks": [{"id": i, "title": t, "text": text} for i, t, text in entries]}
-           for group in GROUPS for category, entries in _CATALOG[group["id"]]]
-RISKS = {r["id"]: r for c in CATALOG for r in c["risks"]}
+FIXED = [{"group": group["id"], "title": category, "risks": [{"id": i, "title": t, "text": text, "retired": False} for i, t, text in entries]}
+         for group in GROUPS for category, entries in _CATALOG[group["id"]]]
+
+# ---------- Bewertung ----------
+LIKELIHOOD = ["sehr unwahrscheinlich", "unwahrscheinlich", "möglich", "wahrscheinlich", "sehr wahrscheinlich"]
+IMPACT = ["unbedeutend", "gering", "mittel", "hoch", "sehr hoch"]
+LEVELS = [("niedrig", "Niedrig"), ("mittel", "Mittel"), ("hoch", "Hoch"), ("sehr-hoch", "Sehr hoch")]
+DEFAULT_FROM = [5, 10, 15]                          # ab diesem Wert mittel, hoch, sehr hoch. Vorschlag, in der Verwaltung änderbar
+BEFORE, AFTER = ("likelihood", "impact"), ("likelihood_after", "impact_after")
+RATING = (*BEFORE, *AFTER)
 
 
-def clean(checks: dict) -> dict:
-    """{"LR-01": {"state": "ja", "note": "…"}}, leere Einträge fallen weg. Ungültiges führt zu ValueError."""
+def score(check: dict, pair: tuple[str, str]) -> int | None:
+    """Wahrscheinlichkeit mal Auswirkung, ohne beide Angaben None statt geschätzt"""
+    a, b = (check.get(k) for k in pair)
+    return a * b if a and b else None
+
+
+def level(value: int, starts: list[int]) -> str:
+    return LEVELS[sum(value >= start for start in starts)][0]
+
+
+def clean(checks: dict, known: set[str]) -> dict:
+    """{"LR-01": {"state": "ja", "note": "…", "likelihood": 4, …}}, leere Einträge fallen weg. Ungültiges führt zu ValueError.
+    Bewertet wird nur, was zutrifft."""
     result = {}
     for key, check in checks.items():
-        if key not in RISKS:
-            raise ValueError(f"Das Risiko {key} gibt es nicht.")
-        state, note = check.get("state", ""), check.get("note", "").strip()
+        if key not in known:
+            raise ValueError(f"Das Risiko {key} gibt es nicht oder nicht mehr.")
+        state, texts = check.get("state", ""), {k: check.get(k, "").strip() for k in ("note", "measure")}
         if state and state not in STATES:
             raise ValueError(f"Ungültige Angabe bei {key}.")
-        if len(note) > MAX_NOTE:
-            raise ValueError(f"Die Begründung bei {key} ist zu lang (höchstens {MAX_NOTE} Zeichen).")
-        if state or note:
-            result[key] = {"state": state, "note": note}
+        if any(len(t) > MAX_NOTE for t in texts.values()):
+            raise ValueError(f"Der Text bei {key} ist zu lang (höchstens {MAX_NOTE} Zeichen).")
+        rating = {k: check.get(k) or 0 for k in RATING}
+        if any(v not in range(6) for v in rating.values()):
+            raise ValueError(f"Bewertung bei {key} bitte von 1 bis 5.")
+        entry = {"state": state, "note": texts["note"]}
+        if state == "ja":
+            entry |= {k: v for k, v in {**rating, "measure": texts["measure"]}.items() if v}
+        if state or entry["note"]:
+            result[key] = entry
     return result
 
 
-def summary(checks: dict) -> dict:
-    return {"applies": [k for k in RISKS if checks.get(k, {}).get("state") == "ja"],
-            "done": sum(bool(c["state"]) for c in checks.values()), "total": len(RISKS)}
+def describe(check: dict) -> str:
+    """Kurzform für den Verlauf"""
+    values = [score(check, pair) for pair in (BEFORE, AFTER)]
+    return (check.get("state") or "offen") + (f" (Wert {values[0]})" if values[0] else "") + (f" (nach Maßnahme {values[1]})" if values[1] else "")
+
+
+def summary(checks: dict, catalog: list[dict]) -> dict:
+    everything = [r for c in catalog for r in c["risks"]]
+    active = {r["id"] for r in everything if not r["retired"]}
+    applies = [r["id"] for r in everything if checks.get(r["id"], {}).get("state") == "ja"]
+    return {"applies": applies, "ratings": {i: {k: checks[i][k] for k in RATING if checks[i].get(k)} for i in applies},
+            "done": sum(bool(c["state"]) for k, c in checks.items() if k in active), "total": len(active)}
+
+
+# ---------- Additional Risks und Schwellen, gepflegt in der Verwaltung ----------
+TABLES = """
+    CREATE TABLE IF NOT EXISTS additional_risks (
+        number INTEGER PRIMARY KEY AUTOINCREMENT, revision INTEGER NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
+        source TEXT NOT NULL, retired INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS risk_levels (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, starts TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS catalog_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, user TEXT NOT NULL, detail TEXT NOT NULL);
+"""
+TEXTS = {"title": ("Titel", 200), "category": ("Kategorie", 100), "text": ("Beschreibung", 2000), "source": ("Quelle", 500)}
+
+
+def additional(db) -> list[dict]:
+    return [{"id": f"AR-{r['number']:02d}", **{k: r[k] for k in ("revision", *TEXTS)}, "retired": bool(r["retired"])}
+            for r in db.execute("SELECT * FROM additional_risks ORDER BY category COLLATE NOCASE, number")]
+
+
+def catalog(db) -> list[dict]:
+    groups: dict[str, list[dict]] = {}
+    for r in additional(db):
+        groups.setdefault(r["category"], []).append(r)
+    return FIXED + [{"group": "additional", "title": title, "risks": entries} for title, entries in groups.items()]
+
+
+def starts(db) -> dict:
+    row = db.execute("SELECT * FROM risk_levels").fetchone()
+    return {"revision": row["revision"], "from": json.loads(row["starts"])} if row else {"revision": 0, "from": DEFAULT_FROM}
+
+
+def clean_risk(values: dict) -> dict:
+    result = {k: values[k].strip() for k in TEXTS}
+    for key, (label, limit) in TEXTS.items():
+        if key != "source" and not result[key]:
+            raise ValueError(f"Bitte „{label}“ ausfüllen.")
+        if len(result[key]) > limit:
+            raise ValueError(f"„{label}“ ist zu lang (höchstens {limit} Zeichen).")
+    return result
+
+
+def clean_starts(values: list[int]) -> list[int]:
+    if len(values) != 3 or not 1 < values[0] < values[1] < values[2] <= 25:
+        raise ValueError("Die drei Schwellen müssen aufsteigen und zwischen 2 und 25 liegen.")
+    return values
+
+
+def number(risk_id: str) -> int:
+    """Nur Additional Risks lassen sich ändern, sonst 0"""
+    match = re.fullmatch(r"AR-(\d+)", risk_id)
+    return int(match[1]) if match else 0

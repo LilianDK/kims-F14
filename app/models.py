@@ -43,13 +43,34 @@ class Rating(BaseModel):
     note: str = ""
 
 
-class RiskCheck(BaseModel):
+class RiskCheck(Strict):
     state: str = ""
     note: str = ""
+    likelihood: int = 0         # 1 bis 5, 0 = offen
+    impact: int = 0
+    measure: str = ""
+    likelihood_after: int = 0   # nach der Maßnahme
+    impact_after: int = 0
 
 
 class RiskChecks(Revision):
     checks: dict[str, RiskCheck]
+
+
+class NewRisk(Strict):
+    title: str
+    category: str
+    text: str
+    source: str = ""
+
+
+class RiskUpdate(NewRisk):
+    revision: int
+    retired: bool = False
+
+
+class RiskLevels(Revision):
+    starts: list[int]
 
 
 class Assessment(Revision):

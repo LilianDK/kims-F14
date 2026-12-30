@@ -306,17 +306,17 @@ def test_local_user_only_on_localhost(client, monkeypatch):
 
 
 def test_risk_catalog_matches_the_wiki():
-    assert [len(c["risks"]) for c in risks.CATALOG] == [4, 3, 3, 4, 3, 4]
-    assert list(risks.RISKS) == [f"{k}-{n:02d}" for k, count in (("LR", 4), ("EC", 3), ("SO", 3), ("ET", 4), ("IC", 3), ("TD", 4)) for n in range(1, count + 1)]
+    assert [len(c["risks"]) for c in risks.FIXED] == [4, 3, 3, 4, 3, 4]
+    assert [r["id"] for c in risks.FIXED for r in c["risks"]] == [f"{k}-{n:02d}" for k, count in (("LR", 4), ("EC", 3), ("SO", 3), ("ET", 4), ("IC", 3), ("TD", 4)) for n in range(1, count + 1)]
 
 
 def test_risks_are_open_until_checked_and_reported(client):
-    assert all(s["risks"] == {"applies": [], "done": 0, "total": 21} for s in client.get("/api/systems").json())
+    assert all(s["risks"] == {"applies": [], "ratings": {}, "done": 0, "total": 21} for s in client.get("/api/systems").json())
     s = new(client)
     url = f"/api/systems/{s['id']}/risks"
     checks = {"TD-03": {"state": "ja", "note": "=1+1"}, "LR-02": {"state": "nein"}, "SO-01": {"note": "klären"}, "SO-02": {}}
     saved = client.put(url, json={"revision": 0, "checks": checks}).json()
-    assert saved["risks"] == {"applies": ["TD-03"], "done": 2, "total": 21}
+    assert saved["risks"] == {"applies": ["TD-03"], "ratings": {"TD-03": {}}, "done": 2, "total": 21}
     assert set(saved["risk_check"]["entries"]) == {"TD-03", "LR-02", "SO-01"}
     assert "TD-03 offen zu ja" in saved["history"][0]["detail"]
     assert client.put(url, json={"revision": 0, "checks": {}}).status_code == 409
@@ -476,3 +476,57 @@ def test_entries_from_before_a_new_field_still_work(client):
     inventory.init()
     sourcing = {x["values"]["name"]: x["values"]["sourcing"] for x in client.get("/api/systems").json()}
     assert sourcing["docsi-F14"] == "eigen" and sourcing["Alt"] == "" and client.get(f"/api/systems/{s['id']}").status_code == 200
+
+
+# ---------- Additional Risks und Risikomatrix ----------
+RISK = {"title": "Lieferstopp", "category": "Betrieb", "text": "Der Anbieter stellt den Dienst ein.", "source": "Workshop"}
+
+
+def test_additional_risks_are_maintained_and_only_retired_once_used(client):
+    assert client.post("/api/risks", json={**RISK, "title": " "}).status_code == 400
+    r = client.post("/api/risks", json=RISK).json()
+    risk = r["catalog"][-1]["risks"][0]
+    assert risk["id"] == "AR-01" and r["catalog"][-1]["group"] == "additional" and "AR-01" in r["log"][0]["detail"]
+    assert client.get("/api/systems").json()[0]["risks"]["total"] == 22
+    changed = client.put("/api/risks/AR-01", json={**RISK, "title": "Ausfall", "revision": 1}).json()["catalog"][-1]["risks"][0]
+    assert changed["title"] == "Ausfall" and client.put("/api/risks/AR-01", json={**RISK, "revision": 1}).status_code == 409
+    for path in ("LR-01", "AR-99"):         # Macro Risks sind nur lesbar
+        assert client.put(f"/api/risks/{path}", json={**RISK, "revision": 1}).status_code == 404 and client.delete(f"/api/risks/{path}").status_code == 404
+    s = new(client)
+    s = client.put(f"/api/systems/{s['id']}/risks", json={"revision": 0, "checks": {"AR-01": {"state": "ja"}}}).json()
+    assert client.delete("/api/risks/AR-01").status_code == 409
+    client.put("/api/risks/AR-01", json={**RISK, "revision": 2, "retired": True})
+    view = client.get(f"/api/systems/{s['id']}").json()["risks"]
+    assert view["applies"] == ["AR-01"] and view["total"] == 21 and view["done"] == 0
+    url = f"/api/systems/{s['id']}/risks"
+    assert client.put(url, json={"revision": 1, "checks": {"AR-01": {"state": "nein"}}}).status_code == 200      # dort noch änderbar
+    other = new(client)
+    assert client.put(f"/api/systems/{other['id']}/risks", json={"revision": 0, "checks": {"AR-01": {"state": "ja"}}}).status_code == 400
+    client.post("/api/risks", json=RISK)
+    assert client.delete("/api/risks/AR-02").status_code == 200
+    assert client.post("/api/risks", json=RISK).json()["catalog"][-1]["risks"][-1]["id"] == "AR-03"      # Kennungen kommen nie wieder
+
+
+def test_risk_rating_gives_level_before_and_after_the_measure(client):
+    s = new(client)
+    url = f"/api/systems/{s['id']}/risks"
+    checks = {"TD-01": {"state": "ja", "likelihood": 5, "impact": 4, "measure": "Prüfung", "likelihood_after": 2, "impact_after": 4}, "TD-02": {"state": "ja", "likelihood": 3},
+              "TD-03": {"state": "nein", "likelihood": 5, "impact": 5}}
+    saved = client.put(url, json={"revision": 0, "checks": checks}).json()
+    assert saved["risks"]["ratings"] == {"TD-01": {"likelihood": 5, "impact": 4, "likelihood_after": 2, "impact_after": 4}, "TD-02": {"likelihood": 3}}
+    assert "TD-01 offen zu ja (Wert 20) (nach Maßnahme 8)" in saved["history"][0]["detail"]
+    for bad in ({"likelihood": 6}, {"impact": -1}, {"impact_after": 2.5}, {"impact": "x"}):
+        assert client.put(url, json={"revision": 1, "checks": {"TD-01": {"state": "ja", **bad}}}).status_code in (400, 422)
+    rows = list(load_workbook(io.BytesIO(client.get("/api/export").content))["Risikomatrix"].iter_rows(values_only=True))
+    assert rows[1][2:8] == ("TD-01", "Data deficiency / quality", "5 sehr wahrscheinlich", "4 hoch", "20", "Sehr hoch") and rows[1][-1] == "Mittel"
+    assert rows[2][6:8] == ("offen", "nicht bewertet")
+    assert "- Stufe: Sehr hoch" in client.get(f"/api/systems/{s['id']}/export").text
+
+
+def test_risk_levels_have_configurable_thresholds(client):
+    starts = client.get("/api/schema").json()["risks"]["starts"]
+    assert starts == {"revision": 0, "from": [5, 10, 15]} and [risks.level(v, [5, 10, 15]) for v in (4, 5, 9, 10, 14, 15, 25)] == ["niedrig", "mittel", "mittel", "hoch", "hoch", "sehr-hoch", "sehr-hoch"]
+    for bad in ([5, 5, 9], [1, 5, 9], [5, 9, 26], [5, 9]):
+        assert client.put("/api/risk-levels", json={"revision": 0, "starts": bad}).status_code == 400
+    assert client.put("/api/risk-levels", json={"revision": 0, "starts": [4, 8, 16]}).json()["starts"] == {"revision": 1, "from": [4, 8, 16]}
+    assert client.put("/api/risk-levels", json={"revision": 0, "starts": [5, 8, 16]}).status_code == 409

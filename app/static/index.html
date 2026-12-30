@@ -73,6 +73,23 @@
   </form>
 </dialog>
 
+<dialog id="ar-dialog" class="notes-dialog" aria-labelledby="ar-title">
+  <div class="notes-head">
+    <h2 id="ar-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <form id="ar-form" class="dialog-form">
+    <div class="field"><label for="ar-name">Titel (Pflicht)</label><input class="input" id="ar-name" name="title" maxlength="200" required></div>
+    <div class="field"><label for="ar-category">Kategorie (Pflicht)</label><input class="input" id="ar-category" name="category" list="ar-categories" maxlength="100" required><datalist id="ar-categories"></datalist></div>
+    <div class="field"><label for="ar-text">Beschreibung (Pflicht)</label><textarea class="input" id="ar-text" name="text" rows="4" maxlength="2000" required></textarea></div>
+    <div class="field"><label for="ar-source">Quelle</label><input class="input" id="ar-source" name="source" maxlength="500" placeholder="offen"></div>
+    <p id="ar-note" class="hint"></p>
+    <div id="ar-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button id="ar-remove" class="ghost" type="button">Löschen</button><button id="ar-retire" class="ghost" type="button">Stilllegen</button><span class="spacer"></span>
+      <button class="ghost" type="button" data-close>Abbrechen</button><button class="primary" type="submit">Speichern</button></div>
+  </form>
+</dialog>
+
 <dialog id="leave" class="notes-dialog leave" aria-labelledby="leave-title">
   <div class="notes-head"><h2 id="leave-title">Ungespeicherte Eingaben</h2></div>
   <div class="dialog-form"><p>Beim Verlassen der Seite gehen sie verloren.</p>
@@ -126,6 +143,11 @@
     <div class="results-head"><h2>Vertrauenswürdigkeit je KI-Anwendung</h2><span class="spacer"></span><button id="r-print" data-can="action.export" class="secondary" type="button">Drucken oder als PDF sichern</button></div>
     <p class="hint">A ist die beste, G die schlechteste Stufe. Ein Wert erscheint erst, wenn alle seine anwendbaren Indikatoren bewertet sind. Die Spezifikation stellt keine Mindestanforderungen.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Bewertung je KI-Anwendung"><table class="report-table"><thead id="r-head"></thead><tbody id="r-rows"></tbody></table></div>
+  </section>
+  <section class="panel" data-can="area.risks">
+    <h2>Risikomatrix</h2>
+    <p class="hint">Alle zutreffenden Risiken der KI-Anwendungen. Die Stufe ist Wahrscheinlichkeit mal Auswirkung und hat nichts mit der Risikostufe nach KI-Verordnung zu tun.</p>
+    <div id="r-matrix"></div>
   </section>
   <section class="panel" data-can="area.risks">
     <h2>Zutreffende Risiken</h2>
@@ -213,11 +235,19 @@
     <div id="prompt-versions" class="plain"></div>
   </form>
   <section class="panel" data-can="admin.catalog">
-    <div class="results-head"><h2>Risikokatalog</h2><span class="spacer"></span><select id="k-group" class="input auto" aria-label="Nach Risikogruppe filtern"></select></div>
-    <p class="hint">Kennung, Titel und Originaltext stammen aus der genannten Quelle. Die deutschen Texte sind ein ungeprüfter Vorschlag. Welche Risiken zutreffen, steht bei der einzelnen KI-Anwendung. <span id="k-state"></span></p>
+    <div class="results-head"><h2>Risikokatalog</h2><span class="spacer"></span><select id="k-group" class="input auto" aria-label="Nach Risikogruppe filtern"></select>
+      <button id="ar-add" class="primary" type="button">+ Additional Risk</button></div>
+    <p class="hint">Macro Risks stehen fest, ihre deutschen Texte sind ein ungeprüfter Vorschlag. Additional Risks pflegst du hier. Welche Risiken zutreffen, steht bei der einzelnen KI-Anwendung. <span id="k-state"></span></p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Risikokatalog">
       <table id="k-table" class="risk-catalog"><thead><tr><th>ID</th><th>Risiko</th><th>Betroffen</th></tr></thead></table>
     </div>
+    <div id="k-msg" class="msg" role="status"></div>
+    <form id="k-levels" class="inline-form"><span class="label-text">Schwellen der Risikomatrix, Wert ab:</span>
+      <label for="k-from-0">Mittel</label><input id="k-from-0" class="input short" type="number" min="2" max="25" required>
+      <label for="k-from-1">Hoch</label><input id="k-from-1" class="input short" type="number" min="2" max="25" required>
+      <label for="k-from-2">Sehr hoch</label><input id="k-from-2" class="input short" type="number" min="2" max="25" required>
+      <button class="secondary" type="submit">Schwellen speichern</button></form>
+    <details><summary>Protokoll des Katalogs</summary><ol id="k-log" class="history"></ol></details>
   </section>
 </div>
 
@@ -258,7 +288,8 @@
       </section>
       <section class="panel" data-can="area.risks">
         <div class="results-head"><h2>Risiken</h2></div>
-        <p class="hint">Je Risiko angeben, ob es auf diese Anwendung zutrifft. Die deutschen Texte sind ein ungeprüfter Vorschlag.</p>
+        <div id="risk-matrix"></div>
+        <p class="hint">Je Risiko angeben, ob es auf diese Anwendung zutrifft. Bei zutreffenden Risiken erscheinen Bewertung und Maßnahme. Die deutschen Texte sind ein ungeprüfter Vorschlag.</p>
         <form id="risk-form">
           <div id="risk-list" class="folds"></div>
           <p id="risk-state" class="hint"></p>

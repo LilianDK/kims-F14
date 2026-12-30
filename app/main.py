@@ -40,7 +40,7 @@ import sbom
 import schema
 import vcio
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewSystem, NewRole, Person, Revision, RiskChecks, RoleChoice, RoleUpdate, SystemUpdate
+from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewRisk, NewRole, NewSystem, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -140,13 +140,15 @@ def release_notes(_user: LoggedIn):
 def get_schema(user: LoggedIn):
     def allowed(items, prefix, key="key"):
         return [{**x, "editable": user.edits(f"{prefix}.{x[key]}")} for x in items if user.reads(f"{prefix}.{x[key]}")]
-    catalog = user.reads("area.risks") or user.reads("admin.catalog")
+    may = user.reads("area.risks") or user.reads("admin.catalog")
+    setup = inventory.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
     return {"fields": allowed(schema.FIELDS, "field"), "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
             "package_kinds": sbom.KINDS, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
-            "risks": {"catalog": risks.CATALOG if catalog else [], "states": risks.STATES, "groups": risks.GROUPS if catalog else []}}
+            "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
+                      "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}
 
 
 # ---------- Inventar ----------
@@ -265,6 +267,44 @@ def delete_person(name: str, user: Admin):
 
 
 # ---------- Dokumentation ----------
+# ---------- Risikokatalog ----------
+def _catalog_editor(user: LoggedIn) -> Access:
+    user.need("admin.catalog")
+    return user
+
+
+CatalogEditor = Annotated[Access, Depends(_catalog_editor)]
+
+
+@app.get("/api/risks")
+def get_risks(_user: CatalogEditor):
+    return {**inventory.risk_setup(), "log": inventory.catalog_log()}
+
+
+@app.post("/api/risks", status_code=201)
+def add_risk(body: NewRisk, user: CatalogEditor):
+    inventory.save_risk("", 0, body.model_dump(), False, user.name)
+    return get_risks(user)
+
+
+@app.put("/api/risks/{risk_id}")
+def put_risk(risk_id: str, body: RiskUpdate, user: CatalogEditor):
+    inventory.save_risk(risk_id, body.revision, body.model_dump(), body.retired, user.name)
+    return get_risks(user)
+
+
+@app.delete("/api/risks/{risk_id}")
+def delete_risk(risk_id: str, user: CatalogEditor):
+    inventory.delete_risk(risk_id, user.name)
+    return get_risks(user)
+
+
+@app.put("/api/risk-levels")
+def put_risk_levels(body: RiskLevels, user: CatalogEditor):
+    inventory.save_risk_levels(body.revision, body.starts, user.name)
+    return get_risks(user)
+
+
 @app.put("/api/systems/{system_id}/chapters/{chapter}")
 def put_chapter(system_id: str, chapter: str, body: ChapterText, user: LoggedIn):
     user.enter(system_id)
@@ -364,7 +404,7 @@ def _download(content: bytes, media_type: str, filename: str) -> Response:
 def export_list(user: LoggedIn):
     user.need(access.EXPORT)
     systems = [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
-    return _download(export.workbook(systems, user), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    return _download(export.workbook(systems, user, inventory.risk_setup()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                      f"ki-anwendungen_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
@@ -374,7 +414,7 @@ def export_system(system_id: str, user: LoggedIn):
     user.need(access.EXPORT)
     system = access.view(user, inventory.get(system_id))
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", system["values"]["name"]).strip("-.") or "anwendung"
-    return _download(export.markdown(system, user).encode(), "text/markdown; charset=utf-8", f"{system['number']}_{name}.md")
+    return _download(export.markdown(system, user, inventory.risk_setup()).encode(), "text/markdown; charset=utf-8", f"{system['number']}_{name}.md")
 
 
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")
