@@ -1,7 +1,7 @@
 // Detailseite einer KI-Anwendung: links das Factsheet, rechts Dokumentation und Verlauf
 import { $, errorHtml, esc, moment, riskTag } from "./dom.js";
 import { api } from "./api.js";
-import { initCriteria } from "./criteria.js";
+import { initCriteria, renderCriteria, showResult } from "./criteria.js";
 import { fieldsHtml, fitTextareas, readFields } from "./fields.js";
 import { initDatasets, renderDatasets } from "./datasets.js";
 import { initSboms, renderSboms } from "./packages.js";
@@ -10,10 +10,10 @@ import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
 import { classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
 
 let current = null, chapter = "A1", onChange = () => {};
-const dirty = { sheet: false, chapter: false };
+const dirty = { sheet: false, chapter: false, criteria: false };
 
-export const hasUnsaved = () => dirty.sheet || dirty.chapter || assessmentDirty() || risksDirty();
-export const discard = () => { dirty.sheet = dirty.chapter = false; discardAssessment(); discardRisks(); };
+export const hasUnsaved = () => dirty.sheet || dirty.chapter || dirty.criteria || assessmentDirty() || risksDirty();
+export const discard = () => { dirty.sheet = dirty.chapter = dirty.criteria = false; discardAssessment(); discardRisks(); };
 
 function renderHead() {
   const s = current;
@@ -24,7 +24,7 @@ function renderHead() {
     : `Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`;
   $("review").hidden = s.reviewed || !edits("action.review");
   $("remove").hidden = !edits("action.delete");
-  $("sheet-save").hidden = ![...state.schema.fields, ...state.schema.criteria_fields].some((f) => f.editable);
+  $("sheet-save").hidden = !state.schema.fields.some((f) => f.editable);
   document.querySelector(".sheet-foot .panel-foot").hidden = ["review", "remove", "sheet-save"].every((id) => $(id).hidden);
   $("ds-panel").hidden = !state.schema.dataset_fields.length;
   $("doc-panel").hidden = !state.schema.chapters.length;
@@ -34,14 +34,8 @@ function renderHead() {
 }
 
 function renderSheet() {
-  const opened = $("criteria")?.open && $("sheet").dataset.system === current.id;
-  $("sheet").dataset.system = current.id;
   $("sheet-fields").innerHTML = fieldsHtml(current.values, current);
   fitTextareas($("sheet-fields"));
-  if ($("criteria")) {
-    $("criteria").addEventListener("toggle", () => fitTextareas($("criteria")));    // zugeklappt haben Textfelder keine Höhe
-    $("criteria").open = opened;
-  }
   dirty.sheet = false;
 }
 
@@ -69,10 +63,14 @@ function renderChapter() {
   dirty.chapter = false;
 }
 
-/** Kapitel A1 füllt sich aus der Prüfung im Factsheet, das Textfeld ist dort nur für Ergänzungen */
+/** Kapitel A1 ist die Tabelle mit den Tatbeständen, das Textfeld darunter ist dort nur für Ergänzungen */
 function renderAuto() {
-  $("chapter-auto").hidden = chapter !== "A1" || !current.criteria.report;
-  $("chapter-auto-text").textContent = current.criteria.report;
+  const table = chapter === "A1" && state.schema.criteria_fields.length > 0;
+  $("criteria-form").hidden = !table;
+  $("chapter-more").hidden = !table;
+  if (!table || dirty.criteria) return;       // Eingaben nicht verlieren, wenn etwas anderes gespeichert wird
+  renderCriteria(current);
+  fitTextareas($("criteria-rows"));
 }
 
 function renderHistory() {
@@ -118,7 +116,19 @@ export async function openDetail(id) {
 
 export function initDetail(changed, removed) {
   onChange = changed;
-  initCriteria(() => current, () => dirty.sheet, (system) => { accept(system); renderSheet(); });
+  const afterCheck = () => { if (dirty.sheet) showResult(current.values); else renderSheet(); };
+  initCriteria(() => current, () => dirty.sheet || dirty.criteria, (system) => { accept(system); afterCheck(); });
+  $("criteria-form").addEventListener("input", () => { dirty.criteria = true; });
+  $("criteria-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run("criteria-msg", async () => { const saved = await api.update(current, readFields($("criteria-form"))); dirty.criteria = false; return saved; }, afterCheck);
+  });
+  $("sheet").addEventListener("click", (e) => {
+    if (e.target.id !== "criteria-open") return;
+    if (chapter !== "A1") $("chapters").querySelector('[data-chapter="A1"]').click();
+    $("chapter-title").scrollIntoView();
+    $("chapter-title").focus({ preventScroll: true });
+  });
   initDatasets(accept);
   initSboms(accept);
   initAssessment(accept);
@@ -146,6 +156,7 @@ export function initDetail(changed, removed) {
   $("chapters").addEventListener("click", (e) => {
     const button = e.target.closest("[data-chapter]");
     if (!button || button.dataset.chapter === chapter) return;
+    if (dirty.criteria) { $("criteria-msg").innerHTML = errorHtml("Bitte die Prüfung zuerst speichern."); return; }
     if (dirty.chapter) { $("chapter-msg").innerHTML = errorHtml("Bitte das Kapitel zuerst speichern oder die Eingabe verwerfen."); return; }
     chapter = button.dataset.chapter;
     renderChapters();

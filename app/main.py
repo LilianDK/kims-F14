@@ -2,6 +2,7 @@
 
 Aufbau:
   schema.py     Datenmodell: 12 Felder des Factsheets und Kapitel der Dokumentation
+  model.py      Eigene Felder aus der Verwaltung und Beschreibung aller Objekte
   inventory.py  Speichern in SQLite, mit Versionen und Protokoll
   seed/         Anwendungen, die beim ersten Start angelegt werden
   datasets.py   Test-, Validierungs- und Trainingsdatensätze der KI-Systeme
@@ -35,12 +36,13 @@ import datasets
 import export
 import inventory
 import llm
+import model
 import risks
 import sbom
 import schema
 import vcio
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, Generate, NewDataset, NewRisk, NewRole, NewSystem, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
+from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -52,6 +54,7 @@ CSP = "default-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'n
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     inventory.init()
+    access.refresh()
     access.init()
     yield
 
@@ -142,7 +145,7 @@ def get_schema(user: LoggedIn):
         return [{**x, "editable": user.edits(f"{prefix}.{x[key]}")} for x in items if user.reads(f"{prefix}.{x[key]}")]
     may = user.reads("area.risks") or user.reads("admin.catalog")
     setup = inventory.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
-    return {"fields": allowed(schema.FIELDS, "field"), "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
+    return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
             "package_kinds": sbom.KINDS, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
@@ -268,6 +271,40 @@ def delete_person(name: str, user: Admin):
 
 # ---------- Dokumentation ----------
 # ---------- Risikokatalog ----------
+# ---------- Datenmodell ----------
+def _model() -> dict:
+    own = inventory.own_fields()
+    return {**model.entities(own), "fields": own, "types": model.TYPES, "groups": schema.GROUPS, "like": access.LIKE,
+            "roles": [{"id": r["id"], "name": r["name"], "start": r["rights"].get(f"field.{access.LIKE}", "")} for r in access.overview()["roles"] if r["id"] != access.ADMIN],
+            "log": inventory.catalog_log("Feld ")}
+
+
+@app.get("/api/model")
+def get_model(_user: Admin):
+    return _model()
+
+
+@app.post("/api/model/fields", status_code=201)
+def add_field(body: NewField, user: Admin):
+    inventory.save_field("", 0, {**body.model_dump(), "retired": False}, user.name, lambda db, key: access.grant(db, key, body.rights, user.name))
+    access.refresh()
+    return _model()
+
+
+@app.put("/api/model/fields/{key}")
+def put_field(key: str, body: FieldUpdate, user: Admin):
+    inventory.save_field(key, body.revision, body.model_dump(), user.name, None)
+    access.refresh()
+    return _model()
+
+
+@app.delete("/api/model/fields/{key}")
+def delete_field(key: str, revision: int, user: Admin):
+    inventory.delete_field(key, revision, user.name, access.revoke)
+    access.refresh()
+    return _model()
+
+
 def _catalog_editor(user: LoggedIn) -> Access:
     user.need("admin.catalog")
     return user

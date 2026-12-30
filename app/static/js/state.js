@@ -27,4 +27,14 @@ export const resultOf = (s) => (s.values.eu_ai === "nein" ? "kein" : excluded(s)
 export const resultLabel = (s) => results().find((r) => r.id === resultOf(s)).label;
 
 /** Wert so, wie ihn Menschen lesen: bei Auswahlfeldern die Bezeichnung. */
-export const shown = (field, value) => (field.options ? field.options.find((o) => o.id === value)?.label ?? "" : value);
+export const testsOf = (value) => (value ? JSON.parse(value) : {});
+const german = (day) => day.split("-").reverse().join(".");
+export const shown = (field, value) => {
+  if (field.type === "tests") return Object.entries(testsOf(value)).map(([k, t]) => `${field.options.find((o) => o.id === k)?.label}: ${state.schema.test_states[t.state]}${t.date ? ` (${german(t.date)})` : ""}${t.result ? `. ${t.result}` : ""}`).join("; ");
+  if (field.type === "multi") return field.options.filter((o) => (value ?? "").split(",").includes(o.id)).map((o) => o.label).join(", ");
+  if (field.options) return field.options.find((o) => o.id === value)?.label ?? "";
+  if (field.type === "date" && value) return german(value);
+  return field.type === "number" ? (value ?? "").replace(".", ",") : value;
+};
+/** Leere Felder heißen "offen", außer sie dürfen leer bleiben */
+export const empty = (field) => (field.optional ? "–" : "offen");

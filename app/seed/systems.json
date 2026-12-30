@@ -33,7 +33,8 @@
       "art3_6_reason": "Die Texte gehen in die Dokumentation ein und prägen, wie andere mit der beschriebenen Software umgehen.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w1"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/docsi-F14"
@@ -73,7 +74,9 @@
       "art3_6_reason": "Das Protokoll hält Beschlüsse und Aufgaben fest und beeinflusst damit, was nach dem Gespräch geschieht.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "pii": "ja",
+      "family": "w1"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/emunutes-F14"
@@ -113,7 +116,8 @@
       "art3_6_reason": "Die Ergebnisse sind Arbeitsgrundlage für das Angebot und beeinflussen, was geprüft, gefragt und angeboten wird.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w2"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/probe-ARC"
@@ -153,7 +157,8 @@
       "art3_6_reason": "Auswertung und Ampel beeinflussen, ob und wie ein Angebot abgegeben wird.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w2"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/spotter-ARC"
@@ -193,7 +198,9 @@
       "art3_6_reason": "Der Radar kann beeinflussen, welcher Partner für ein Thema angesprochen wird.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "pii": "ja",
+      "family": "w2"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/leaper-ARC"
@@ -233,7 +240,8 @@
       "art3_6_reason": "Hinweise auf Widersprüche und offene Punkte beeinflussen, was im Projekt erneut besprochen oder entschieden wird.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w1"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/bloodhound-F14"
@@ -273,7 +281,8 @@
       "art3_6_reason": "Übernommene Angaben landen in der Referenzdatenbank und werden in Angeboten weiterverwendet.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w2"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/hornet-ARC"
@@ -313,7 +322,9 @@
       "art3_6_reason": "Die Profile werden für Angebote genutzt und prägen, wie Beschäftigte dort dargestellt werden.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "pii": "ja",
+      "family": "w2"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/firefly-ARC"
@@ -353,7 +364,8 @@
       "art3_6_reason": "Die Werte werden in Tabellen und anderen Anwendungen weiterverwendet und können dort Vorgänge auslösen.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w1"
     },
     "chapters": {
       "A4": "https://github.com/LilianDK/quackflow-F14"
@@ -393,7 +405,8 @@
       "art3_6_reason": "Die Entwürfe können beeinflussen, wie eine Organisation ihre KI-Anwendungen einordnet und welche Pflichten sie daraus ableitet.",
       "art3_7": "nicht",
       "art3_7_reason": "In den Unterlagen steht nichts davon, dass die Modelle im Betrieb aus der Nutzung weiterlernen.",
-      "sourcing": "eigen"
+      "sourcing": "eigen",
+      "family": "w1"
     },
     "chapters": {}
   },

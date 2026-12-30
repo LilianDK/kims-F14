@@ -8,15 +8,22 @@ import hashlib
 import json
 
 STATES = [("erfuellt", "Erfüllt"), ("nicht", "Nicht erfüllt")]
-# (Kennung, Bezeichnung, Wortlaut der Verordnung, Pflichtmerkmal)
-CRITERIA = [{"id": i, "title": title, "wording": wording, "required": required} for i, title, wording, required in [
-    ("art3_1", "Maschinengestütztes System", "ein maschinengestütztes System", True),
-    ("art3_2", "Autonomer Betrieb", "das für einen in unterschiedlichem Grade autonomen Betrieb ausgelegt ist", True),
-    ("art3_3", "Ziele", "für explizite oder implizite Ziele", True),
-    ("art3_4", "Ableitung aus den Eingaben", "aus den erhaltenen Eingaben … ableitet, wie Ausgaben … erstellt werden", True),
-    ("art3_5", "Ausgaben", "Ausgaben wie etwa Vorhersagen, Inhalte, Empfehlungen oder Entscheidungen", True),
-    ("art3_6", "Einfluss auf Umgebungen", "die physische oder virtuelle Umgebungen beeinflussen können", True),
-    ("art3_7", "Anpassungsfähigkeit", "das nach seiner Betriebsaufnahme anpassungsfähig sein kann", False),
+# (Kennung, Bezeichnung, Wortlaut der Verordnung, Pflichtmerkmal, Erklärung in eigenen Worten)
+CRITERIA = [{"id": i, "title": title, "wording": wording, "required": required, "explain": explain} for i, title, wording, required, explain in [
+    ("art3_1", "Maschinengestütztes System", "ein maschinengestütztes System", True,
+     "Die Anwendung läuft auf Maschinen, also als Software auf Rechnern oder in Geräten. Das trifft auf jede Software zu."),
+    ("art3_2", "Autonomer Betrieb", "das für einen in unterschiedlichem Grade autonomen Betrieb ausgelegt ist", True,
+     "Sie arbeitet wenigstens zum Teil ohne menschliches Eingreifen. Dass Menschen die Ergebnisse prüfen, schließt das nicht aus."),
+    ("art3_3", "Ziele", "für explizite oder implizite Ziele", True,
+     "Sie verfolgt Ziele. Sie können ausdrücklich vorgegeben sein oder sich aus Daten, Training oder Verhalten ergeben."),
+    ("art3_4", "Ableitung aus den Eingaben", "aus den erhaltenen Eingaben … ableitet, wie Ausgaben … erstellt werden", True,
+     "Das entscheidende Merkmal. Modelle des maschinellen Lernens und Sprachmodelle leiten ab. Feste, von Menschen geschriebene Regeln und einfache Datenverarbeitung tun es nicht."),
+    ("art3_5", "Ausgaben", "Ausgaben wie etwa Vorhersagen, Inhalte, Empfehlungen oder Entscheidungen", True,
+     "Sie erzeugt Vorhersagen, Inhalte wie Text oder Bild, Empfehlungen oder Entscheidungen."),
+    ("art3_6", "Einfluss auf Umgebungen", "die physische oder virtuelle Umgebungen beeinflussen können", True,
+     "Die Ausgaben wirken auf etwas ein, zum Beispiel auf Geräte, andere Software, Dokumente oder Entscheidungen von Menschen."),
+    ("art3_7", "Anpassungsfähigkeit", "das nach seiner Betriebsaufnahme anpassungsfähig sein kann", False,
+     "Sie lernt im Betrieb weiter und verändert dadurch ihr Verhalten. Das kann sein, muss aber nicht."),
 ]]
 IDS = [c["id"] for c in CRITERIA]
 REQUIRED = [c["id"] for c in CRITERIA if c["required"]]

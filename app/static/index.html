@@ -93,6 +93,27 @@
   </form>
 </dialog>
 
+<dialog id="m-dialog" class="notes-dialog" aria-labelledby="m-title">
+  <div class="notes-head">
+    <h2 id="m-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <form id="m-form" class="dialog-form">
+    <div class="field"><label for="m-label">Bezeichnung (Pflicht)</label><input class="input" id="m-label" maxlength="60" required></div>
+    <div class="field"><label for="m-type">Art</label><select class="input" id="m-type"></select><p id="m-type-note" class="hint">Die Art lässt sich später nicht mehr ändern.</p></div>
+    <fieldset id="m-options" class="field"><legend>Werte</legend><p class="hint">Kürzel oder Wert, dazu auf Wunsch der lange Name. Stillgelegte Werte bleiben, wo sie eingetragen sind, und lassen sich nicht mehr neu wählen.</p>
+      <div id="m-option-rows"></div><button id="m-option-add" class="secondary" type="button">+ Wert</button></fieldset>
+    <div class="field"><label for="m-hint">Erklärung im Formular</label><textarea class="input" id="m-hint" rows="2" maxlength="500"></textarea></div>
+    <div class="field"><label for="m-group">Gruppe in der Übersicht</label><select class="input" id="m-group"></select>
+      <div class="checks"><label><input type="checkbox" id="m-column"> Als Spalte in der Übersicht</label><label id="m-filter-label"><input type="checkbox" id="m-filter"> Als Filter in der Übersicht</label>
+        <label><input type="checkbox" id="m-optional"> Darf leer bleiben (zählt nicht als offen)</label></div></div>
+    <fieldset id="m-rights" class="field"><legend>Wer darf das Feld sehen und bearbeiten?</legend><p class="hint">Vorschlag wie bei der Risikostufe. Später änderbar unter „Rollen und Rechte“.</p><div id="m-right-rows"></div></fieldset>
+    <div id="m-form-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button id="m-remove" class="ghost" type="button">Löschen</button><button id="m-retire" class="ghost" type="button">Stilllegen</button><span class="spacer"></span>
+      <button class="ghost" type="button" data-close>Abbrechen</button><button class="primary" type="submit">Speichern</button></div>
+  </form>
+</dialog>
+
 <dialog id="leave" class="notes-dialog leave" aria-labelledby="leave-title">
   <div class="notes-head"><h2 id="leave-title">Ungespeicherte Eingaben</h2></div>
   <div class="dialog-form"><p>Beim Verlassen der Seite gehen sie verloren.</p>
@@ -107,7 +128,7 @@
   <div class="page-head">
     <h1 tabindex="-1">KI-Managementsystem</h1>
     <p class="lead">Inventar und Dokumentation aller KI-Anwendungen. Alle 12 Felder des „AI system factsheet“ stehen im Factsheet der Anwendung.
-      Angaben mit Status „Entwurf“ hat noch niemand geprüft. Risikostufen sind eine Orientierung und keine Rechtsberatung.</p>
+      Factsheets im Entwurf hat noch niemand geprüft. Risikostufen sind eine Orientierung und keine Rechtsberatung.</p>
   </div>
   <div class="stats-head">
     <div id="countings" class="countings" role="group" aria-label="Zählweise"></div>
@@ -125,8 +146,9 @@
       <input id="search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Liste durchsuchen">
       <select id="filter-risk" class="input" aria-label="Nach Risikostufe filtern"></select>
       <select id="filter-sourcing" class="input" aria-label="Nach Herkunft filtern"></select>
-      <select id="filter-review" class="input" aria-label="Nach Status filtern">
-        <option value="">Jeder Status</option><option value="entwurf">Entwurf</option><option value="geprueft">Geprüft</option></select>
+      <select id="filter-review" class="input" aria-label="Nach Stand des Factsheets filtern">
+        <option value="">Entwürfe und Geprüfte</option><option value="entwurf">Entwurf</option><option value="geprueft">Geprüft</option></select>
+      <span id="filter-own"></span>
     </div>
     <div id="table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Liste der KI-Anwendungen">
       <table><thead id="head"></thead><tbody id="rows"></tbody></table>
@@ -201,8 +223,18 @@
 <div id="admin" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Verwaltung</h1>
-    <p class="lead">Rollen und Rechte, Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog.</p>
+    <p class="lead">Datenmodell, Rollen und Rechte, Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog.</p>
   </div>
+  <section id="model-panel" class="panel" hidden>
+    <div class="results-head"><h2>Datenmodell</h2><span class="spacer"></span><button id="m-add" class="primary" type="button">+ Neues Feld</button></div>
+    <p class="hint">Alle Objekte in KIMS und wie sie zusammenhängen. Neue Felder der KI-Anwendung legst du hier an, sie erscheinen dann im Factsheet, in der Übersicht, in den Rechten und im Export.</p>
+    <p class="label-text">Auswahlwerte pflegen</p>
+    <div id="m-lists" class="choice-lists"></div>
+    <div id="m-msg" class="msg" role="status"></div>
+    <div class="table-wrap model-wrap" tabindex="0" role="region" aria-label="Bild des Datenmodells"><svg id="m-svg" role="group" aria-label="Objekte des Datenmodells"></svg></div>
+    <div id="m-object" tabindex="-1"></div>
+    <details><summary>Protokoll des Datenmodells</summary><ol id="m-log" class="history"></ol></details>
+  </section>
   <section id="access-panel" class="panel" hidden>
     <div class="results-head"><h2>Personen</h2><span class="spacer"></span></div>
     <p class="hint">Wer sich im Portal anmeldet, erscheint hier mit der Rolle <span id="ac-default"></span>. Admin wird man nur im Portal. Namen müssen genau so lauten wie im Portal.</p>
@@ -219,7 +251,7 @@
   </section>
   <section class="panel">
     <h2>Jahreszeiten</h2>
-    <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee und stapeln sich auf den Fenstern. Mit der Maus oder dem Finger wischst du sie weg. Nach 15 Minuten ohne Eingabe ist alles zugedeckt.</p>
+    <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee und stapeln sich auf den Fenstern. Beim Wischen mit der Maus oder dem Finger wirbeln sie weg. Haufen kannst du mit gedrückter Maustaste greifen und werfen. Nach 15 Minuten ohne Eingabe ist alles zugedeckt.</p>
     <ul id="season-list" class="season-list"></ul>
     <p class="hint">Der Hintergrund wechselt am 1. März, Juni, September und Dezember. Vorschau:
       <span id="year-list" role="group" aria-label="Hintergrund ansehen"></span></p>
@@ -317,9 +349,17 @@
       <section id="doc-panel" class="panel">
         <h2>Dokumentation</h2>
         <div id="chapters" class="chapters"></div>
+        <h3 id="chapter-title" tabindex="-1"></h3>
+        <form id="criteria-form" hidden>
+          <div id="criteria-all"><button id="criteria-all-button" type="button" class="secondary" data-generate="">Alle mit KI generieren</button>
+            <p id="criteria-hint" class="hint"></p></div>
+          <table class="check-table"><thead><tr><th scope="col">Tatbestand nach Art. 3 Nr. 1 KI-Verordnung</th><th scope="col">Prüfung</th></tr></thead><tbody id="criteria-rows"></tbody></table>
+          <p id="criteria-result" class="notice"></p>
+          <div id="criteria-msg" class="msg" role="status"></div>
+          <div id="criteria-foot" class="panel-foot"><button class="primary" type="submit">Prüfung speichern</button></div>
+        </form>
         <form id="chapter-form">
-          <h3 id="chapter-title"></h3>
-          <div id="chapter-auto" hidden><p class="hint">Kommt aus der Prüfung im Factsheet. Darunter ist Platz für Ergänzungen.</p><pre id="chapter-auto-text" class="plain"></pre></div>
+          <p id="chapter-more" class="label-text" hidden>Ergänzungen</p>
           <button id="chapter-template" class="secondary" type="button">Vorlage einfügen</button>
           <textarea id="chapter-text" class="input" rows="14" maxlength="100000" aria-labelledby="chapter-title" placeholder="offen"></textarea>
           <p id="chapter-state" class="hint"></p>

@@ -1,11 +1,13 @@
 // Was in den Aktionswochen fällt: Es stapelt sich auf den Oberkanten der Fenster. Bleibt jede Eingabe aus, legt es sich nach und nach
-// über alles, nach 15 Minuten ist die Seite zugedeckt. Maus oder Finger wischen es weg, Esc oder der Knopf räumen alles auf einmal ab.
+// über alles, nach 15 Minuten ist die Seite zugedeckt. Maus oder Finger wirbeln es beim Wischen weg. Haufen lassen sich mit gedrückter Taste
+// greifen, mitnehmen und werfen, sie bleiben dort wieder liegen. Esc oder der Knopf räumen alles auf einmal ab.
 // Reine Zierde: Für Vorleseprogramme verborgen, Klicks gehen durch, nur auf ganz verdeckte Stellen nicht.
 import { $ } from "./dom.js";
 
 const FULL = 15 * 60, CALM = 60;                 // Sekunden ohne Eingabe: ab CALM bleibt etwas liegen, bei FULL ist alles zugedeckt
 const EDGES = ".panel, .stat, .figure", TEXTS = ".page h1, .lead, .detail-head, .stats-head .hint, .figures";      // hinter Text auf dem Muster verblasst alles
 const PILE = 40, BIN = 4, HIGHEST = 24, BRUSH = 46, LAYERS = 6;     // Pixel, LAYERS = wie oft jede Stelle im Schnitt getroffen wird
+const GRIP = 30, HOLD = 70, LOOSE = 260, GRAVITY = 900, SWIPE = 260;      // Griffweite, Höchstzahl in der Hand und in der Luft, Fall je s², ab diesem Tempo fegt die Maus
 const AUTUMN = ["#c4691c", "#a83c22", "#d79a24", "#8c5a2b", "#b9801f"];
 const PETAL = new Path2D("M0 6C-4 4-6-1-5-5C-4-7-2-8-.5-6.500C0-6 0-6 .5-6.500C2-8 4-7 5-5C6-1 4 4 0 6Z");
 const LEAVES = [new Path2D("M0 9C-1 6-6 5-6-1C-6-5-2-8 0-11C2-8 6-5 6-1C6 5 1 6 0 9Z"),        // Buche
@@ -15,18 +17,19 @@ const random = (from, to) => from + Math.random() * (to - from);
 // count = Höchstzahl in der Luft auf 1500 x 1000 Pixel, speed in Pixeln je Sekunde, gain = wie stark ein Stück den Haufen erhöht,
 // cover = Größe beim Zudecken, area = Fläche eines Stücks dabei
 export const KINDS = {
-  petals: { count: 46, speed: 34, gain: 2.2, cover: 2.6, area: 620,
+  petals: { count: 46, speed: 34, gain: 3.4, cover: 2.6, area: 620,
     draw(ctx, p, look) { ctx.scale(p.size, p.size * (0.35 + 0.65 * Math.abs(Math.cos(p.flip)))); ctx.fillStyle = look.petal; ctx.strokeStyle = look.petalLine; ctx.lineWidth = 0.7; ctx.fill(PETAL); ctx.stroke(PETAL); } },
-  leaves: { count: 30, speed: 46, gain: 3, cover: 2.2, area: 900,
+  leaves: { count: 30, speed: 46, gain: 4.4, cover: 2.2, area: 900,
     draw(ctx, p) {
       ctx.scale(p.size * (0.4 + 0.6 * Math.abs(Math.cos(p.flip))), p.size);
       ctx.fillStyle = AUTUMN[p.kind % AUTUMN.length]; ctx.fill(LEAVES[p.kind % 2]);
       ctx.strokeStyle = "rgba(60,30,10,.45)"; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(0, -7); ctx.stroke();
     } },
-  snow: { count: 120, speed: 30, gain: 1.1, cover: 7, area: 560,
+  snow: { count: 120, speed: 30, gain: 2.6, cover: 7, area: 560,
     draw(ctx, p, look) { ctx.beginPath(); ctx.arc(0, 0, p.size * 2.1, 0, 7); ctx.fillStyle = look.snow; ctx.fill(); ctx.strokeStyle = look.snowLine; ctx.lineWidth = 0.6 / Math.max(1, p.size / 2); ctx.stroke(); } },
 };
 
+let loose = [], held = [], gripping = false;      // Weggewischtes in der Luft und was gerade in der Hand liegt
 let kind = null, name = "", pieces = [], piles = new Map(), edges = [], look = {}, sprites = [];
 let frame = 0, last = 0, lastInput = performance.now(), placed = 0, covered = 0, rush = 0, hand = null, blocked = false, running = false;
 const ratio = () => Math.min(2, devicePixelRatio || 1);
@@ -112,22 +115,68 @@ function settle(share) {
 }
 
 const erase = (ctx, draw) => { ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = 1; draw(ctx); ctx.restore(); };
-function wipe(x, y) {
-  const from = hand && performance.now() - hand.at < 200 ? hand : { x, y }, r = ratio();
-  hand = { x, y, at: performance.now() };
-  if (covered > 0) erase(front().getContext("2d"), (ctx) => { ctx.lineCap = "round"; ctx.lineWidth = BRUSH * 2 * r; ctx.beginPath(); ctx.moveTo(from.x * r, from.y * r); ctx.lineTo(x * r + 0.01, y * r); ctx.stroke(); });
-  for (const edge of edges) {
-    const pile = piles.get(edge.key), { box } = edge, left = Math.min(from.x, x) - 22 - box.left, right = Math.max(from.x, x) + 22 - box.left;
-    if (!pile || y < box.top - PILE - 8 || y > box.top + 16 || right < 0 || left > box.width) continue;
-    erase(pile.image.getContext("2d"), (ctx) => { ctx.setTransform(r, 0, 0, r, 0, 0); ctx.fillRect(left, 0, right - left, PILE); });
-    pile.heights.fill(0, Math.max(0, Math.floor(left / BIN)), Math.max(0, Math.ceil(right / BIN)));
+/** Tempo der Hand in Pixeln je Sekunde, geglättet */
+function follow(x, y) {
+  const now = performance.now(), old = hand && now - hand.at < 200 ? hand : null, span = old ? Math.max(8, now - old.at) / 1000 : 1;
+  const mix = (before, step) => (old ? before * 0.4 + (step / span) * 0.6 : 0), vx = mix(old?.vx ?? 0, x - (old?.x ?? x)), vy = mix(old?.vy ?? 0, y - (old?.y ?? y));
+  hand = { x, y, at: now, vx, vy, speed: Math.hypot(vx, vy) };
+  return old ?? hand;
+}
+
+/** Stücke lösen: in die Hand, wenn sie zugreift, sonst wirbeln sie in Richtung der Bewegung davon */
+function release(count, x, y) {
+  if (!running) return;                 // bei angehaltener Bewegung verschwinden sie einfach
+  for (let n = 0; n < count; n++) {
+    const p = { ...piece(), x: x + random(-GRIP, GRIP) * 0.7, y: y + random(-14, 14), size: random(0.8, 1.25), life: 0 };
+    if (gripping && held.length < HOLD) held.push({ ...p, dx: random(-1, 1) * GRIP * 0.75, dy: random(-1, 1) * GRIP * 0.6 });
+    else if (loose.length < LOOSE) loose.push(fling(p, 0.55));
   }
+}
+function fling(p, share) {
+  const limit = (v) => Math.max(-1500, Math.min(1500, v));
+  return { ...p, life: 0, spin: random(-7, 7), vx: limit(hand.vx) * share * random(0.6, 1.2) + random(-70, 70), vy: limit(hand.vy) * share * random(0.6, 1.2) - random(30, 170) };
+}
+
+function wipe(x, y, always) {
+  const from = follow(x, y), r = ratio(), reach = gripping ? GRIP : 22;
+  if (covered > 0) {
+    erase(front().getContext("2d"), (ctx) => { ctx.lineCap = "round"; ctx.lineWidth = BRUSH * 2 * r; ctx.beginPath(); ctx.moveTo(from.x * r, from.y * r); ctx.lineTo(x * r + 0.01, y * r); ctx.stroke(); });
+    release(Math.min(6, Math.ceil(covered * Math.hypot(x - from.x, y - from.y) / 14)), x, y);
+  }
+  for (const p of pieces) if (Math.hypot(p.x - x, p.y - y) < BRUSH && hand.speed > 60) { p.x += hand.vx * 0.03; p.y += hand.vy * 0.03; p.spin = random(-4, 4); }      // auch was noch fällt, weicht aus
+  if (!always && !gripping && hand.speed < SWIPE) return;        // langsam heranfahren geht, ohne den Haufen umzustoßen
+  for (const edge of edges) {
+    const pile = piles.get(edge.key), { box } = edge, left = Math.min(from.x, x) - reach - box.left, right = Math.max(from.x, x) + reach - box.left;
+    if (!pile || Math.max(from.y, y) < box.top - PILE - 8 || Math.min(from.y, y) > box.top + 16 || right < 0 || left > box.width) continue;
+    const first = Math.max(0, Math.floor(left / BIN)), end = Math.min(pile.heights.length, Math.max(0, Math.ceil(right / BIN)));
+    const taken = pile.heights.subarray(first, end).reduce((sum, h) => sum + h, 0);
+    if (!taken) continue;
+    erase(pile.image.getContext("2d"), (ctx) => { ctx.setTransform(r, 0, 0, r, 0, 0); ctx.fillRect(left, 0, right - left, PILE); });
+    pile.heights.fill(0, first, end);
+    release(Math.min(40, Math.ceil(taken / (kind.gain * 3))), x, Math.min(y, box.top - 6));
+  }
+}
+
+/** Liegt unter der Maus ein Haufen, den man greifen kann? */
+const onPile = (x, y) => edges.some(({ key, box }) => {
+  if (x < box.left || x > box.right || y > box.top + 2 || y < box.top - PILE) return false;
+  const heights = piles.get(key)?.heights, bin = Math.floor((x - box.left) / BIN);
+  return heights && Math.max(0, ...heights.subarray(Math.max(0, bin - 5), bin + 6)) > 1.5;
+});
+function letGo() {
+  if (!gripping) return;
+  gripping = false;
+  if (hand && performance.now() - hand.at > 120) Object.assign(hand, { vx: 0, vy: 0, speed: 0 });      // Hand stand still: fallen lassen
+  loose.push(...held.map((p) => fling(p, 0.9)));
+  held = [];
+  delete document.documentElement.dataset.grip;
 }
 
 /** Alles auf einmal abräumen */
 export function clearAll() {
   front().getContext("2d").clearRect(0, 0, front().width, front().height);
   piles = new Map();
+  loose = []; held = [];
   placed = covered = rush = 0;
   lastInput = performance.now();
   $("cover-clear").hidden = true;
@@ -135,6 +184,12 @@ export function clearAll() {
 }
 
 // ---------- Bild für Bild ----------
+/** Neu beginnen: oben am Himmel oder, damit Haufen wachsen, dicht über einer Kante. Dort wird das Stück erst nach und nach sichtbar. */
+function again(p) {
+  Object.assign(p, piece());
+  const edge = edges[Math.floor(Math.random() * edges.length * 2)];
+  if (edge) Object.assign(p, { x: random(edge.box.left, edge.box.right), y: edge.box.top - random(45, 110), clear: 0 });
+}
 function step(p, time, seconds) {
   const before = p.y;
   p.x += (Math.sin(time / 2600 + p.wave) * 16 + 12) * seconds * p.pace;
@@ -143,10 +198,26 @@ function step(p, time, seconds) {
   for (const edge of edges) {
     const { box, key } = edge, pile = piles.get(key), top = box.top - (pile?.heights[Math.floor((p.x - box.left) / BIN)] ?? 0);
     if (p.missed === key || p.x < box.left + 4 || p.x > box.right - 4 || before > box.top || p.y < top) continue;
-    if (Math.random() < 0.7) { land(edge, p); Object.assign(p, piece()); } else p.missed = key;       // der Rest fällt hinter dem Fenster weiter
+    if (Math.random() < 0.7) { land(edge, p); again(p); } else p.missed = key;       // der Rest fällt hinter dem Fenster weiter
     return;
   }
-  if (p.y > innerHeight + 20 || p.x > innerWidth + 40) Object.assign(p, piece());
+  if (p.y > innerHeight + 20 || p.x > innerWidth + 40) again(p);
+}
+
+/** Weggewischtes fliegt, fällt und bleibt auf der nächsten Oberkante liegen */
+function fly(p, seconds) {
+  const before = p.y;
+  p.life += seconds;
+  p.vy += GRAVITY * (name === "snow" ? 1 : 0.5) * seconds;
+  const drag = Math.exp(-(name === "snow" ? 0.7 : 2) * seconds);       // Blätter und Blüten bremst die Luft
+  p.vx *= drag; p.vy *= drag;
+  p.x += p.vx * seconds; p.y += p.vy * seconds;
+  p.turn += p.spin * seconds; p.flip += seconds * 6;
+  for (const edge of edges) {
+    const { box, key } = edge, top = box.top - (piles.get(key)?.heights[Math.floor((p.x - box.left) / BIN)] ?? 0);
+    if (p.vy > 0 && p.life > 0.15 && p.x > box.left + 4 && p.x < box.right - 4 && before <= box.top && p.y >= top) { land(edge, p); return false; }
+  }
+  return p.y < innerHeight + 30 && p.x > -60 && p.x < innerWidth + 60;
 }
 
 function resize() {
@@ -166,8 +237,10 @@ function paint() {
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, sky().width, sky().height);
   for (const edge of edges) { const pile = piles.get(edge.key); if (pile) ctx.drawImage(pile.image, edge.box.left * r, (edge.box.top - PILE + 2) * r); }
+  const put = (p) => { ctx.setTransform(r, 0, 0, r, p.x * r, p.y * r); ctx.globalAlpha = 1; ctx.rotate(p.turn); kind.draw(ctx, p, look); };
+  const over = lifted && !covering;        // nur wegen Weggewischtem vorn: was sonst fällt, bleibt hinter den Fenstern
   for (const p of pieces) {
-    if (p.y < -20) continue;
+    if (p.y < -20 || (over && edges.some(({ box }) => p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom))) continue;
     const behind = texts.some((box) => p.x > box.left - 14 && p.x < box.right + 14 && p.y > box.top - 14 && p.y < box.bottom + 14);
     p.clear += Math.max(-0.08, Math.min(0.08, (behind ? 0.12 : 1) - p.clear));
     ctx.setTransform(r, 0, 0, r, p.x * r, p.y * r);
@@ -175,9 +248,11 @@ function paint() {
     ctx.rotate(p.turn);
     kind.draw(ctx, p, look);
   }
+  loose.forEach(put);
+  held.forEach((p) => put({ ...p, x: hand.x + p.dx, y: hand.y + p.dy }));
 }
 
-let counted = 0;
+let counted = 0, lifted = false, covering = false;
 function tick(time) {
   frame = requestAnimationFrame(tick);
   if (time - last < 32) return;                  // etwa 30 Bilder je Sekunde reichen
@@ -188,7 +263,10 @@ function tick(time) {
   for (const p of pieces) step(p, time, seconds);
   if (rush) { rush = Math.min(1, rush + seconds / 14); settle(rush); if (rush === 1 && covered >= 0.999) rush = 0; }       // Vorschau: 15 Minuten in 14 Sekunden
   else if (idle > CALM) settle((idle - CALM) / (FULL - CALM));
-  sky().classList.toggle("front", rush > 0 || idle > CALM);
+  loose = loose.filter((p) => fly(p, seconds));
+  covering = rush > 0 || idle > CALM;
+  lifted = loose.length + held.length > 0;
+  sky().classList.toggle("front", covering || lifted);
   if (time - counted > 500 && (placed || covered)) { counted = time; measure(); }
   paint();
 }
@@ -200,7 +278,7 @@ export function run(go) {
   if (!kind) return;
   resize();
   findEdges();
-  if (!running) { paint(); return; }
+  if (!running) { loose = []; held = []; lifted = false; paint(); return; }
   const idle = (performance.now() - lastInput) / 1000;
   if (idle > CALM) settle((idle - CALM) / (FULL - CALM));       // Tab war im Hintergrund: Versäumtes nachholen
   last = performance.now();
@@ -228,11 +306,16 @@ function uncover(el) {
 }
 
 export function initWeather() {
-  const seen = (e) => { if (!kind) return; if (e.type === "pointermove" && hand && e.clientX === hand.x && e.clientY === hand.y) return; touched(); wipe(e.clientX, e.clientY); if (!running) { measure(); paint(); } };
+  const seen = (e) => { if (!kind) return; if (e.type === "pointermove" && hand && e.clientX === hand.x && e.clientY === hand.y) return; touched(); wipe(e.clientX, e.clientY, e.pointerType !== "mouse"); if (!running) { measure(); paint(); }
+    if (e.type === "pointermove" && !gripping && e.pointerType === "mouse") document.documentElement.toggleAttribute("data-grab", running && onPile(e.clientX, e.clientY)); };
   addEventListener("pointermove", seen, { passive: true });
-  addEventListener("touchmove", (e) => { const t = e.touches[0]; if (kind && t) { touched(); wipe(t.clientX, t.clientY); } }, { passive: true });       // beim Scrollen meldet der Finger kein pointermove
-  addEventListener("pointerdown", (e) => { if (!kind) return; blocked = !e.target.closest("#cover-clear, dialog") && hides(e.clientX, e.clientY); seen(e); }, { capture: true });
-  for (const type of ["mousedown", "click"]) addEventListener(type, (e) => { if (blocked && e.detail) { e.preventDefault(); e.stopPropagation(); if (type === "click") blocked = false; } }, { capture: true });      // kein Klick auf Verdecktes
+  addEventListener("touchmove", (e) => { const t = e.touches[0]; if (kind && t) { touched(); wipe(t.clientX, t.clientY, true); } }, { passive: true });       // beim Scrollen meldet der Finger kein pointermove
+  addEventListener("pointerdown", (e) => { if (!kind) return; blocked = !e.target.closest("#cover-clear, dialog") && hides(e.clientX, e.clientY);
+    if (running && e.button === 0 && e.pointerType === "mouse" && !e.target.closest("#cover-clear, dialog") && (blocked || onPile(e.clientX, e.clientY))) { gripping = true; document.documentElement.dataset.grip = ""; }
+    seen(e); }, { capture: true });
+  for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, letGo);
+  for (const type of ["mousedown", "click"]) addEventListener(type, (e) => { if (type === "mousedown" && gripping) e.preventDefault();      // beim Greifen keinen Text markieren
+    if (blocked && e.detail) { e.preventDefault(); e.stopPropagation(); if (type === "click") blocked = false; } }, { capture: true });      // kein Klick auf Verdecktes
   addEventListener("wheel", () => kind && touched(), { passive: true });
   addEventListener("keydown", (e) => {
     if (!kind) return;

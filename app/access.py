@@ -21,12 +21,16 @@ import config
 import criteria
 import datasets
 import inventory
+import model
 import schema
 from portal import User, current_user
 
 ADMIN, DEFAULT_ROLE = "admin", "guest"
 LOCAL_COOKIE = "kims_local_role"        # nur mit LOCAL_USER: Rolle zum Ausprobieren
 LEVELS = {"rw": ["", "read", "edit"], "r": ["", "read"], "yes": ["", "yes"]}
+WORDS = {"": "kein Zugriff", "read": "lesen", "edit": "bearbeiten", "yes": "erlaubt"}
+START_EDIT = {"tests": "developer", "hosting": "architect"}      # dazu diese Rolle bei mitgelieferten Feldern
+LIKE = "risk"      # Startrechte neuer Felder: wie bei diesem Feld
 SCOPES = {"all": "alle Anwendungen", "own": "nur zugeordnete"}
 
 
@@ -60,8 +64,18 @@ def _resources() -> list[dict]:
     return rows
 
 
-RESOURCES = _resources()
-BY_ID = {r["id"]: r for r in RESOURCES}
+RESOURCES, BY_ID, _LABELS = [], {}, {}
+
+
+def refresh() -> None:
+    """Nach jeder Änderung am Datenmodell: Für jedes Feld gibt es genau ein Recht."""
+    global RESOURCES, BY_ID, _LABELS
+    RESOURCES = _resources()
+    BY_ID = {r["id"]: r for r in RESOURCES}
+    _LABELS = {f["label"]: f["key"] for f in schema.ALL_FIELDS}
+
+
+refresh()
 EXPORT = "action.export"
 
 TABLES = """
@@ -115,6 +129,32 @@ def init() -> None:
         if not db.execute("SELECT 1 FROM roles").fetchone():
             for position, (role_id, name, scope, rights) in enumerate(_start()):
                 db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, scope, json.dumps(_clean(rights, role_id)), position))
+        for key in [f["key"] for f in model.all_fields(db)]:
+            if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key}",)).rowcount:
+                grant(db, key, {r["id"]: "edit" if START_EDIT.get(key) == r["id"] else r["rights"].get(f"field.{LIKE}", "") for r in _roles(db)}, "Start")
+
+
+def grant(db, key: str, levels: dict[str, str], user: str) -> None:
+    """Rechte an einem neuen Feld je Rolle. Rollen ohne Angabe sehen es nicht."""
+    db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key}",))
+    if any(v not in LEVELS["rw"] for v in levels.values()):
+        raise inventory.Invalid("Unbekanntes Recht.")
+    words = []
+    for role in _roles(db):
+        level = levels.get(role["id"], "")
+        if role["id"] != ADMIN:
+            rights = {**role["rights"], f"field.{key}": level}
+            db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps({k: v for k, v in rights.items() if v}), role["id"]))
+            words.append(f"{role['name']} {WORDS[level]}")
+    _log(db, user, f"Neues Feld „{key}“: {', '.join(words)}")
+
+
+def revoke(db, key: str) -> None:
+    """Rechte eines gelöschten Feldes entfernen, sonst gälten sie für ein späteres mit gleicher Kennung."""
+    db.execute("DELETE FROM seeded WHERE key = ?", (f"right:{key}",))
+    for role in _roles(db):
+        if role["rights"].pop(f"field.{key}", None):
+            db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps(role["rights"]), role["id"]))
 
 
 def _clean(rights: dict, role_id: str) -> dict:
@@ -199,9 +239,6 @@ def remember(name: str) -> None:
 
 
 # ---------- Antworten: nur erlaubte Teile übernehmen ----------
-_LABELS = {f["label"]: f["key"] for f in schema.ALL_FIELDS}
-
-
 def _history(a: Access, entry: dict) -> dict | None:
     """Einträge im Verlauf nennen Felder und teils Werte. Übrig bleibt, was die Rolle auch an der Stelle selbst lesen darf."""
     action, detail = entry["action"], entry["detail"]
@@ -307,7 +344,7 @@ def add_role(name: str, copy: str, user: str) -> dict:
             raise inventory.Invalid("Die Rolle Admin lässt sich nicht kopieren.")
         role_id = f"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'rolle'}-{uuid.uuid4().hex[:6]}"
         position = db.execute("SELECT MAX(position) + 1 FROM roles").fetchone()[0]
-        db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, source["scope"], json.dumps(_clean(source["rights"], role_id)), position))
+        db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, source["scope"], json.dumps(_clean({k: v for k, v in source["rights"].items() if k in BY_ID}, role_id)), position))
         _log(db, user, f"Rolle „{name}“ angelegt, Vorlage: {source['name']}")
     return overview()
 
@@ -322,15 +359,15 @@ def save_role(role_id: str, revision: int, name: str, scope: str, rights: dict, 
             raise inventory.Invalid("Die Rolle Admin steht fest, nur der Export lässt sich ändern.")
         if scope not in SCOPES:
             raise inventory.Invalid("Unbekannter Geltungsbereich.")
-        rights = _clean(rights, role_id)
-        words = {"": "kein Zugriff", "read": "lesen", "edit": "bearbeiten", "yes": "erlaubt"}
-        changes = [f"{r['label']}: {words[before['rights'].get(k, '')]} zu {words[rights.get(k, '')]}" for k, r in BY_ID.items() if before["rights"].get(k, "") != rights.get(k, "")]
+        parked = {k: v for k, v in before["rights"].items() if k not in BY_ID}      # stillgelegte Felder behalten ihre Rechte
+        rights = _clean({k: v for k, v in rights.items() if k not in parked}, role_id)
+        changes = [f"{r['label']}: {WORDS[before['rights'].get(k, '')]} zu {WORDS[rights.get(k, '')]}" for k, r in BY_ID.items() if before["rights"].get(k, "") != rights.get(k, "")]
         if name != before["name"]:
             changes.insert(0, f"umbenannt in „{name}“")
         if scope != before["scope"]:
             changes.insert(0, f"Geltungsbereich: {SCOPES[scope]}")
         if changes:
-            db.execute("UPDATE roles SET name = ?, scope = ?, rights = ?, revision = revision + 1 WHERE id = ?", (name, scope, json.dumps(rights), role_id))
+            db.execute("UPDATE roles SET name = ?, scope = ?, rights = ?, revision = revision + 1 WHERE id = ?", (name, scope, json.dumps({**parked, **rights}), role_id))
             _log(db, user, f"Rolle „{before['name']}“: {'; '.join(changes)}")
     return overview()
 

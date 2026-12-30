@@ -1,0 +1,163 @@
+"""Datenmodell: Felder, die Admins in der Verwaltung pflegen, und die Beschreibung aller Objekte.
+
+Die Felder des Factsheets aus dem OSF-Wiki stehen fest in schema.py, an ihnen hängen Regeln. Alle weiteren Felder stehen in der Tabelle
+model_fields. Formular, Übersicht, Filter, Suche, Rechte und Exporte leiten sich aus schema.FIELDS ab, dort laufen beide zusammen.
+Ein Feld gibt es also genau dann, wenn es hier definiert ist.
+"""
+import json
+import re
+
+import criteria
+import datasets
+import risks
+import schema
+
+TABLE = """
+    CREATE TABLE IF NOT EXISTS model_fields (
+        key TEXT PRIMARY KEY, position INTEGER NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL);
+"""
+TYPES = {"text": "Text, eine Zeile", "long": "Text, mehrere Zeilen", "choice": "Auswahl, ein Wert", "multi": "Auswahl, mehrere Werte", "tests": "Liste mit Stand, Datum und Ergebnis", "flag": "Ja oder Nein", "date": "Datum", "number": "Zahl"}
+MAX_LABEL, MAX_HINT, MAX_OPTION, MAX_OPTIONS = 60, 500, 60, 200
+
+
+def _values(*labels: str, names: tuple = ()) -> list[dict]:
+    return [{"id": f"w{n}", "label": label, "name": names[n - 1] if names else "", "retired": False} for n, label in enumerate(labels, start=1)]
+
+
+def _start(key: str, label: str, type_: str, group: str, hint: str = "", options: list | None = None, filter_: bool = False, optional: bool = False) -> dict:
+    return {"key": key, "label": label, "type": type_, "hint": hint, "group": group, "column": True, "filter": filter_, "optional": optional, "retired": False,
+            "options": options or []}
+
+
+# Erste Felder auf diesem Weg. Jedes wird genau einmal angelegt, danach zählt nur die Datenbank.
+START = [
+    _start("department", "Abteilung", "multi", "Allgemein", "Alle Abteilungen, die mit der Anwendung arbeiten. Kürzel pflegt ein Admin in der Verwaltung unter „Datenmodell“.", filter_=True),
+    _start("family", "Anwendungsgruppe", "choice", "Allgemein", "Fasst Anwendungen zusammen, die zusammengehören", options=_values("F14", "ARC"), filter_=True, optional=True),
+    _start("status", "Status", "choice", "Allgemein", options=_values("Beantragt", "In Prüfung", "Freigegeben", "Abgelehnt", "Stillgelegt"), filter_=True),
+    _start("lifecycle", "KI-Lebenszyklus", "choice", "Allgemein", "Phasen nach ISO/IEC 22989:2022, Kapitel 6", filter_=True, options=_values(
+        "Konzeption", "Entwurf und Entwicklung", "Verifizierung und Validierung", "Bereitstellung", "Betrieb und Überwachung", "Kontinuierliche Validierung",
+        "Neubewertung", "Außerbetriebnahme", names=("Inception", "Design and development", "Verification and validation", "Deployment",
+                                                   "Operation and monitoring", "Continuous validation", "Re-evaluation", "Retirement"))),
+    _start("pii", "PII möglich", "flag", "Konzeption", "Verarbeitet die Anwendung möglicherweise personenbezogene Daten, auch in Eingaben oder Protokollen? "
+           "Einzelheiten zu Test- und Trainingsdaten stehen beim jeweiligen Datensatz.", filter_=True),
+    _start("security_class", "Informationssicherheitsklasse", "choice", "Konzeption", options=_values("Öffentlich", "Intern", "Vertraulich", "Streng vertraulich"), filter_=True),
+    _start("hosting", "Hosting", "choice", "Umsetzung", options=_values("Eigenes Rechenzentrum", "Private Cloud", "Public Cloud", "SaaS beim Hersteller"), filter_=True),
+    _start("tests", "Tests", "tests", "Umsetzung", "Teststufen im Entwicklungslebenszyklus, je Stufe Stand, letzte Durchführung und Ergebnis in zwei Sätzen", options=_values(
+        "Unit-Test", "Integrationstest", "Systemtest", "User Acceptance Test", "Pilot", names=(
+            "Einzelne Bausteine für sich", "Zusammenspiel der Bausteine und mit anderen Systemen", "Die ganze Anwendung gegen ihre Anforderungen",
+            "Abnahme durch die späteren Anwender:innen", "Einsatz mit einer kleinen Gruppe im echten Betrieb"))),
+    _start("go_live", "Go-live", "date", "Umsetzung", "Geplanter oder tatsächlicher Start", optional=True),
+    _start("end_of_life", "End of Life", "date", "Umsetzung", "Geplantes oder tatsächliches Ende", optional=True),
+]
+
+
+# ---------- Speichern ----------
+def all_fields(db) -> list[dict]:
+    return [{"key": r["key"], "revision": r["revision"], **json.loads(r["data"])} for r in db.execute("SELECT * FROM model_fields ORDER BY position")]
+
+
+def insert(db, field: dict) -> None:
+    data = {k: v for k, v in field.items() if k not in ("key", "revision")}
+    db.execute("INSERT INTO model_fields VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM model_fields), 1, ?)", (field["key"], json.dumps(data, ensure_ascii=False)))
+
+
+def start(db) -> None:
+    for field in START:
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"field:{field['key']}",)).rowcount:
+            insert(db, field)
+
+
+def new_key(label: str, taken: set[str]) -> str:
+    plain = label.lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
+    base = "x_" + (re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[:40] or "feld")
+    return next(k for k in (base, *(f"{base}_{n}" for n in range(2, 1000))) if k not in taken)
+
+
+def _options(sent: list[dict]) -> list[dict]:
+    if len(sent) > MAX_OPTIONS:
+        raise ValueError(f"Höchstens {MAX_OPTIONS} Werte je Auswahl.")
+    taken, result = {o["id"] for o in sent if o["id"]}, []
+    for o in sent:
+        label, name = o["label"].strip(), o["name"].strip()
+        if not label or len(label) > MAX_OPTION or len(name) > 200:
+            raise ValueError(f"Jeder Wert braucht eine Bezeichnung mit höchstens {MAX_OPTION} Zeichen.")
+        if o["id"] and not re.fullmatch(r"w\d{1,6}", o["id"]):
+            raise ValueError("Unbekannter Wert.")
+        option_id = o["id"] or next(f"w{n}" for n in range(1, 100_000) if f"w{n}" not in taken)
+        taken.add(option_id)
+        result.append({"id": option_id, "label": label, "name": name, "retired": o["retired"]})
+    if len({o["label"].casefold() for o in result}) != len(result) or len({o["id"] for o in result}) != len(result):
+        raise ValueError("Jeden Wert bitte nur einmal eintragen.")
+    return result
+
+
+def clean(sent: dict, others: set[str]) -> dict:
+    """Definition eines Feldes prüfen. others: Bezeichnungen aller anderen Felder."""
+    label, hint = " ".join(sent["label"].split()), sent["hint"].strip()
+    if not label or len(label) > MAX_LABEL or "," in label:
+        raise ValueError(f"Die Bezeichnung braucht 1 bis {MAX_LABEL} Zeichen, ohne Komma.")
+    if label.casefold() in {o.casefold() for o in others}:
+        raise ValueError("Ein Feld mit dieser Bezeichnung gibt es schon.")
+    if len(hint) > MAX_HINT:
+        raise ValueError(f"Die Erklärung ist zu lang (höchstens {MAX_HINT} Zeichen).")
+    if sent["type"] not in TYPES or sent["group"] not in schema.GROUPS:
+        raise ValueError("Unbekannte Art oder Gruppe.")
+    choice = sent["type"] in ("choice", "multi", "flag")
+    return {"label": label, "type": sent["type"], "hint": hint, "group": sent["group"], "column": sent["column"], "filter": sent["filter"] and choice,
+            "optional": sent["optional"], "retired": sent["retired"], "options": _options(sent["options"]) if sent["type"] in schema.LISTS else []}
+
+
+# ---------- Beschreibung aller Objekte ----------
+def _kind(field: dict) -> str:
+    return {"choice": "Auswahl", "multi": "Auswahl, mehrere Werte", "tests": "Liste mit Stand, Datum und Ergebnis", "flag": "Ja oder Nein", "date": "Datum", "number": "Zahl", "long": "langer Text"}.get(field["type"], "Text")
+
+
+def _attributes(*rows: tuple) -> list[dict]:
+    return [{"label": r[0], "type": r[1], "note": r[2] if len(r) > 2 else "", "key": r[3] if len(r) > 3 else ""} for r in rows]
+
+
+_WHO = [("Von", "Person"), ("Am", "Zeitpunkt")]
+
+
+def entities(own: list[dict]) -> dict:
+    """Alle Objekte mit Attributen und Beziehungen. Spalte und Zeile geben den Platz im Bild an."""
+    added = {f["key"] for f in own}
+
+    def note(f):
+        parts = ["Pflicht"] if f["required"] else []
+        parts.append("in der Verwaltung definiert" if f["key"] in added else f"Factsheet Nr. {f['number']}" if f["number"] else "Ergänzung von KIMS")
+        if f["options"]:
+            parts.append("Werte: " + ", ".join(o["label"] for o in f["options"] if not o.get("retired")))
+        return ". ".join(parts)
+    profile = [(f["label"], "langer Text" if f["long"] else "Text", f"Datenprofil Nr. {f['number']}" if f["number"] else "Ergänzung von KIMS") for f in datasets.FIELDS]
+    objects = [
+        ("system", "KI-Anwendung", 2, 0, "Factsheet einer KI-Anwendung oder eines eingekauften Systems. Hier kommen neue Felder dazu.",
+         [("Nr.", "Kennung", "vergibt KIMS"), *[(f["label"], _kind(f), note(f), f["key"] if f["key"] in added else "") for f in schema.FIELDS], ("Geprüft von und am", "Person, Zeitpunkt"), ("Geändert von und am", "Person, Zeitpunkt")]),
+        ("choice", "Auswahlwert", 1, 0, "Werte der Auswahlfelder, zum Beispiel Abteilungskürzel. Pflege in der Verwaltung.",
+         [("Feld", "Verweis"), ("Kürzel oder Wert", "Text"), ("Langer Name", "Text"), ("Stillgelegt", "Ja oder Nein")]),
+        ("criterion", "Merkmal nach Art. 3 Nr. 1", 1, 1, "Prüfung, ob es ein KI-System ist. Sieben feste Merkmale: " + ", ".join(c["title"] for c in criteria.CRITERIA) + ".",
+         [("Merkmal", "fest"), ("Ergebnis", "Auswahl"), ("Begründung", "langer Text"), ("Herkunft", "Auswahl", "KI-generiert oder Human Control"), ("Modell", "Text"), *_WHO]),
+        ("chapter", "Kapitel der Dokumentation", 1, 2, "Kapitel " + ", ".join(c["id"] for c in schema.CHAPTERS) + ". Jedes Speichern ergibt eine neue Version.",
+         [("Kapitel", "fest"), ("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
+        ("person", "Person", 1, 3, "Kommt aus dem Portal. Die Zuordnung zu Anwendungen zählt für Rollen, die nur zugeordnete sehen.",
+         [("Name", "Text", "wie im Portal"), ("Rolle", "Verweis"), ("Zugeordnete Anwendungen", "Verweise")]),
+        ("audit", "Eintrag im Verlauf", 1, 4, "Wer hat wann was geändert. Bleibt auch nach dem Löschen der Anwendung.", [*_WHO, ("Aktion", "Text"), ("Einzelheit", "Text")]),
+        ("prompt", "Prompt", 0, 1, "Anweisung für die KI bei der Prüfung der Merkmale.", [("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
+        ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
+        ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",
+         [("Nr.", "Kennung", "vergibt KIMS"), ("Art", "Auswahl", ", ".join(datasets.ROLES.values())), ("Gehört zu Testdatensatz", "Verweis"), *profile]),
+        ("sbom", "SBOM", 3, 1, "Hochgeladene Stückliste, eine Anwendung kann mehrere haben.", [("Name", "Text"), ("Format", "Text"), ("Erstellt", "Zeitpunkt"), ("Hinweis", "Text"), *_WHO]),
+        ("check", "Risikoprüfung", 3, 2, "Ob ein Risiko zutrifft und wie es bewertet ist.",
+         [("Trifft zu", "Auswahl", ", ".join(risks.STATES.values())), ("Begründung", "Text"), ("Wahrscheinlichkeit", "1 bis 5"), ("Auswirkung", "1 bis 5"), ("Maßnahme", "Text"),
+          ("Wahrscheinlichkeit nach der Maßnahme", "1 bis 5"), ("Auswirkung nach der Maßnahme", "1 bis 5"), *_WHO]),
+        ("assessment", "Bewertung VDE SPEC 90012", 3, 3, "Stufe je Indikator, Grundlage des Management-Reports.", [("Indikator", "fest"), ("Stufe", "A bis G"), ("Notiz", "Text"), *_WHO]),
+        ("component", "Paket", 4, 1, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
+        ("risk", "Risiko im Katalog", 4, 2, "Macro Risks stehen fest, Additional Risks pflegt die Verwaltung.",
+         [("ID", "Kennung"), ("Gruppe", "fest"), ("Kategorie", "Text"), ("Titel", "Text"), ("Beschreibung", "langer Text"), ("Quelle", "Text"), ("Stillgelegt", "Ja oder Nein")]),
+    ]
+    # von, nach, Anzahl bei von, Anzahl bei nach
+    relations = [("choice", "system", "0..1", "n"), ("criterion", "system", "7", "1"), ("chapter", "system", "n", "1"), ("person", "system", "n", "n"), ("audit", "system", "n", "1"),
+                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
+                 ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("check", "risk", "n", "1")]
+    return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": _attributes(*rows)} for i, title, x, y, text, rows in objects],
+            "relations": [{"from": a, "to": b, "from_count": x, "to_count": y} for a, b, x, y in relations]}

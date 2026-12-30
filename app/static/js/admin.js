@@ -2,6 +2,7 @@
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
 import { openAccess } from "./access.js";
+import { initModel, openModel } from "./model.js";
 import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
 
@@ -22,7 +23,7 @@ function render() {
 
 export async function openAdmin() {
   if (reads("admin.prompt")) prompt = await api.prompt();
-  if (state.user.admin) await openAccess();
+  if (state.user.admin) { await openModel(); await openAccess(); }
   $("prompt-msg").textContent = "";
   $("admin").hidden = false;
   if (prompt) render();
@@ -30,6 +31,7 @@ export async function openAdmin() {
 }
 
 export function initAdmin() {
+  initModel();
   initCatalog();
   $("prompt-text").addEventListener("input", () => { dirty = true; });
   $("prompt-default").addEventListener("click", () => {

@@ -1,9 +1,11 @@
-"""Datenmodell: das "AI system factsheet" mit 12 Feldern und die Kapitel der Dokumentation.
+"""Datenmodell: das "AI system factsheet" mit 12 Feldern, eigene Felder aus der Verwaltung (model.py) und die Kapitel der Dokumentation.
 
 Beides folgt dem OSF-Wiki von Lilian (Projekt jrxyn, Seiten [A] bis [Z]). Oberfläche, Prüfung und Export lesen nur
-diese Datei. `original` ist die Bezeichnung im Wiki. Leere Felder gelten als offen.
+diese Datei: load() fügt die eigenen Felder in FIELDS ein. `original` ist die Bezeichnung im Wiki. Leere Felder gelten als offen.
 """
+import json
 import re
+from datetime import date
 
 import criteria
 
@@ -12,8 +14,14 @@ RISK_LEVELS = [("verboten", "Verboten (Art. 5)"), ("hoch", "Hochrisiko"), ("begr
 YES_NO = [("nein", "Nein"), ("ja", "Ja")]
 
 
-def _field(key, number, label, original, hint="", options=None, long=False, required=False, default=""):
-    return {"key": key, "number": number, "label": label, "original": original, "hint": hint, "long": long, "required": required, "default": default,
+# Gruppen der Spalten in der Übersicht
+GROUPS = ["Allgemein", "Konzeption", "Entwicklung", "Umsetzung"]
+
+
+def _field(key, number, label, original, hint="", options=None, long=False, required=False, default="", column=None):
+    """column: (Gruppe, kurze Überschrift) für Felder, die in der Übersicht stehen"""
+    return {"type": "choice" if options else "long" if long else "text", "group": column[0] if column else "", "short": column[1] if column else label, "column": bool(column),
+            "filter": False, "optional": False, "own": False, "key": key, "number": number, "label": label, "original": original, "hint": hint, "long": long, "required": required, "default": default,
             "options": [{"id": i, "label": text} for i, text in options] if options else None}
 
 
@@ -30,28 +38,31 @@ EXCLUSIONS = [
 ]
 
 SOURCING = [("eigen", "Eigenentwicklung"), ("eingekauft", "Eingekauft")]
+TEST_STATES = {"geplant": "geplant", "bestanden": "bestanden", "nicht": "nicht bestanden", "entfaellt": "nicht relevant"}
+LISTS = ("choice", "multi", "tests")      # Arten mit pflegbaren Werten
+MAX_RESULT = 600       # Ergebnis eines Tests, gedacht für zwei Sätze
 NOT_SUPPLIED = "vom Anbieter nicht bereitgestellt"
 
 # Felder mit Nummer: Factsheet aus dem OSF-Wiki. Felder ohne Nummer: Ergänzungen für Zählweise, docsi und Quelle.
 # Feld 4 und 5 bestehen aus Auswahl und Begründung und teilen sich eine Nummer
-FIELDS = [
+CORE = [
     _field("name", 1, "Name der KI-Anwendung", "Name of the AI resource", required=True),
-    _field("sourcing", None, "Herkunft", "", "Bei eingekauften Systemen ist der Hersteller Anbieter und die eigene Organisation in der Regel Betreiber (Art. 3 Nr. 4).", options=SOURCING),
+    _field("sourcing", None, "Herkunft", "", "Bei eingekauften Systemen ist der Hersteller Anbieter und die eigene Organisation in der Regel Betreiber (Art. 3 Nr. 4).", options=SOURCING, column=("Konzeption", "Herkunft")),
     _field("provider", 2, "Anbieter", "Provider name", "Wer entwickelt oder vertreibt die Anwendung (Art. 3 Nr. 3)?", long=True),
-    _field("version", 3, "Version", "Version"),
-    _field("safety", 4, "Sicherheitsbauteil", "Safety component (yes/no)", "Art. 3 Nr. 14 der KI-Verordnung", options=YES_NO),
+    _field("version", 3, "Version", "Version", column=("Entwicklung", "Version")),
+    _field("safety", 4, "Sicherheitsbauteil", "Safety component (yes/no)", "Art. 3 Nr. 14 der KI-Verordnung", options=YES_NO, column=("Konzeption", "Sicherheitsbauteil")),
     _field("safety_reason", 4, "Begründung Sicherheitsbauteil", "Safety component (yes/no)", long=True),
     _field("eu_ai", None, "KI-System nach KI-Verordnung", "Regulation (EU) 2024/1689, Art. 3(1)",
-           "Ergibt sich aus den Merkmalen nach Art. 3 Nr. 1.", options=YES_NO),
+           "Ergibt sich aus den Merkmalen nach Art. 3 Nr. 1.", options=YES_NO, column=("Konzeption", "KI-VO")),
     _field("exclusion", None, "Bereichsausschluss (Art. 2)", "Regulation (EU) 2024/1689, Art. 2",
            "Abs. 3 gilt nur bei ausschließlicher Verwendung für diese Zwecke. Abs. 4 verlangt angemessene Garantien für die Grundrechte. "
-           "Abs. 8 gilt nicht für Tests unter Realbedingungen. Abs. 12 gilt nicht bei Hochrisiko, Art. 5 und Art. 50.", options=EXCLUSIONS),
+           "Abs. 8 gilt nicht für Tests unter Realbedingungen. Abs. 12 gilt nicht bei Hochrisiko, Art. 5 und Art. 50.", options=EXCLUSIONS, column=("Konzeption", "Bereichsausschluss")),
     _field("exclusion_reason", None, "Begründung Bereichsausschluss", "", long=True),
     _field("iso", None, "KI-System nach ISO/IEC 22989", "ISO/IEC 22989:2022, 3.1.4",
            "Technisches System, das für von Menschen gesetzte Ziele Ausgaben wie Inhalte, Vorhersagen, Empfehlungen oder Entscheidungen erzeugt. "
-           "Anders als die KI-Verordnung verlangt die Definition keine Autonomie und kein Ableiten.", options=YES_NO, default="ja"),
+           "Anders als die KI-Verordnung verlangt die Definition keine Autonomie und kein Ableiten.", options=YES_NO, default="ja", column=("Konzeption", "ISO 22989")),
     _field("iso_reason", None, "Begründung ISO/IEC 22989", "", long=True),
-    _field("risk", 5, "Risikostufe", "EU AI Act risk level", "Nur für KI-Systeme im Anwendungsbereich der KI-Verordnung, sonst leer lassen.", options=RISK_LEVELS),
+    _field("risk", 5, "Risikostufe", "EU AI Act risk level", "Nur für KI-Systeme im Anwendungsbereich der KI-Verordnung, sonst leer lassen.", options=RISK_LEVELS, column=("Konzeption", "Risikostufe")),
     _field("risk_reason", 5, "Begründung Risikostufe", "EU AI Act risk level", long=True),
     _field("domain", 6, "Zweck: Anwendungsbereich", "Intended purpose — application domain", long=True),
     _field("goal", 7, "Zweck: Ziel", "Intended purpose — goal", long=True),
@@ -59,24 +70,36 @@ FIELDS = [
     _field("stakeholder", 9, "Beteiligte und Betroffene", "Stakeholder", long=True),
     _field("misuse", 10, "Vorhersehbare Fehlanwendung", "Foreseeable misuse", long=True),
     _field("states", 11, "Eingesetzt in EU-Staaten", "Deployed EU Member States (list)", "Zum Beispiel: Deutschland, Österreich"),
-    _field("certification", 12, "Zertifizierung", "Certification information", long=True),
+    _field("certification", 12, "Zertifizierung", "Certification information", long=True, column=("Umsetzung", "Zertifizierung")),
     _field("docsi", None, "Dokumentation in docsi", "",
-           "Adresse des Buchs aus der Adresszeile kopieren. docsi öffnet das zuletzt gewählte Projekt, dort muss das Buch liegen."),
+           "Adresse des Buchs aus der Adresszeile kopieren. docsi öffnet das zuletzt gewählte Projekt, dort muss das Buch liegen.", column=("Entwicklung", "docsi")),
     _field("source", None, "Grundlage der Angaben", "", "Zum Beispiel Repository, Gespräch, Dokument", long=True),
 ]
 # Merkmale nach Art. 3 Nr. 1, stehen im Factsheet aufklappbar unter eu_ai. In Liste und Excel-Hauptblatt steht nur das Ergebnis
 CRITERIA_FIELDS = [f for c in criteria.CRITERIA for f in (
     _field(c["id"], None, c["title"], c["wording"], options=criteria.STATES),
     _field(f"{c['id']}_reason", None, f"Begründung {c['title']}", c["wording"], long=True))]
-ALL_FIELDS = FIELDS + CRITERIA_FIELDS
 # Zählweisen der Statistik: gezählt wird, wer in jedem genannten Feld einen der Werte hat ("" = offen). Weitere einfach ergänzen.
 COUNTINGS = [
     {"id": "alle", "label": "Alle Anwendungen", "where": {}},
     {"id": "ki-vo", "label": "KI-Systeme nach KI-Verordnung", "where": {"eu_ai": ["ja"], "exclusion": ["keiner", ""]}},
     {"id": "iso", "label": "KI-Systeme nach ISO/IEC 22989", "where": {"iso": ["ja"]}},
 ]
-LIMITS = {f["key"]: 10000 if f["long"] else 200 for f in ALL_FIELDS}
-LIMITS["docsi"] = 2000
+FIELDS, ALL_FIELDS, LIMITS = [], [], {}
+
+
+def load(own: list[dict]) -> None:
+    """Eigene Felder aus der Verwaltung einfügen, sie stehen im Factsheet gleich nach dem Namen. Stillgelegte fehlen überall, ihre Werte bleiben gespeichert."""
+    global FIELDS, ALL_FIELDS, LIMITS
+    added = [{**_field(f["key"], None, f["label"], "", f["hint"], long=f["type"] == "long"), **{k: f[k] for k in ("type", "group", "column", "filter", "optional")},
+              "options": f["options"] if f["type"] in LISTS else [{"id": i, "label": label} for i, label in YES_NO] if f["type"] == "flag" else None, "short": f["label"], "own": True}
+             for f in own if not f["retired"]]
+    FIELDS = [CORE[0], *added, *CORE[1:]]
+    ALL_FIELDS = FIELDS + CRITERIA_FIELDS
+    LIMITS = {f["key"]: 200_000 if f["type"] in ("multi", "tests") else 10000 if f["long"] else 200 for f in ALL_FIELDS} | {"docsi": 2000}
+
+
+load([])
 
 # D: Lösungsdesign. Den Buchstaben C gibt es im Wiki nicht.
 CHAPTERS = [
@@ -125,6 +148,52 @@ for _chapter in CHAPTERS:
 CHAPTER_IDS = {c["id"] for c in CHAPTERS}
 
 
+def _date(field: dict, value: str) -> str:
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise ValueError(f"„{field['label']}“ braucht ein gültiges Datum.") from None
+
+
+def tests(value: str) -> dict:
+    """Tests einer Anwendung: {"w1": {"state": "bestanden", "date": "2026-12-30", "result": "…"}}"""
+    return json.loads(value) if value else {}
+
+
+def _tests(field: dict, value: str) -> str:
+    """Nur bekannte Testarten mit Ergebnis, in der Reihenfolge der Liste"""
+    try:
+        sent = {k: (v.get("state", ""), v.get("date", ""), v.get("result", "")) for k, v in tests(value).items()}
+    except (ValueError, AttributeError):
+        raise ValueError(f"„{field['label']}“ hat nicht das verlangte Format.") from None
+    if sent.keys() - {o["id"] for o in field["options"]} or any(t[0] not in ("", *TEST_STATES) or not all(isinstance(x, str) for x in t) for t in sent.values()):
+        raise ValueError(f"Ungültiger Wert für „{field['label']}“.")
+    if any((day or text.strip()) and not state for state, day, text in sent.values()):
+        raise ValueError(f"„{field['label']}“: Zu Datum und Ergebnis bitte auch den Stand wählen.")
+    if any(len(t[2]) > MAX_RESULT for t in sent.values()):
+        raise ValueError(f"„{field['label']}“: Ein Ergebnis hat höchstens {MAX_RESULT} Zeichen.")
+    result = {o["id"]: {"state": sent[o["id"]][0], "date": _date(field, sent[o["id"]][1]) if sent[o["id"]][1] else "", "result": sent[o["id"]][2].strip()} for o in field["options"] if sent.get(o["id"], ("",))[0]}
+    return json.dumps(result, ensure_ascii=False) if result else ""
+
+
+def _plain(field: dict, value: str) -> str:
+    """Datum als JJJJ-MM-TT, Zahl mit Punkt. So lassen sich beide sortieren."""
+    if field["type"] == "tests":
+        return _tests(field, value)
+    if field["type"] == "multi":
+        sent = {v for v in value.split(",") if v}
+        if sent - {o["id"] for o in field["options"]}:
+            raise ValueError(f"Ungültiger Wert für „{field['label']}“.")
+        return ",".join(o["id"] for o in field["options"] if o["id"] in sent)
+    if field["type"] == "date" and value:
+        return _date(field, value)
+    if field["type"] == "number" and value:
+        if not re.fullmatch(r"-?\d{1,15}([.,]\d{1,6})?", value):
+            raise ValueError(f"„{field['label']}“ braucht eine Zahl, zum Beispiel 1200 oder 3,5.")
+        return value.replace(",", ".")
+    return value
+
+
 def clean(values: dict) -> dict:
     """Vollständiger Datensatz: jedes Feld als Text, Unbekanntes und Ungültiges führt zu ValueError.
     eu_ai wird immer aus den Merkmalen berechnet, ein mitgeschickter Wert zählt nicht."""
@@ -141,9 +210,11 @@ def clean(values: dict) -> dict:
         # Nur Webadressen oder Pfade auf derselben Domain, sonst ließe sich über den Link Code ausführen (javascript:)
         if f["key"] == "docsi" and value and not re.match(r"https?://[^\s/]|/(?![/\\])", value):
             raise ValueError(f"„{f['label']}“ muss mit https://, http:// oder / beginnen.")
-        if value and f["options"] and value not in {o["id"] for o in f["options"]}:
+        if value and f["options"] is not None and f["type"] not in ("multi", "tests") and value not in {o["id"] for o in f["options"]}:
             raise ValueError(f"Ungültiger Wert für „{f['label']}“.")
-        result[f["key"]] = value
+        result[f["key"]] = _plain(f, value)
+    if result.get("go_live") and result.get("end_of_life") and result["end_of_life"] < result["go_live"]:
+        raise ValueError("Das End of Life liegt vor dem Go-live.")
     result["eu_ai"] = criteria.result(result)
     if result["risk"] and not has_risk(result):
         raise ValueError("Eine Risikostufe gibt es nur für KI-Systeme im Anwendungsbereich der KI-Verordnung. Bitte „Risikostufe“ auf offen stellen.")
@@ -166,12 +237,25 @@ def missing(values: dict) -> str:
     return NOT_SUPPLIED if values.get("sourcing") == "eingekauft" else "fehlt"
 
 
+def german(day: str) -> str:
+    return f"{day[8:]}.{day[5:7]}.{day[:4]}"
+
+
 def shown(field: dict, values: dict) -> str:
     """Wert so, wie ihn Menschen lesen: bei Auswahlfeldern die Bezeichnung, bei leeren Feldern "offen" oder "entfällt"."""
     value = values[field["key"]]
-    if field["options"]:
+    if field["type"] == "date" and value:
+        value = german(value)
+    if field["type"] == "number":
+        value = value.replace(".", ",")
+    if field["type"] == "tests":
+        names = {o["id"]: o["label"] for o in field["options"]}
+        value = "; ".join(f"{names[k]}: {TEST_STATES[t['state']]}{f' ({german(t["date"])})' if t['date'] else ''}{'. ' + t['result'] if t['result'] else ''}" for k, t in tests(value).items())
+    elif field["type"] == "multi":
+        value = ", ".join(o["label"] for o in field["options"] if o["id"] in value.split(","))
+    elif field["options"] is not None:
         value = next((o["label"] for o in field["options"] if o["id"] == value), "")
-    return value or ("entfällt" if _not_applicable(field["key"], values) else "offen")
+    return value or ("entfällt" if _not_applicable(field["key"], values) else "–" if field["optional"] else "offen")
 
 
 def title(field: dict) -> str:

@@ -77,6 +77,31 @@ class Assessment(Revision):
     ratings: dict[str, Rating]
 
 
+class Option(Strict):
+    id: str = ""        # leer bei neuen Werten
+    label: str
+    name: str = ""
+    retired: bool = False
+
+
+class NewField(Strict):
+    """Feld im Datenmodell"""
+    label: str
+    type: str
+    hint: str = ""
+    group: str = "Allgemein"
+    column: bool = True
+    filter: bool = False
+    optional: bool = False
+    options: list[Option] = []
+    rights: dict[str, str] = {}     # Rolle -> lesen oder bearbeiten
+
+
+class FieldUpdate(NewField):
+    revision: int
+    retired: bool = False
+
+
 class NewRole(Strict):
     name: str
     copy_from: str = ""     # Rolle, deren Rechte übernommen werden

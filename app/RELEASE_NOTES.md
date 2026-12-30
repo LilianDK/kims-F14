@@ -3,6 +3,15 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.7.0
+
+- Datenmodell in der Verwaltung: alle Objekte mit Attributen und Beziehungen als Bild und Tabelle. Neue Felder der KI-Anwendung lassen sich dort anlegen und erscheinen im Factsheet, in der Übersicht, in den Rechten und im Export
+- Neue Felder und Spalten: Abteilung, Anwendungsgruppe, Status, KI-Lebenszyklus, PII möglich, Informationssicherheitsklasse, Hosting, Tests, Go-live und End of Life. Die Auswahlwerte pflegt ein Admin
+- Tests: Unit-Test, Integrationstest, Systemtest, User Acceptance Test und Pilot, je Stufe Stand, letzte Durchführung und Ergebnis in zwei Sätzen
+- Übersicht in den Gruppen Konzeption, Entwicklung und Umsetzung, mit Filtern für die neuen Felder
+- Kapitel A1 ist eine Tabelle: links der Tatbestand mit Erklärung, rechts Ergebnis und Begründung mit Knopf für die KI
+- Schnee, Laub und Blüten wirbeln beim Wischen weg. Haufen lassen sich mit gedrückter Maustaste greifen und werfen
+
 ## 0.6.0
 
 - Hintergrund nach Jahreszeit: Blüten im Frühling, grüne Blätter im Sommer, Herbstlaub im Herbst, kahle Äste im Winter

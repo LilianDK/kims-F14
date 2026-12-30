@@ -16,6 +16,7 @@ import config
 import criteria
 import datasets
 import llm
+import model
 import prompts
 import risks
 import sbom
@@ -67,7 +68,10 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE)
+        with db:
+            model.start(db)
+        schema.load(model.all_fields(db))
     _add_new_fields()
     _seed()
 
@@ -76,11 +80,15 @@ def _add_new_fields() -> None:
     """Felder, die es beim Speichern noch nicht gab, in vorhandenen Einträgen ergänzen. Die mitgelieferten bekommen ihren Wert, andere bleiben offen."""
     known = {e["values"]["name"]: e["values"] for e in json.loads(SEED.read_text(encoding="utf-8"))}
     with _lock, closing(_connect()) as db, db:
-        for row in db.execute("SELECT id, data FROM systems").fetchall():
-            values = json.loads(row["data"])
-            new = {k: known.get(values["name"], {}).get(k, "") for k in schema.LIMITS.keys() - values.keys()}
-            if new:
-                db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({**values, **new}, ensure_ascii=False), row["id"]))
+        _fill(db, schema.LIMITS, known)
+
+
+def _fill(db, keys, known: dict) -> None:
+    for row in db.execute("SELECT id, data FROM systems").fetchall():
+        values = json.loads(row["data"])
+        new = {k: known.get(values["name"], {}).get(k, "") for k in keys if k not in values}
+        if new:
+            db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({**values, **new}, ensure_ascii=False), row["id"]))
 
 
 def _seed() -> None:
@@ -179,9 +187,11 @@ def _insert(db, values: dict, user: str, origin: str = "mensch", model: str = ""
     return system_id
 
 
-def _clean(values: dict) -> dict:
+def _clean(values: dict, before: dict | None = None) -> dict:
+    """before: bisheriger Datensatz. Werte stillgelegter Felder daraus bleiben unverändert erhalten."""
+    parked = {k: v for k, v in (before or {}).items() if k not in schema.LIMITS}
     try:
-        return schema.clean(values)
+        return {**parked, **schema.clean({k: v for k, v in values.items() if k not in parked})}
     except ValueError as exc:
         raise Invalid(str(exc)) from None
 
@@ -209,7 +219,7 @@ def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
         # Wer die Risikostufe nicht bearbeiten darf, schickt sie nicht mit. Entfällt sie durch die Änderung, wird sie geleert
         if "risk" not in sent and not schema.has_risk({**merged, "eu_ai": criteria.result(merged)}):
             merged["risk"] = ""
-        values = _clean(merged)
+        values = _clean(merged, before)
         changed = [f["label"] for f in schema.ALL_FIELDS if before[f["key"]] != values[f["key"]]]
         if changed:
             _store(db, system_id, values, _origins(before, values, json.loads(row["origins"]), user), user, "Factsheet geändert", ", ".join(changed))
@@ -255,7 +265,7 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
     if values["risk"] and not schema.has_risk(values):
         detail += f". Risikostufe „{values['risk']}“ entfällt, weil es danach kein KI-System ist"
         values["risk"] = ""
-    values = _clean(values)
+    values = _clean(values, before)
     with _lock, closing(_connect()) as db, db:
         _current(db, system_id, revision)       # inzwischen geändert? Dann nichts überschreiben
         kept = {k: o for k, o in origins.items() if k not in ids}
@@ -483,9 +493,11 @@ def risk_setup() -> dict:
         return {"catalog": risks.catalog(db), "starts": risks.starts(db)}
 
 
-def catalog_log() -> list[dict]:
+def catalog_log(prefix: str = "") -> list[dict]:
+    """Protokoll des Risikokatalogs, mit prefix „Feld “ das des Datenmodells"""
     with closing(_connect()) as db:
-        return [dict(r) for r in db.execute("SELECT at, user, detail FROM catalog_log ORDER BY id DESC LIMIT 200")]
+        test = "detail LIKE 'Feld „%'" if prefix else "detail NOT LIKE 'Feld „%'"
+        return [dict(r) for r in db.execute(f"SELECT at, user, detail FROM catalog_log WHERE {test} ORDER BY id DESC LIMIT 200")]
 
 
 def _log_catalog(db, user: str, detail: str) -> None:
@@ -544,3 +556,82 @@ def save_risk_levels(revision: int, starts: list[int], user: str) -> None:
         if before["from"] != starts:
             db.execute("INSERT OR REPLACE INTO risk_levels VALUES (1, ?, ?)", (revision + 1, json.dumps(starts)))
             _log_catalog(db, user, f"Schwellen der Risikomatrix: {before['from']} zu {starts}")
+
+
+# ---------- Datenmodell ----------
+def own_fields() -> list[dict]:
+    with closing(_connect()) as db:
+        return model.all_fields(db)
+
+
+def _used(db, key: str, type_: str) -> dict[str, list[str]]:
+    """Gespeicherte Werte eines Feldes und die Anwendungen dazu, bei Tests und Mehrfachauswahl jeder Wert einzeln"""
+    result: dict[str, list[str]] = {}
+    for row in db.execute("SELECT data FROM systems"):
+        values = json.loads(row["data"])
+        if values.get(key):
+            for value in schema.tests(values[key]) if type_ == "tests" else values[key].split(",") if type_ == "multi" else [values[key]]:
+                result.setdefault(value, []).append(values["name"])
+    return result
+
+
+def _own_field(db, key: str, revision: int) -> dict:
+    found = next((f for f in model.all_fields(db) if f["key"] == key), None)
+    if not found:
+        raise NotFound("Dieses Feld gibt es nicht oder es steht fest.")
+    if found["revision"] != revision:
+        raise Conflict("Jemand hat dieses Feld inzwischen geändert. Bitte die Seite neu laden.")
+    return found
+
+
+def save_field(key: str, revision: int, sent: dict, user: str, granted) -> None:
+    """Eigenes Feld anlegen (ohne Kennung) oder ändern. granted(db, key) vergibt bei neuen Feldern die Rechte in derselben Transaktion."""
+    with _lock:
+        with closing(_connect()) as db, db:
+            before = _own_field(db, key, revision) if key else None
+            own = model.all_fields(db)
+            others = [f["label"] for f in (*schema.CORE, *schema.CRITERIA_FIELDS)] + [f["label"] for f in own if f["key"] != key]
+            try:
+                field = model.clean(sent, set(others))
+            except ValueError as exc:
+                raise Invalid(str(exc)) from None
+            if not before:
+                key = model.new_key(field["label"], {f["key"] for f in own} | schema.LIMITS.keys())
+                model.insert(db, {"key": key, **field})
+                _fill(db, [key], {})
+                granted(db, key)
+                _log_catalog(db, user, f"Feld „{field['label']}“ angelegt ({model.TYPES[field['type']]})")
+            else:
+                if field["type"] != before["type"]:
+                    raise Invalid("Die Art eines Feldes lässt sich nicht ändern. Bitte ein neues anlegen und das alte stilllegen.")
+                used, kept, known = _used(db, key, field["type"]), {o["id"] for o in field["options"]}, {o["id"]: o["label"] for o in before["options"]}
+                lost = [f"{known[i]} ({', '.join(names)})" for i, names in used.items() if i in known and i not in kept]
+                if lost:
+                    raise Conflict(f"Noch in Gebrauch: {'; '.join(lost)}. Bitte stilllegen statt entfernen.")
+                if {o["id"] for o in sent["options"] if o["id"]} - known.keys():
+                    raise Invalid("Unbekannter Wert.")
+                data = {k: v for k, v in before.items() if k not in ("key", "revision")}
+                if data != field:
+                    db.execute("UPDATE model_fields SET data = ?, revision = revision + 1 WHERE key = ?", (json.dumps(field, ensure_ascii=False), key))
+                    names = {"label": "Bezeichnung", "hint": "Erklärung", "group": "Gruppe", "column": "Spalte", "filter": "Filter", "optional": "darf leer bleiben",
+                             "retired": "stillgelegt" if field["retired"] else "wieder aktiv", "options": f"Werte: {', '.join(o['label'] for o in field['options'])}"}
+                    _log_catalog(db, user, f"Feld „{before['label']}“ geändert: {'; '.join(names[k] for k in field if data[k] != field[k])}")
+        with closing(_connect()) as db:
+            schema.load(model.all_fields(db))
+
+
+def delete_field(key: str, revision: int, user: str, revoked) -> None:
+    with _lock:
+        with closing(_connect()) as db, db:
+            field = _own_field(db, key, revision)
+            if used := _used(db, key, field["type"]):
+                raise Conflict(f"Das Feld ist ausgefüllt bei: {', '.join(sorted({n for names in used.values() for n in names}))}. Bitte stilllegen statt löschen.")
+            db.execute("DELETE FROM model_fields WHERE key = ?", (key,))
+            for row in db.execute("SELECT id, data FROM systems").fetchall():
+                values = json.loads(row["data"])
+                values.pop(key, None)
+                db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps(values, ensure_ascii=False), row["id"]))
+            revoked(db, key)
+            _log_catalog(db, user, f"Feld „{field['label']}“ gelöscht")
+        with closing(_connect()) as db:
+            schema.load(model.all_fields(db))
