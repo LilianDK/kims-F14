@@ -1,0 +1,479 @@
+"""Inventar der KI-Anwendungen: Factsheet, Dokumentation und Protokoll aller Änderungen.
+
+Ablage in einer SQLite-Datei im Datenordner. Änderung und Protokolleintrag landen in derselben Transaktion.
+Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung daran macht es wieder zum Entwurf.
+Kapitel der Dokumentation werden nie überschrieben, jedes Speichern ergibt die nächste Version.
+"""
+import json
+import sqlite3
+import uuid
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock
+
+import config
+import criteria
+import datasets
+import llm
+import prompts
+import risks
+import sbom
+import schema
+import vcio
+
+SEED = Path(__file__).parent / "seed" / "systems.json"
+SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed_sboms.py
+MAX_CHAPTER = 100_000
+_lock = Lock()  # Lesen, Ändern und Schreiben gehören zusammen (die App läuft mit genau einem Prozess)
+
+
+class Invalid(ValueError):
+    """Text ist für die Oberfläche, ebenso bei den beiden anderen."""
+
+
+class NotFound(LookupError):
+    pass
+
+
+class Conflict(Exception):
+    pass
+
+
+def _connect() -> sqlite3.Connection:
+    db = sqlite3.connect(Path(config.DATA_DIR) / "kims.db")
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+def init() -> None:
+    Path(config.DATA_DIR).mkdir(parents=True, exist_ok=True)
+    with closing(_connect()) as db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS systems (
+                number INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, origins TEXT NOT NULL,
+                updated_by TEXT NOT NULL, updated_at TEXT NOT NULL, reviewed_by TEXT, reviewed_at TEXT);
+            CREATE TABLE IF NOT EXISTS chapters (
+                system_id TEXT NOT NULL, chapter TEXT NOT NULL, version INTEGER NOT NULL, text TEXT NOT NULL,
+                user TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (system_id, chapter, version));
+            CREATE TABLE IF NOT EXISTS audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, system_id TEXT NOT NULL, at TEXT NOT NULL, user TEXT NOT NULL,
+                action TEXT NOT NULL, detail TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS assessments (
+                system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
+                user TEXT NOT NULL, at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS risk_checks (
+                system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
+                user TEXT NOT NULL, at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE)
+    _add_new_fields()
+    _seed()
+
+
+def _add_new_fields() -> None:
+    """Felder, die es beim Speichern noch nicht gab, in vorhandenen Einträgen ergänzen. Die mitgelieferten bekommen ihren Wert, andere bleiben offen."""
+    known = {e["values"]["name"]: e["values"] for e in json.loads(SEED.read_text(encoding="utf-8"))}
+    with _lock, closing(_connect()) as db, db:
+        for row in db.execute("SELECT id, data FROM systems").fetchall():
+            values = json.loads(row["data"])
+            new = {k: known.get(values["name"], {}).get(k, "") for k in schema.LIMITS.keys() - values.keys()}
+            if new:
+                db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({**values, **new}, ensure_ascii=False), row["id"]))
+
+
+def _seed() -> None:
+    """Mitgelieferte Anwendungen anlegen, jede genau einmal. Geänderte oder gelöschte Einträge bleiben, wie sie sind."""
+    for entry in json.loads(SEED.read_text(encoding="utf-8")):
+        with _lock, closing(_connect()) as db, db:
+            if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (entry["key"],)).rowcount:
+                system_id = _insert(db, schema.clean(entry["values"]), "Vorbelegung", "ki", "Claude")
+                for chapter, text in entry.get("chapters", {}).items():
+                    _add_chapter(db, system_id, chapter, text, "Vorbelegung")
+                for entry_sbom in json.loads((SEED_SBOMS / f"{entry['key']}.json").read_text(encoding="utf-8")):
+                    sbom.replace(db, system_id, uuid.uuid4().hex, entry_sbom["name"], entry_sbom, entry_sbom["note"], "Vorbelegung", _now())
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _log(db, system_id: str, user: str, action: str, detail: str = "") -> None:
+    db.execute("INSERT INTO audit (system_id, at, user, action, detail) VALUES (?, ?, ?, ?, ?)",
+               (system_id, _now(), user, action, detail))
+
+
+def _row(db, system_id: str) -> sqlite3.Row:
+    row = db.execute("SELECT * FROM systems WHERE id = ?", (system_id,)).fetchone()
+    if not row:
+        raise NotFound("Diese KI-Anwendung gibt es nicht.")
+    return row
+
+
+def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, ratings: dict, checks: dict) -> dict:
+    values, origins = json.loads(row["data"]), json.loads(row["origins"])
+    if any(values[i] or values[f"{i}_reason"] for i in criteria.IDS) and "A1" not in filled:
+        filled = ["A1", *filled]    # füllt sich aus der Prüfung im Factsheet
+    return {"id": row["id"], "number": f"KI-{row['number']:03d}", "revision": row["revision"], "values": values,
+            "open": schema.open_fields(values), "chapters": filled, "test_datasets": tests, "packages": packages, "vcio": vcio.summary(ratings),
+            "risks": risks.summary(checks), "criteria": {"conclusion": criteria.conclusion(values), "report": criteria.report(values, origins),
+            "origins": {k: {**{x: o[x] for x in ("origin", "model", "user", "at")}, "stale": o["basis"] != criteria.basis(values)} for k, o in origins.items()}},
+            "reviewed_by": row["reviewed_by"],
+            "reviewed_at": row["reviewed_at"], "updated_by": row["updated_by"], "updated_at": row["updated_at"]}
+
+
+def _latest_chapters(db) -> dict[str, dict[str, sqlite3.Row]]:
+    rows = db.execute("SELECT system_id, chapter, MAX(version) AS version, text, user, at FROM chapters GROUP BY system_id, chapter")
+    result: dict[str, dict[str, sqlite3.Row]] = {}
+    for r in rows:
+        result.setdefault(r["system_id"], {})[r["chapter"]] = r
+    return result
+
+
+def list_all() -> list[dict]:
+    with closing(_connect()) as db:
+        chapters = _latest_chapters(db)
+        tests, packages = datasets.test_counts(db), sbom.package_counts(db)
+        ratings, checks = _entries(db, "assessments"), _entries(db, "risk_checks")
+        changed = dict(db.execute("SELECT system_id, MAX(at) FROM audit GROUP BY system_id").fetchall())
+        return [{**_view(row, [c for c, r in chapters.get(row["id"], {}).items() if r["text"]], tests.get(row["id"], 0), packages.get(row["id"], 0),
+                      ratings.get(row["id"], {}), checks.get(row["id"], {})), "changed_at": changed[row["id"]]}
+                for row in db.execute("SELECT * FROM systems ORDER BY number")]
+
+
+def get(system_id: str) -> dict:
+    """Eine Anwendung mit Texten der Dokumentation und Protokoll."""
+    with closing(_connect()) as db:
+        row = _row(db, system_id)
+        latest = _latest_chapters(db).get(system_id, {})
+        history = [dict(h) for h in db.execute("SELECT at, user, action, detail FROM audit WHERE system_id = ? ORDER BY id DESC", (system_id,))]
+        linked = datasets.of_system(db, system_id)
+        assessment, risk_check = _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id)
+        return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
+                        sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"]),
+                "assessment": assessment, "risk_check": risk_check,
+                "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],
+                "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
+
+
+def _origins(before: dict, values: dict, old: dict, user: str, origin: str = "mensch", model: str = "") -> dict:
+    """Herkunft je Merkmal. Wer Ergebnis oder Begründung ändert, übernimmt das Merkmal. Leere Merkmale haben keine Herkunft."""
+    result = {}
+    for i in criteria.IDS:
+        keys = (i, f"{i}_reason")
+        if not any(values[k] for k in keys):
+            continue
+        if i in old and all(before.get(k, "") == values[k] for k in keys):
+            result[i] = old[i]
+        else:
+            result[i] = {"origin": origin, "model": model, "user": user, "at": _now(), "basis": criteria.basis(values)}
+    return result
+
+
+def _insert(db, values: dict, user: str, origin: str = "mensch", model: str = "") -> str:
+    system_id = uuid.uuid4().hex
+    db.execute("INSERT INTO systems (id, revision, data, origins, updated_by, updated_at) VALUES (?, 1, ?, ?, ?, ?)",
+               (system_id, json.dumps(values, ensure_ascii=False), json.dumps(_origins({}, values, {}, user, origin, model)), user, _now()))
+    _log(db, system_id, user, "Angelegt", values["name"])
+    return system_id
+
+
+def _clean(values: dict) -> dict:
+    try:
+        return schema.clean(values)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+
+
+def create(values: dict, user: str) -> dict:
+    values = _clean(values)
+    with _lock, closing(_connect()) as db, db:
+        system_id = _insert(db, values, user)
+    return get(system_id)
+
+
+def _current(db, system_id: str, revision: int) -> sqlite3.Row:
+    row = _row(db, system_id)
+    if row["revision"] != revision:
+        raise Conflict("Jemand hat das Factsheet inzwischen geändert. Bitte die Seite neu laden.")
+    return row
+
+
+def update(system_id: str, revision: int, values: dict, user: str) -> dict:
+    values = _clean(values)
+    with _lock, closing(_connect()) as db, db:
+        row = _current(db, system_id, revision)
+        before = json.loads(row["data"])
+        changed = [f["label"] for f in schema.ALL_FIELDS if before[f["key"]] != values[f["key"]]]
+        if changed:
+            _store(db, system_id, values, _origins(before, values, json.loads(row["origins"]), user), user, "Factsheet geändert", ", ".join(changed))
+    return get(system_id)
+
+
+def _store(db, system_id: str, values: dict, origins: dict, user: str, action: str, detail: str) -> None:
+    """Neuer Stand des Factsheets, damit ist es wieder Entwurf."""
+    db.execute("""UPDATE systems SET revision = revision + 1, data = ?, origins = ?, updated_by = ?, updated_at = ?,
+                  reviewed_by = NULL, reviewed_at = NULL WHERE id = ?""",
+               (json.dumps(values, ensure_ascii=False), json.dumps(origins), user, _now(), system_id))
+    _log(db, system_id, user, action, detail)
+
+
+def _titles(ids: list[str]) -> str:
+    return ", ".join(c["title"] for c in criteria.CRITERIA if c["id"] in ids)
+
+
+async def generate_criteria(system_id: str, revision: int, ids: list[str] | None, user: str) -> dict:
+    """Merkmale nach Art. 3 Nr. 1 aus den Feldern 6 bis 8 entwerfen lassen. Ohne ids alle, die nicht unter Human Control stehen."""
+    with closing(_connect()) as db:
+        row = _current(db, system_id, revision)
+        prompt = prompts.current(db)
+    before, origins = json.loads(row["data"]), json.loads(row["origins"])
+    if ids is None:
+        ids = [i for i in criteria.IDS if origins.get(i, {}).get("origin") != "mensch"]
+        if not ids:
+            raise Invalid("Alle Merkmale stehen unter Human Control. Einzelne lassen sich direkt am Feld neu erzeugen.")
+    if not ids or set(ids) - set(criteria.IDS):
+        raise Invalid("Unbekanntes Merkmal.")
+    if not any(before[k] for k in criteria.INPUTS):
+        raise Invalid("Bitte zuerst die Felder 6 bis 8 ausfüllen, daraus entstehen die Texte.")
+    fields = {f["key"]: f for f in schema.FIELDS}
+    material = "\n\n".join(f"{fields[k]['label']}:\n{before[k] or '(keine Angabe)'}" for k in criteria.INPUTS)
+    try:
+        answer = await llm.complete(f"{prompt['text']}\n\n{criteria.format_rule(ids)}", material)
+        generated = criteria.read_answer(answer, ids, schema.LIMITS["art3_1_reason"])
+    except ValueError as exc:
+        raise llm.LLMError(str(exc)) from None
+    values = {**before, **generated}
+    detail = f"{_titles(ids)} (Modell {config.LLM_MODEL}, Prompt Version {prompt['version']})"
+    values["eu_ai"] = criteria.result(values)
+    if values["risk"] and not schema.has_risk(values):
+        detail += f". Risikostufe „{values['risk']}“ entfällt, weil es danach kein KI-System ist"
+        values["risk"] = ""
+    values = _clean(values)
+    with _lock, closing(_connect()) as db, db:
+        _current(db, system_id, revision)       # inzwischen geändert? Dann nichts überschreiben
+        kept = {k: o for k, o in origins.items() if k not in ids}
+        _store(db, system_id, values, _origins(before, values, kept, user, "ki", config.LLM_MODEL), user, "Von KI erzeugt", detail)
+    return get(system_id)
+
+
+def confirm_criterion(system_id: str, revision: int, criterion: str, user: str) -> dict:
+    """Einen Entwurf der KI unverändert übernehmen. Danach steht das Merkmal unter Human Control."""
+    with _lock, closing(_connect()) as db, db:
+        row = _current(db, system_id, revision)
+        values, origins = json.loads(row["data"]), json.loads(row["origins"])
+        if criterion not in origins:
+            raise Invalid("Zu diesem Merkmal gibt es noch nichts zu bestätigen.")
+        origins[criterion] = {"origin": "mensch", "model": "", "user": user, "at": _now(), "basis": criteria.basis(values)}
+        _store(db, system_id, values, origins, user, "Von Hand bestätigt", _titles([criterion]))
+    return get(system_id)
+
+
+# ---------- Prompt ----------
+def prompt_view() -> dict:
+    with closing(_connect()) as db:
+        return prompts.view(db)
+
+
+def save_prompt(version: int, text: str, user: str) -> dict:
+    with _lock, closing(_connect()) as db, db:
+        if prompts.current(db)["version"] != version:
+            raise Conflict("Jemand hat den Prompt inzwischen geändert. Bitte die Seite neu laden.")
+        try:
+            prompts.save(db, version + 1, text, user, _now())
+        except ValueError as exc:
+            raise Invalid(str(exc)) from None
+        return prompts.view(db)
+
+
+def review(system_id: str, revision: int, user: str) -> dict:
+    with _lock, closing(_connect()) as db, db:
+        _current(db, system_id, revision)
+        db.execute("UPDATE systems SET revision = revision + 1, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
+                   (user, _now(), system_id))
+        _log(db, system_id, user, "Factsheet geprüft")
+    return get(system_id)
+
+
+def delete(system_id: str, user: str) -> None:
+    """Löscht Factsheet und Dokumentation. Das Protokoll bleibt in der Datenbank."""
+    with _lock, closing(_connect()) as db, db:
+        _log(db, system_id, user, "Gelöscht", json.loads(_row(db, system_id)["data"])["name"])
+        db.execute("DELETE FROM systems WHERE id = ?", (system_id,))
+        db.execute("DELETE FROM chapters WHERE system_id = ?", (system_id,))
+
+
+def _add_chapter(db, system_id: str, chapter: str, text: str, user: str, based_on: int | None = None) -> None:
+    last = db.execute("SELECT version, text FROM chapters WHERE system_id = ? AND chapter = ? ORDER BY version DESC LIMIT 1",
+                      (system_id, chapter)).fetchone()
+    version, before = (last["version"], last["text"]) if last else (0, "")
+    if based_on is not None and based_on != version:
+        raise Conflict("Jemand hat dieses Kapitel inzwischen geändert. Bitte den eigenen Text sichern und neu laden.")
+    if text != before:
+        db.execute("INSERT INTO chapters VALUES (?, ?, ?, ?, ?, ?)", (system_id, chapter, version + 1, text, user, _now()))
+        _log(db, system_id, user, "Dokumentation geändert", f"{chapter}, Version {version + 1}")
+
+
+def _check_chapter(chapter: str) -> None:
+    if chapter not in schema.CHAPTER_IDS:
+        raise NotFound("Dieses Kapitel gibt es nicht.")
+
+
+def save_chapter(system_id: str, chapter: str, based_on: int, text: str, user: str) -> dict:
+    _check_chapter(chapter)
+    text = text.strip()
+    if len(text) > MAX_CHAPTER:
+        raise Invalid(f"Das Kapitel ist zu lang (höchstens {MAX_CHAPTER} Zeichen).")
+    with _lock, closing(_connect()) as db, db:
+        _row(db, system_id)
+        _add_chapter(db, system_id, chapter, text, user, based_on)
+    return get(system_id)
+
+
+def chapter_versions(system_id: str, chapter: str) -> list[dict]:
+    _check_chapter(chapter)
+    with closing(_connect()) as db:
+        _row(db, system_id)
+        rows = db.execute("SELECT version, text, user, at FROM chapters WHERE system_id = ? AND chapter = ? ORDER BY version DESC",
+                          (system_id, chapter))
+        return [dict(r) for r in rows]
+
+
+# ---------- Datensätze ----------
+def _clean_dataset(values: dict) -> dict:
+    try:
+        return datasets.clean(values)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+
+
+def _dataset(db, system_id: str, dataset_id: str) -> dict:
+    dataset = datasets.find(db, system_id, dataset_id)
+    if not dataset:
+        raise NotFound("Diesen Datensatz gibt es nicht.")
+    return dataset
+
+
+def _dataset_label(dataset: dict) -> str:
+    return f"{datasets.ROLES[dataset['role']]} {dataset['number']}, {dataset['values']['dataset_name']}"
+
+
+def add_dataset(system_id: str, role: str, test_id: str | None, values: dict, user: str) -> dict:
+    values = _clean_dataset(values)
+    if role not in datasets.ROLES:
+        raise Invalid("Unbekannte Art von Datensatz.")
+    if (role == "test") != (test_id is None):
+        raise Invalid("Validierungs- und Trainingsdatensätze gehören immer zu einem Testdatensatz.")
+    with _lock, closing(_connect()) as db, db:
+        _row(db, system_id)
+        if test_id is not None and _dataset(db, system_id, test_id)["role"] != "test":
+            raise Invalid("Verknüpfen geht nur mit einem Testdatensatz.")
+        if test_id is not None and any(d["test_id"] == test_id and d["role"] == role for d in datasets.of_system(db, system_id)):
+            raise Conflict(f"Zu diesem Testdatensatz gibt es schon einen {datasets.ROLES[role]}.")
+        _log(db, system_id, user, "Datensatz angelegt", _dataset_label(datasets.insert(db, system_id, role, test_id, values)))
+    return get(system_id)
+
+
+def update_dataset(system_id: str, dataset_id: str, revision: int, values: dict, user: str) -> dict:
+    values = _clean_dataset(values)
+    with _lock, closing(_connect()) as db, db:
+        before = _dataset(db, system_id, dataset_id)
+        if before["revision"] != revision:
+            raise Conflict("Jemand hat den Datensatz inzwischen geändert. Bitte die Seite neu laden.")
+        if before["values"] != values:
+            db.execute("UPDATE datasets SET revision = revision + 1, data = ? WHERE id = ?",
+                       (json.dumps(values, ensure_ascii=False), dataset_id))
+            _log(db, system_id, user, "Datensatz geändert", _dataset_label({**before, "values": values}))
+    return get(system_id)
+
+
+def delete_dataset(system_id: str, dataset_id: str, user: str) -> dict:
+    """Mit einem Testdatensatz verschwinden auch die Angaben zu seinem Validierungs- und Trainingsdatensatz."""
+    with _lock, closing(_connect()) as db, db:
+        _dataset(db, system_id, dataset_id)
+        for d in datasets.of_system(db, system_id):
+            if dataset_id in (d["id"], d["test_id"]):
+                _log(db, system_id, user, "Datensatz gelöscht", _dataset_label(d))
+        db.execute("DELETE FROM datasets WHERE id = ?", (dataset_id,))
+    return get(system_id)
+
+
+def all_datasets() -> list[tuple[dict, dict]]:
+    with closing(_connect()) as db:
+        return [(s, d) for s in list_all() for d in datasets.of_system(db, s["id"])]
+
+
+# ---------- SBOMs ----------
+def add_sbom(system_id: str, name: str, content: bytes, user: str) -> dict:
+    name = name.strip()
+    if not name or len(name) > 200:
+        raise Invalid("Der Dateiname fehlt oder ist zu lang.")
+    try:
+        parsed = sbom.parse(content)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+    with _lock, closing(_connect()) as db, db:
+        _row(db, system_id)
+        sbom.replace(db, system_id, uuid.uuid4().hex, name, parsed, "", user, _now())
+        _log(db, system_id, user, "SBOM hochgeladen", f"{name}, {len(parsed['components'])} Einträge")
+    return get(system_id)
+
+
+def delete_sbom(system_id: str, sbom_id: str, user: str) -> dict:
+    with _lock, closing(_connect()) as db, db:
+        row = db.execute("SELECT name FROM sboms WHERE id = ? AND system_id = ?", (sbom_id, system_id)).fetchone()
+        if not row:
+            raise NotFound("Diese SBOM gibt es nicht.")
+        db.execute("DELETE FROM sboms WHERE id = ?", (sbom_id,))
+        _log(db, system_id, user, "SBOM gelöscht", row["name"])
+    return get(system_id)
+
+
+def packages() -> list[dict]:
+    with closing(_connect()) as db:
+        return sbom.packages(db)
+
+
+# ---------- Bewertung nach VDE SPEC 90012 und Risiken ----------
+def _entries(db, table: str) -> dict[str, dict]:
+    return {r["system_id"]: json.loads(r["data"]) for r in db.execute(f"SELECT system_id, data FROM {table}")}
+
+
+def _stand(db, table: str, system_id: str) -> dict:
+    row = db.execute(f"SELECT * FROM {table} WHERE system_id = ?", (system_id,)).fetchone()
+    return {"revision": row["revision"], "entries": json.loads(row["data"]), "user": row["user"], "at": row["at"]} if row \
+        else {"revision": 0, "entries": {}, "user": "", "at": ""}
+
+
+def _save_entries(table: str, model, keys, field: str, action: str, system_id: str, revision: int, entries: dict, user: str) -> dict:
+    try:
+        entries = model.clean(entries)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from None
+    with _lock, closing(_connect()) as db, db:
+        _row(db, system_id)
+        stand = _stand(db, table, system_id)
+        if stand["revision"] != revision:
+            raise Conflict("Jemand hat diese Angaben inzwischen geändert. Bitte die Seite neu laden.")
+        old = stand["entries"]
+        changed = [k for k in keys if old.get(k) != entries.get(k)]
+        if changed:
+            db.execute(f"INSERT OR REPLACE INTO {table} VALUES (?, ?, ?, ?, ?)",
+                       (system_id, revision + 1, json.dumps(entries, ensure_ascii=False), user, _now()))
+            _log(db, system_id, user, action,
+                 ", ".join(f"{k} {old.get(k, {}).get(field) or 'offen'} zu {entries.get(k, {}).get(field) or 'offen'}" for k in changed))
+    return get(system_id)
+
+
+def assess(system_id: str, revision: int, ratings: dict, user: str) -> dict:
+    return _save_entries("assessments", vcio, vcio.INDICATORS, "level", "Bewertung geändert", system_id, revision, ratings, user)
+
+
+def all_risk_checks() -> dict[str, dict]:
+    with closing(_connect()) as db:
+        return _entries(db, "risk_checks")
+
+
+def check_risks(system_id: str, revision: int, checks: dict, user: str) -> dict:
+    return _save_entries("risk_checks", risks, risks.RISKS, "state", "Risiken geändert", system_id, revision, checks, user)

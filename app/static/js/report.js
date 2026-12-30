@@ -1,0 +1,78 @@
+// Management-Report: wird bei jedem Öffnen aus der Liste der KI-Anwendungen berechnet, ohne eigene Daten
+import { $, esc, moment, riskTag } from "./dom.js";
+import { bought, resultLabel, resultOf, results, state } from "./state.js";
+import { affected, allRisks } from "./risks.js";
+import { levelTag } from "./vcio.js";
+
+const link = (s) => `<a href="#${esc(s.id)}">${esc(s.values.name)}</a>`;
+const figure = (value, label) => `<div class="figure"><strong>${value}</strong> <span>${esc(label)}</span></div>`;
+
+function figures(all) {
+  const count = (test) => all.filter(test).length;
+  return [
+    ...state.schema.countings.map((c) => figure(count((s) => Object.entries(c.where).every(([k, v]) => v.includes(s.values[k]))), c.label)),
+    figure(`${count((s) => s.reviewed_by)} von ${all.length}`, "Factsheets geprüft"),
+    figure(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, "vollständig bewertet"),
+  ].join("");
+}
+
+function risks(all) {
+  return results().map(({ id, label }) => {
+    const n = all.filter((s) => resultOf(s) === id).length;
+    return `<tr><th scope="row">${riskTag(id, label)}</th><td class="number">${n}</td><td class="bar"><span class="bar-fill risk-${esc(id)}" data-share="${all.length ? (100 * n) / all.length : 0}"></span></td></tr>`;
+  }).join("");
+}
+
+function matrix(all) {
+  const { model } = state.schema.vcio;
+  $("r-head").innerHTML = `<tr><th>KI-Anwendung</th><th>Einstufung KI-VO</th>${model.map((v) => `<th>${esc(v.title)}</th>`).join("")}<th>Bearbeitet</th></tr>`;
+  $("r-rows").innerHTML = all.map((s) => `<tr><td class="nowrap">${link(s)}</td><td>${riskTag(resultOf(s), resultLabel(s))}</td>
+    ${model.map((v) => `<td title="${esc(v.criteria.map((c) => `${c.id} ${c.title}: ${s.vcio.criteria[c.id].level || "nicht bewertet"}`).join("\n"))}">${levelTag(s.vcio.values[v.id].level)}</td>`).join("")}
+    <td class="nowrap">${s.vcio.done} von ${s.vcio.total}</td></tr>`).join("");
+}
+
+/** Handlungsbedarf, das Wichtigste zuerst. Zeilen ohne Treffer entfallen. */
+function actions(all) {
+  const weak = (s) => Object.values(s.vcio.values).some((v) => v.level === "F" || v.level === "G");
+  return [
+    ["Als verboten eingestuft, Einsatz klären", (s) => resultOf(s) === "verboten"],
+    ["Hochrisiko, Pflichten der KI-Verordnung umsetzen", (s) => resultOf(s) === "hoch"],
+    ["Stufe F oder G in mindestens einem Wert", weak],
+    ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen"],
+    ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion],
+    ["KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki")],
+    ["Factsheet noch nicht geprüft", (s) => !s.reviewed_by],
+    ["Bewertung nach VDE SPEC 90012 unvollständig", (s) => s.vcio.done < s.vcio.total],
+    ["Risikokatalog noch nicht vollständig geprüft", (s) => s.risks.done < s.risks.total],
+    ["Testdatensatz fehlt", (s) => !s.test_datasets && !bought(s)],
+    ["SBOM fehlt", (s) => !s.packages && !bought(s)],
+  ].map(([label, test]) => [label, all.filter(test)]).filter(([, hit]) => hit.length)
+    .map(([label, hit]) => `<li><strong>${esc(label)}</strong> (${hit.length})<span class="sub">${hit.map(link).join(", ")}</span></li>`).join("");
+}
+
+/** Zutreffende Risiken, die häufigsten zuerst */
+function catalog() {
+  const hits = allRisks().map((r) => [r, affected(r.id)]).filter(([, apps]) => apps.length).sort((a, b) => b[1].length - a[1].length);
+  $("r-risk-table").hidden = !hits.length;
+  $("r-risk-empty").hidden = !!hits.length;
+  $("r-risk-rows").innerHTML = hits.map(([r, apps]) => `<tr><td class="mono nowrap">${r.id}</td><td><strong>${esc(r.title)}</strong><span class="sub">${esc(r.text)}</span></td>
+    <td class="number">${apps.length}</td><td>${apps.map(link).join(", ")}</td></tr>`).join("");
+}
+
+export function openReport() {
+  const all = state.systems;
+  $("r-date").textContent = moment(new Date().toISOString());
+  $("r-figures").innerHTML = figures(all);
+  $("r-risks").innerHTML = risks(all);
+  document.querySelectorAll("#r-risks [data-share]").forEach((bar) => { bar.style.width = `${bar.dataset.share}%`; });
+  matrix(all);
+  catalog();
+  $("r-actions").innerHTML = actions(all) || "<li>Nichts offen.</li>";
+  $("report").hidden = false;
+}
+
+export function initReport() {
+  $("r-source").textContent = state.schema.vcio.source.title;
+  $("r-source").href = state.schema.vcio.source.url;
+  $("r-print").addEventListener("click", () => print());
+}

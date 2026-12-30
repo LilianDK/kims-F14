@@ -1,0 +1,30 @@
+# Einmalig vor dem ersten Bauen: docker login dhi.io   (gehärtete Basis-Images, kostenloses Docker-Konto)
+name: kims-f14
+
+services:
+  app:
+    build: ./app
+    image: ${DOCKERHUB_USER:-kims}/kims-f14:${TAG:-latest}
+    user: ${APP_USER:-65532:65532}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    ports:
+      - "127.0.0.1:${APP_PORT:-8780}:8000"   # nur auf diesem Rechner erreichbar
+    environment:
+      DATA_DIR: /data
+      PORTAL_URL: ${PORTAL_URL:-http://host.docker.internal:8097}
+      PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-http://localhost:8097}
+      LOCAL_USER: ${LOCAL_USER:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gemma4}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+      LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
+      LLM_CA_FILE: ${LLM_CA_FILE:-}   # Datei nach ./data legen und /data/<Name> eintragen
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/data

@@ -1,0 +1,91 @@
+# KIMS-F14
+
+Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
+
+- **Liste:** alle KI-Anwendungen, eine Zeile je Anwendung mit den wichtigsten der 12 Felder des „AI system factsheet“ (Datenmodell im OSF-Wiki (Projekt jrxyn)), mit Suche, Filter und Excel-Export. Leere Felder erscheinen als „offen“.
+- **Statistik:** Anzahl der KI-Anwendungen je Risikostufe über der Liste. Nicht eingestufte zählen als „offen“. Die Zählweise ist wählbar: alle Anwendungen, KI-Systeme nach KI-Verordnung oder KI-Systeme nach ISO/IEC 22989. Weitere stehen in `COUNTINGS` in `app/schema.py`.
+- **docsi:** Je Anwendung lässt sich die Adresse ihres Buchs in docsi eintragen, die Liste zeigt dann den Link. docsi öffnet immer das zuletzt gewählte Projekt, ein Link in ein anderes Projekt führt deshalb erst nach dessen Auswahl ans Ziel.
+- **KI-System oder nicht:** Beides wird getrennt mit Begründung festgehalten. Der Bereichsausschluss nach Art. 2 KI-Verordnung ist ein eigenes Feld mit Auswahl (zum Beispiel Militär, Forschung, quelloffene Lizenz). Ist eine Anwendung kein KI-System nach Art. 3 Nr. 1 oder ausgeschlossen, entfällt die Risikostufe. Nach ISO/IEC 22989 ist „ja“ vorbelegt und änderbar.
+- **Datensätze:** Jeder Datensatz hat ein Datenprofil mit 18 Attributen (`PROFILE` in `app/datasets.py`), dazu Version und Ablageort. Jedes KI-System braucht mindestens einen Testdatensatz. Zu jedem Testdatensatz können ein Validierungs- und ein Trainingsdatensatz gehören. Gespeichert werden Angaben und Ablageort, nicht die Daten.
+- **SBOM und Pakete:** Je Anwendung lassen sich SBOMs als CycloneDX oder SPDX hochladen. Die Ansicht „Pakete“ zeigt als Graph oder Tabelle zu jedem Bestandteil, wie viele und welche KI-Anwendungen ihn in welcher Version enthalten, auch gemeinsame Modelle und Basis-Images. Auf Schwachstellen prüft KIMS nicht.
+- **KI-System nach KI-Verordnung:** Das Ergebnis ergibt sich aus den Merkmalen nach Art. 3 Nr. 1, im Factsheet aufklappbar. Sechs sind Pflicht, die Anpassungsfähigkeit ist es nicht. Alle sechs erfüllt heißt KI-System, eines nicht erfüllt heißt kein KI-System, sonst offen.
+  Per Knopfdruck entwirft ein On-Prem-LLM Ergebnis und Begründung, Eingabe sind nur die Felder 6 bis 8. Unter jedem Feld steht „KI-generiert“ oder nach einer Änderung oder Bestätigung „Human Control“. Den Prompt sehen und ändern Admins unter „Verwaltung“.
+- **Risiken:** Katalog in drei Gruppen. „MITRE Risks“ und „Additional Risks“ sind angelegt und noch leer. „Macro Risks“ sind 21 Risiken in 6 Kategorien aus der Risikoliste im OSF-Wiki (Projekt jrxyn) (`app/risks.py`). Kennung, Kategorie und Titel stammen von dort, der deutsche Text ist ein eigener, ungeprüfter Vorschlag. Je Anwendung wird „trifft zu“ oder „trifft nicht zu“ mit Begründung oder Maßnahme eingetragen.
+- **Management-Report:** Bewertung der Vertrauenswürdigkeit nach [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO-Modell: 5 Werte, 15 Kriterien, 53 Indikatoren), dazu Einstufung und Handlungsbedarf. Er wird immer live aus der Liste berechnet. Bewertet wird auf der Seite der Anwendung, solange Indikatoren fehlen, steht im Report „nicht bewertet“. Die Kurztexte sind eigene Formulierungen, was die Stufen verlangen, steht in der Spezifikation.
+- **Dokumentation:** 13 Kapitel je Anwendung, jedes Speichern ergibt eine neue Version. Export als Markdown.
+- **Status:** Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung macht es wieder zum Entwurf. Der Verlauf zeigt, wer was geändert hat.
+
+Die KI entwirft nur die Begründungen zu Art. 3 Nr. 1. Alles andere folgt festen Regeln. Risikostufen sind eine Orientierung und keine Rechtsberatung.
+
+## Vorbelegte Anwendungen
+
+Beim ersten Start legt die App zwölf Anwendungen aus `app/seed/systems.json` an: docsi, emunutes, probe, spotter, leaper, bloodhound, hornet, firefly, quackflow, KIMS selbst und als Beispiele für eingekaufte Systeme Microsoft Copilot Studio und Microsoft Copilot Chat (aus öffentlichen Angaben von Microsoft). Die übrigen Angaben stammen aus den Repositories (Stand 30.12.2026). Risikostufe, Sicherheitsbauteil, Fehlanwendung und die Prüfung nach Art. 3 Nr. 1 sind Vorschläge (von Claude, deshalb als KI-generiert gekennzeichnet) und von niemandem geprüft. Jeder Eintrag wird nur einmal angelegt, gelöschte kommen nicht zurück.
+
+Die SBOMs dazu liegen in `app/seed/sboms`, erzeugt mit `tools/seed_sboms.py`. Acht Repositories legen eigene ab. Für leaper und hornet sind die Python-Pakete aus `requirements.txt` aufgelöst, das kann vom laufenden Image abweichen. Modelle und Basis-Image sind aus Dockerfile, README und Helm-Werten ergänzt.
+
+## Auf dem eigenen Rechner starten
+
+```bash
+docker login dhi.io        # einmalig, für die gehärteten Basis-Images
+cp .env.example .env       # zum Ausprobieren ohne Portal: LOCAL_USER=lokal eintragen
+docker compose up -d --build
+```
+
+Danach http://localhost:8780 öffnen. Unter Windows ohne Docker reicht ein Doppelklick auf `start-windows.bat` (braucht Python ab 3.12, installiert nur in den Ordner). Sonst mit Python 3.12:
+
+```bash
+cd app && pip install -r requirements.txt
+LOCAL_USER=lokal uvicorn main:app --port 8780
+```
+
+## Anmeldung
+
+Die Anmeldung kommt aus [app-portal](https://github.com/LilianDK/app-portal). Portal und KIMS müssen dafür auf derselben Domain liegen, sonst kommt das Cookie nicht an. Alle Angemeldeten können lesen, eintragen und als geprüft kennzeichnen, löschen kann nur ein Admin.
+
+## Sprachmodell
+
+| Variable | Helm-Wert | Bedeutung |
+|---|---|---|
+| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt |
+| `LLM_MODEL` | `llm.model` | Modellname, Vorgabe `gemma4` |
+| `LLM_API_KEY` | Secret `kims-f14-secrets` | nur, wenn der Server einen Schlüssel verlangt |
+| `LLM_TIMEOUT` | `llm.timeout` | Wartezeit in Sekunden. Gateways davor müssen genauso lange warten |
+| `LLM_JSON_MODE` | `llm.jsonMode` | `false`, wenn der Server `response_format` nicht kennt |
+| `LLM_CA_FILE` | `llm.caConfigMap` | Zertifikat der internen Zertifizierungsstelle, im Cluster eine ConfigMap mit `ca.crt`. Die Prüfung lässt sich nicht abschalten |
+
+Secret anlegen: `kubectl create secret generic kims-f14-secrets -n kims-f14 --from-literal=LLM_API_KEY=…`
+
+## In den Cluster bringen
+
+1. Auf Docker Hub das Repository `kims-f14` als **privat** anlegen.
+2. In GitHub unter Settings > Secrets and variables > Actions das Secret `DOCKERHUB_TOKEN` und die Variable `PUBLISH_IMAGE` = `true` anlegen. Ab dem nächsten Push auf `main` baut der Workflow das Image und trägt den Tag in `charts/kims-f14/values-prod.yaml` ein.
+3. Zugang zum privaten Image im Cluster anlegen und in `values-prod.yaml` `imagePullSecrets: [{name: dockerhub}]` eintragen:
+   `kubectl create secret docker-registry dockerhub -n kims-f14 --docker-username=… --docker-password=…`
+4. In Argo CD das private GitHub-Repository mit einem Lesezugang hinterlegen und die Anwendung wie in `argocd/application.yaml` anlegen.
+5. Die HTTPRoute der Plattform auf den Service `kims-f14` (Port 80) zeigen lassen.
+
+Es läuft genau ein Pod, weil die Daten in einer SQLite-Datei auf dem PVC liegen. Für das PVC ist eine Datensicherung nötig.
+
+## Geplante Schnittstellen
+
+Noch nicht gebaut, voraussichtlich kommen diese Systeme dazu:
+
+1. **Evaluierung der KI-Systeme mit [MLflow](https://mlflow.org).** KIMS verlinkt je KI-System auf die Evaluierung in MLflow und zeigt die wichtigsten Ergebnisse. Berührt die Kapitel E (Evaluation) und Z (Performance).
+2. **Evaluierung und Speicherung der Trainings-, Validierungs- und Testdaten.** Vom ersten System getrennt, Werkzeug noch offen. Von dort kommen später die Metadaten der Datensätze, mit den 18 Attributen des Datenprofils. Die Daten selbst liegen voraussichtlich auf einem S3-Speicher, KIMS speichert nur den Verweis (`s3://bucket/pfad`) und nimmt keine Zugangsdaten an. Bis dahin wird das Datenprofil in KIMS von Hand gepflegt. Berührt die Datensätze und die Kapitel B1 und B2.
+3. **Risikoanalyse der SBOMs mit [OWASP Dependency-Track](https://dependencytrack.org/).** Dependency-Track prüft die Pakete laufend auf Schwachstellen, KIMS zeigt das Ergebnis je Paket und KI-Anwendung. Dependency-Track liest CycloneDX, spotter-ARC legt seine SBOMs bisher als SPDX ab. KIMS speichert nur Art, Name, Version und Lizenz, die vollständige SBOM geht deshalb direkt aus dem jeweiligen Repository an Dependency-Track.
+
+Andere Systeme können sich auf die Kennungen verlassen: `id` von KI-Anwendung und Datensatz ändert sich nie und wird nicht neu vergeben, `KI-001` und `DS-001` ebenso. Für die Version gibt es bei beiden ein eigenes Feld. Offen sind Anmeldung zwischen den Systemen und Richtung des Austauschs, heute verlangt jede Schnittstelle eine Anmeldung im Portal.
+
+## Entwickeln
+
+```bash
+pip install -r app/requirements-dev.txt
+python -m pytest -q
+tools/sbom.sh              # nach Änderungen an app/requirements.txt
+```
+
+Bei jeder Änderung `app/VERSION` hochzählen und `app/RELEASE_NOTES.md` ergänzen. Das Aussehen steht in `app/static/css/theme.css`, das Datenmodell in `app/schema.py`.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

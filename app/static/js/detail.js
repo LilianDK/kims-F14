@@ -1,0 +1,166 @@
+// Detailseite einer KI-Anwendung: links das Factsheet, rechts Dokumentation und Verlauf
+import { $, errorHtml, esc, moment, riskTag } from "./dom.js";
+import { api } from "./api.js";
+import { initCriteria } from "./criteria.js";
+import { fieldsHtml, fitTextareas, readFields } from "./fields.js";
+import { initDatasets, renderDatasets } from "./datasets.js";
+import { initSboms, renderSboms } from "./packages.js";
+import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
+import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
+import { resultLabel, resultOf, state } from "./state.js";
+
+let current = null, chapter = "A1", onChange = () => {};
+const dirty = { sheet: false, chapter: false };
+
+export const hasUnsaved = () => dirty.sheet || dirty.chapter || assessmentDirty() || risksDirty();
+export const discard = () => { dirty.sheet = dirty.chapter = false; discardAssessment(); discardRisks(); };
+
+function renderHead() {
+  const s = current;
+  $("detail-number").textContent = s.number;
+  $("detail-title").textContent = s.values.name;
+  $("detail-risk").innerHTML = riskTag(resultOf(s), resultLabel(s));
+  $("detail-state").textContent = s.reviewed_by ? `Geprüft von ${s.reviewed_by}, ${moment(s.reviewed_at)}`
+    : `Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`;
+  $("review").hidden = !!s.reviewed_by;
+  $("remove").hidden = !state.user.admin;
+  $("detail-docsi").hidden = !s.values.docsi;
+  $("detail-docsi").href = s.values.docsi || "#";
+  $("detail-export").href = api.exportUrl(s);
+}
+
+function renderSheet() {
+  const opened = $("criteria")?.open && $("sheet").dataset.system === current.id;
+  $("sheet").dataset.system = current.id;
+  $("sheet-fields").innerHTML = fieldsHtml(current.values, current);
+  fitTextareas($("sheet-fields"));
+  $("criteria").addEventListener("toggle", () => fitTextareas($("criteria")));    // zugeklappt haben Textfelder keine Höhe
+  $("criteria").open = opened;
+  dirty.sheet = false;
+}
+
+function renderChapters() {
+  const groups = Object.groupBy ? Object.groupBy(state.schema.chapters, (c) => c.group)
+    : state.schema.chapters.reduce((all, c) => { (all[c.group] ??= []).push(c); return all; }, {});
+  $("chapters").innerHTML = Object.entries(groups).map(([group, chapters]) => `<div class="chapter-group"><span class="label">${esc(group)}</span>
+    ${chapters.map((c) => `<button type="button" data-chapter="${c.id}" aria-pressed="${c.id === chapter}" title="${esc(c.original)}">
+      <span class="mono">${c.id}</span> ${esc(c.title)}<span class="dot ${current.chapters.includes(c.id) ? "filled" : ""}">${current.chapters.includes(c.id) ? "ausgefüllt" : "leer"}</span></button>`).join("")}</div>`).join("");
+}
+
+function renderChapter() {
+  const c = state.schema.chapters.find((x) => x.id === chapter), doc = current.documentation[chapter];
+  $("chapter-title").textContent = `${c.id} ${c.title}`;
+  $("chapter-text").value = doc?.text ?? "";
+  $("chapter-state").textContent = doc ? `Version ${doc.version}, ${doc.user}, ${moment(doc.at)}` : "Noch nichts eingetragen.";
+  $("chapter-versions").hidden = !doc || doc.version < 2;
+  $("chapter-old").innerHTML = "";
+  $("chapter-msg").textContent = "";
+  renderAuto();
+  $("chapter-template").hidden = !c.template || !!doc?.text;
+  dirty.chapter = false;
+}
+
+/** Kapitel A1 füllt sich aus der Prüfung im Factsheet, das Textfeld ist dort nur für Ergänzungen */
+function renderAuto() {
+  $("chapter-auto").hidden = chapter !== "A1";
+  $("chapter-auto-text").textContent = current.criteria.report;
+}
+
+function renderHistory() {
+  $("history").innerHTML = current.history.map((h) => `<li><strong>${esc(h.action)}</strong>${h.detail ? `: ${esc(h.detail)}` : ""}
+    <span class="sub">${esc(h.user)}, ${moment(h.at)}</span></li>`).join("");
+}
+
+function accept(system) {
+  current = system;
+  onChange(system);
+  renderHead();
+  renderChapters();
+  renderAuto();
+  renderDatasets(system);
+  renderSboms(system);
+  renderAssessment(system);
+  renderRisks(system);
+  renderHistory();
+}
+
+async function run(msg, action, done) {
+  $(msg).textContent = "";
+  try {
+    accept(await action());
+    done();
+    $(msg).textContent = "Gespeichert.";
+  } catch (err) {
+    $(msg).innerHTML = errorHtml(err.message);
+  }
+}
+
+export async function openDetail(id) {
+  const system = await api.system(id);
+  current = system;
+  chapter = "A1";
+  $("sheet-msg").textContent = "";
+  $("remove-confirm").hidden = true;
+  $("detail").hidden = false;      // vor dem Füllen, sonst ist die Höhe der Textfelder 0
+  accept(system);
+  renderSheet();
+  renderChapter();
+}
+
+export function initDetail(changed, removed) {
+  onChange = changed;
+  initCriteria(() => current, () => dirty.sheet, (system) => { accept(system); renderSheet(); });
+  initDatasets(accept);
+  initSboms(accept);
+  initAssessment(accept);
+  initRisks(accept);
+  $("sheet").addEventListener("input", () => { dirty.sheet = true; });
+  $("sheet").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run("sheet-msg", () => api.update(current, readFields($("sheet"))), renderSheet);
+  });
+  $("review").addEventListener("click", () => {
+    if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml("Bitte das Factsheet zuerst speichern."); return; }
+    run("sheet-msg", () => api.review(current), () => {});
+  });
+  $("remove").addEventListener("click", () => { $("remove-confirm").hidden = false; });
+  $("remove-cancel").addEventListener("click", () => { $("remove-confirm").hidden = true; });
+  $("remove-yes").addEventListener("click", async () => {
+    try {
+      await api.remove(current);
+      discard();
+      removed(current.id);
+    } catch (err) {
+      $("sheet-msg").innerHTML = errorHtml(err.message);
+    }
+  });
+  $("chapters").addEventListener("click", (e) => {
+    const button = e.target.closest("[data-chapter]");
+    if (!button || button.dataset.chapter === chapter) return;
+    if (dirty.chapter) { $("chapter-msg").innerHTML = errorHtml("Bitte das Kapitel zuerst speichern oder die Eingabe verwerfen."); return; }
+    chapter = button.dataset.chapter;
+    renderChapters();
+    renderChapter();
+  });
+  $("chapter-text").addEventListener("input", () => { dirty.chapter = true; });
+  $("chapter-template").addEventListener("click", () => {
+    const text = $("chapter-text"), { template } = state.schema.chapters.find((c) => c.id === chapter);
+    text.value = text.value.trim() ? `${text.value.trim()}\n\n${template}` : template;
+    dirty.chapter = true;
+    $("chapter-template").hidden = true;
+    text.focus();
+  });
+  $("chapter-reset").addEventListener("click", renderChapter);
+  $("chapter-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run("chapter-msg", () => api.saveChapter(current, chapter, current.documentation[chapter]?.version ?? 0, $("chapter-text").value), renderChapter);
+  });
+  $("chapter-versions").addEventListener("click", async () => {
+    try {
+      const versions = await api.chapterVersions(current, chapter);
+      $("chapter-old").innerHTML = versions.slice(1).map((v) => `<details><summary>Version ${v.version}, ${esc(v.user)}, ${moment(v.at)}</summary><pre>${esc(v.text) || "(leer)"}</pre></details>`).join("");
+    } catch (err) {
+      $("chapter-msg").innerHTML = errorHtml(err.message);
+    }
+  });
+}

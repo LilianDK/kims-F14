@@ -1,0 +1,39 @@
+# Release Notes
+
+<!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
+     Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
+
+## 0.2.1
+
+- Hintergrund mit Kirschzweigen, Ton in Ton, weiß in hell und blau in dunkel
+- Kacheln der Statistik mit einer Kirschblüte aus feinen Punkten in der Farbe der Stufe. Beim Darüberfahren verwehen Blätter und sammeln sich wieder. Bei reduzierter Bewegung im System steht sie still
+
+## 0.2.0
+
+- Titel „KI-Managementsystem“
+- Spalten der Liste nach Konzeption, Umsetzung und Betrieb geordnet, dazu Status und „Zuletzt geändert“
+- Herkunft je Anwendung: Eigenentwicklung oder eingekauft, mit Microsoft Copilot Studio und Microsoft Copilot Chat als Beispielen
+- Pakete als Graph: eine Auswahl zeigt betroffene KI-Anwendungen und Versionen, Pakete mit gleichen Verbindungen sind zusammengefasst. Die Tabelle bleibt umschaltbar
+- Risikokatalog in drei Gruppen: Macro Risks mit den bisherigen 21 Risiken, MITRE Risks und Additional Risks noch leer. Der Katalog steht jetzt in der Verwaltung
+- Tabellenzeilen abwechselnd hell und dunkel
+- Bessere Bedienung mit Tastatur und Vorleseprogramm, stärkere Kontraste
+
+## 0.1.0
+
+- Liste aller KI-Anwendungen mit den 12 Feldern des „AI system factsheet“, mit Suche, Filter und Excel-Export
+- Statistik über der Liste: Anzahl der KI-Anwendungen je Risikostufe, ein Klick filtert die Liste, gezählt wird nach KI-Verordnung, nach ISO/IEC 22989 oder über alle Anwendungen
+- KI-System nach KI-Verordnung: Prüfung der Merkmale aus Art. 3 Nr. 1 im Factsheet, das Ergebnis ergibt sich daraus
+- Die KI entwirft Ergebnis und Begründung je Merkmal aus den Feldern 6 bis 8. Unter jedem Feld steht „KI-generiert“ oder „Human Control“
+- Verwaltung für Admins: Prompt ansehen, ändern und auf den Standard zurücksetzen
+- Je Anwendung mit Begründung: Bereichsausschluss nach Art. 2 und KI-System nach ISO/IEC 22989
+- Je Anwendung ein Link zu ihrer Dokumentation in docsi
+- Datensätze je Anwendung: mindestens ein Testdatensatz, dazu je ein Validierungs- und Trainingsdatensatz. Die Liste zeigt, wo der Testdatensatz fehlt
+- Datenprofil mit 18 Attributen für jeden Datensatz
+- SBOM je Anwendung (CycloneDX oder SPDX) und eine Paketansicht: welches Paket in welcher Version wie viele KI-Anwendungen betrifft
+- Management-Report nach VDE SPEC 90012, berechnet aus der Liste, mit Handlungsbedarf und Druckansicht. Bewertet wird je Anwendung mit 53 Indikatoren
+- Risikokatalog mit 21 Risiken aus dem OSF-Wiki: je Anwendung prüfen, was zutrifft, dazu eine Übersicht, welches Risiko wie viele KI-Anwendungen betrifft
+- Dokumentation je Anwendung in 13 Kapiteln, Kapitel A1 füllt sich aus der Prüfung im Factsheet, drei haben eine Vorlage aus dem OSF-Wiki, jede Änderung ergibt eine neue Version
+- Status „Entwurf“ oder „Geprüft“, Datum der letzten Änderung und ein Verlauf, der zeigt, wer was geändert hat
+- Zwölf Anwendungen sind vorbelegt, noch ungeprüft: docsi, emunutes, probe, spotter, leaper, bloodhound, hornet, firefly, quackflow KIMS selbst, Microsoft Copilot Studio und Microsoft Copilot Chat
+- Bedienung mit Tastatur, Kontraste und Beschriftungen nach WCAG 2.2 AA überarbeitet
+- Anmeldung über app-portal

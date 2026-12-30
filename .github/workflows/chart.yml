@@ -1,0 +1,22 @@
+name: chart-check
+
+# Prüft den Chart mit den Cluster-Werten, bevor Argo CD sie sieht.
+on:
+  push:
+    paths: ["charts/**"]
+  pull_request:
+    paths: ["charts/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4   # v4
+      - name: helm lint
+        run: helm lint charts/kims-f14 -f charts/kims-f14/values-prod.yaml --strict
+      - name: helm template
+        run: helm template kims-f14 charts/kims-f14 -f charts/kims-f14/values-prod.yaml > /dev/null

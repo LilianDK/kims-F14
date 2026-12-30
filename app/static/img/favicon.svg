@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Das schwarze Loch von der Startseite des app-portals, von vorn: dunkler Kern, heller Lichtring, blauer Nebel,
+       Lichtbögen und Funken in Weiß und Gold. Vereinfacht, damit es auch in 16 Pixeln erkennbar ist. -->
+  <defs>
+    <radialGradient id="n" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#dfe3ff"/><stop offset=".64" stop-color="#6f7dfa"/><stop offset=".84" stop-color="#2b3bc4" stop-opacity=".75"/><stop offset="1" stop-color="#1a2a8f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0a1230"/>
+  <circle cx="32" cy="32" r="31" fill="url(#n)"/>
+  <g fill="none" stroke="#e6e9ff" stroke-width="1.6" stroke-linecap="round" opacity=".8">
+    <path d="M52 33 A21 21 0 0 1 34 53"/><path d="M12 31 A21 21 0 0 1 30 11"/>
+  </g>
+  <circle cx="32" cy="32" r="15.5" fill="#000" stroke="#fff" stroke-width="3"/>
+  <g fill="#ffd073"><circle cx="51" cy="18" r="2.4"/><circle cx="14" cy="47" r="2"/></g>
+  <g fill="#fff"><circle cx="43" cy="9" r="1.3"/><circle cx="22" cy="55" r="1.3"/><circle cx="8" cy="33" r="1.2"/><circle cx="56" cy="31" r="1.2"/></g>
+</svg>

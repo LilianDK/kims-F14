@@ -1,0 +1,173 @@
+# Testet die App, baut das Image und lädt es auf Docker Hub hoch.
+# Einmalig in GitHub unter Settings > Secrets and variables > Actions anlegen:
+#   DOCKERHUB_USERNAME  Docker-Hub-Benutzername (optional, Standard siehe env unten)
+#   DOCKERHUB_TOKEN     Docker-Hub-Zugriffstoken (Account Settings > Personal access tokens, Recht "Read & Write").
+#                       Damit meldet sich der Workflow auch bei dhi.io an, dort liegen die gehärteten Basis-Images
+# und unter Variables:
+#   PUBLISH_IMAGE = true  Erst dann wird ein Image gebaut und hochgeladen. Vorher auf Docker Hub das Repository
+#                         kims-f14 als privat anlegen, sonst entsteht es beim ersten Hochladen eventuell öffentlich.
+# Läuft bei jedem Push auf main (Tags "latest" und "sha-xxxxxxx") und bei Versions-Tags wie v1.9.0 (Tag "1.9.0").
+# Danach schreibt er Image-Namen und Tag in charts/kims-f14/values-prod.yaml -> Argo CD synct (GitOps).
+# Vor dem Hochladen laufen die Tests noch einmal im fertigen Image, unter denselben Einschränkungen wie im Cluster.
+# Pull Requests aus Forks bekommen keine Secrets, dort laufen nur die Tests.
+# Jeder Build erzeugt eine SBOM (Liste aller enthaltenen Pakete): am Image und als Datei beim Workflow-Lauf.
+name: Docker Hub
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["charts/**", "argocd/**", "**.md"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["charts/**", "argocd/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Der Benutzername ist nicht geheim (er steht auch im Image-Namen). Ein gleichnamiges Secret hat Vorrang.
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'schiggyldk' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r app/requirements-dev.txt
+      - run: python -m pytest -q
+
+  build:
+    needs: test
+    if: vars.PUBLISH_IMAGE == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f   # v3
+
+      - name: Bei dhi.io anmelden (Basis-Images)
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9   # v3
+        with:
+          registry: dhi.io
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Bei Docker Hub anmelden
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9   # v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tags bestimmen
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051   # v5
+        with:
+          images: ${{ env.DOCKERHUB_USERNAME }}/kims-f14
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-,format=short
+
+      - name: Image zum Prüfen bauen
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8   # v6
+        with:
+          context: ./app
+          platforms: linux/amd64
+          load: true
+          tags: kims-f14:check
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # Nutzer 10001 und die Einschränkungen stehen so auch im Chart (_helpers.tpl)
+      - name: Image prüfen
+        run: |
+          limits="--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges"
+          python3 -m pip install -q --target "$RUNNER_TEMP/pytest" "$(grep '^pytest==' app/requirements-dev.txt)"
+
+          echo "::group::Tests im Image"
+          docker run --rm $limits --user 10001:10001 -e PYTHONPATH=/pytest \
+            -v "$RUNNER_TEMP/pytest:/pytest:ro" -v "$PWD/tests:/w/tests:ro" \
+            kims-f14:check python -m pytest -q -p no:cacheprovider /w/tests
+          echo "::endgroup::"
+
+          start() {   # Name, Port, weitere Angaben: startet das Image und wartet auf eine Antwort
+            docker run -d --name "$1" -p "$2:8000" -e DATA_DIR=/data $limits "${@:3}" kims-f14:check
+            for _ in $(seq 1 30); do
+              curl -fsS "http://127.0.0.1:$2/healthz" 2>/dev/null && return 0
+              sleep 1
+            done
+            docker logs "$1"; return 1
+          }
+          start cluster 8001 --user 10001:10001 --tmpfs /data:uid=10001,gid=10001
+          start standard 8002 -v kims-data:/data   # ohne Angabe: Nutzer des Images
+          curl -fsS http://127.0.0.1:8002/ | grep -q "KIMS-F14"
+
+          test "$(docker exec standard python -c 'import os; print(os.getuid())')" = 65532
+          for tool in sh bash apt apt-get dpkg; do
+            if docker run --rm --entrypoint "$tool" kims-f14:check --version >/dev/null 2>&1; then
+              echo "$tool ist im Image, sollte es aber nicht sein"; exit 1
+            fi
+          done
+          docker rm -f cluster standard
+
+      - name: Bauen und hochladen
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8   # v6
+        with:
+          context: ./app
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}   # bei Pull Requests nur bauen
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: ${{ github.event_name != 'pull_request' }}   # hängt am Image, je Architektur eine
+
+      - name: SBOM als Datei ablegen
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56   # v0.24.4, fest, weil von Dritten
+        with:
+          image: kims-f14:check
+          format: cyclonedx-json
+          artifact-name: kims-f14-sbom.cdx.json
+
+  # GitOps: neuen Tag in values-prod.yaml schreiben -> Argo CD synct automatisch
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # um den Image-Tag in values-prod.yaml zurückzuschreiben
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          ref: main
+          fetch-depth: 0   # die Historie zeigt, welcher Stand der neuere ist
+      - name: Image-Tag in values.yaml und values-prod.yaml aktualisieren
+        env:
+          CHART: charts/kims-f14
+          REPO: docker.io/${{ env.DOCKERHUB_USERNAME }}/kims-f14
+        run: |
+          export TAG="sha-${GITHUB_SHA::7}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Mehrere Merges kurz nacheinander laufen gleichzeitig. Deshalb immer vom neuesten main ausgehen und bei
+          # einem Zusammenstoß neu beginnen. Ist schon ein neuerer Stand eingetragen, bleibt er stehen.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            current=$(yq '.image.tag' "$CHART/values-prod.yaml")
+            if git merge-base --is-ancestor "$GITHUB_SHA" "${current#sha-}" 2>/dev/null; then
+              echo "Eingetragen ist bereits ${current}, das enthält ${TAG}."
+              exit 0
+            fi
+            for f in "$CHART/values.yaml" "$CHART/values-prod.yaml"; do
+              yq -i '.image.tag = strenv(TAG) | .image.repository = strenv(REPO)' "$f"
+            done
+            git add "$CHART"
+            git commit -m "deploy: kims-f14 ${TAG}"
+            git push origin HEAD:main && exit 0
+            sleep $((attempt * 3))
+          done
+          exit 1

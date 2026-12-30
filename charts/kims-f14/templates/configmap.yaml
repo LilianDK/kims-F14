@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kims.fullname" . }}-config
+  labels:
+    {{- include "kims.labels" (list . "app") | nindent 4 }}
+data:
+  DATA_DIR: /data
+  APP_BUILD: {{ .Values.image.tag | quote }}
+  PORTAL_URL: {{ required "portal.url ist Pflicht (Service von app-portal)" .Values.portal.url | quote }}
+  PORTAL_PUBLIC_URL: {{ .Values.portal.publicUrl | quote }}
+  LLM_BASE_URL: {{ .Values.llm.baseUrl | quote }}
+  LLM_MODEL: {{ .Values.llm.model | quote }}
+  LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}
+  LLM_JSON_MODE: {{ .Values.llm.jsonMode | quote }}
+  LLM_CA_FILE: {{ if .Values.llm.caConfigMap }}"/etc/kims-ca/ca.crt"{{ else }}""{{ end }}

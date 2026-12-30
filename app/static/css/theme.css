@@ -1,0 +1,145 @@
+/* =====================================================================
+   KIMS · Design-Stellschrauben
+   ---------------------------------------------------------------------
+   Hier wird das komplette Aussehen der Oberfläche eingestellt.
+   Alle anderen CSS-Dateien verwenden nur diese Variablen. Wer Schrift,
+   Abstände, Ecken oder Farben ändern will, muss nur diese Datei anfassen.
+
+   Nach dem Ändern: Seite neu laden (bei Docker vorher
+   `docker compose up -d --build`).
+   ===================================================================== */
+
+:root {
+  /* ---------- 1. Schrift ---------- */
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-size-root: 15px;     /* Grundgröße, alle rem-Werte beziehen sich darauf */
+  --line-height: 1.5;
+
+  --text-xs:   0.72rem;       /* kleine Großbuchstaben-Labels, Tabellenköpfe, Badges */
+  --text-sm:   0.82rem;       /* Hinweise, Statuszeilen, Legende */
+  --text-md:   0.9rem;        /* Eingabefelder, Buttons, Tabelleninhalt */
+  --text-lg:   1rem;          /* Überschriften der aufklappbaren Abschnitte */
+  --text-brand: 1.35rem;      /* App-Name in der Kopfzeile */
+  --text-h1:   2.1rem;        /* Seitenüberschrift */
+
+  --weight-normal: 400;
+  --weight-bold: 600;
+  --weight-heavy: 700;
+  --weight-brand: 300;        /* App-Name: dünn wie bei hornet-ARC */
+  --label-spacing: 0.1em;     /* Buchstabenabstand der Großbuchstaben-Labels */
+
+  /* ---------- 2. Abstände ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+
+  --page-padding-x: var(--space-7);   /* Rand links/rechts der Seite */
+  --page-padding-y: 28px;             /* Rand oben/unten der Seite */
+  --column-gap: var(--space-6);       /* Abstand zwischen Factsheet und Dokumentation */
+  --panel-gap: var(--space-4);        /* Abstand zwischen den Boxen links */
+  --panel-padding-y: 18px;            /* Innenabstand der Boxen */
+  --panel-padding-x: 22px;
+  --control-padding-y: 7px;           /* Innenabstand von Eingabefeldern und Buttons */
+  --control-padding-x: 10px;
+  --table-cell-padding: 6px 12px;
+
+  /* ---------- 3. Ecken, Rahmen, Schatten ---------- */
+  --radius-sm: 4px;           /* Buttons, Eingabefelder, Tabelle */
+  --radius-md: 8px;           /* Boxen */
+  --border-width: 1px;
+  --accent-bar: 3px;          /* farbiger Balken links (Statusmeldung, Auswahl, Treffer) */
+  --panel-shadow: 0 2px 12px rgba(15, 31, 56, 0.12);
+  --panel-blur: 8px;          /* Weichzeichner hinter den Boxen */
+
+  /* ---------- 4. Layout ---------- */
+  --topbar-height: 56px;
+  --pattern-size: 960px 960px; /* Größe einer Kachel des Hintergrundmusters */
+
+}
+
+/* ---------- 5. Farben hell ---------- */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --topbar: #0b1f3d;          /* Kopfzeile */
+  --topbar-text: #ffffff;
+  --topbar-muted: #8ea3c0;
+
+  --bg: #dde6f2;              /* Seitenhintergrund */
+  --pattern: url("../img/pattern-light.svg");
+  --veil: rgba(221, 230, 242, 0.35); /* dämpft das Muster; 0 = kräftig, 1 = unsichtbar */
+  --panel: rgba(255, 255, 255, 0.97); /* Boxen; letzter Wert = Deckkraft */
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;       /* leicht abgesetzte Flächen (Tabellenkopf, Upload) */
+
+  --stripe: #e9eff8;          /* jede zweite Tabellenzeile */
+  --row-hover: #d5e2f5;       /* Zeile unter dem Mauszeiger */
+
+  --heading: #0b1f3d;
+  --text: #0f1f38;
+  --muted: #51607a;           /* gedämpfter Text */
+  --on-pattern: #2f3d55;      /* Text direkt auf dem Hintergrundmuster */
+  --control-line: #74839c;    /* Rand von Eingabefeldern und Knöpfen, mindestens 3:1 */
+  --line: #dde4ee;            /* Trennlinien und Rahmen */
+
+  --primary: #1f5fbf;         /* Hauptfarbe: Buttons, Pfeile, Auswahl */
+  --primary-hover: #174c9a;
+  --on-primary: #ffffff;
+  --link: #1f5fbf;
+
+  --input: #e8eef7;           /* Hintergrund von Eingabefeldern */
+  --input-focus: #ffffff;
+
+  --warn: #c58a00;            /* Warnungen */
+  --risk-verboten: #a4161a;   /* Einstufung: Fläche der Marken, Schrift darauf ist weiß */
+  --risk-hoch: #b34700;
+  --risk-begrenzt: #1f5fbf;
+  --risk-minimal: #2b7a3d;
+  --risk-offen: #5b6b82;
+
+  --graph-model: #b0307a;     /* KI-Modelle im Paketgraph */
+  --graph-edge: #b9c5d6;      /* Verbindungen, solange nichts ausgewählt ist */
+}
+
+/* ---------- 6. Farben dunkel ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --topbar: #06122a;
+  --topbar-text: #ffffff;
+  --topbar-muted: #7f93b3;
+
+  --bg: #0a1a36;
+  --pattern: url("../img/pattern-dark.svg");
+  --veil: rgba(10, 26, 54, 0.35);
+  --panel: rgba(12, 30, 62, 0.97);
+  --surface: #0f2448;
+  --surface-2: #0c1f40;
+
+  --stripe: #17315d;
+  --row-hover: #234478;
+
+  --heading: #ffffff;
+  --text: #e9f0fb;
+  --muted: #a3b5d0;
+  --on-pattern: #d3def0;
+  --control-line: #7189b3;
+  --line: #1f3a66;
+
+  --primary: #5b98ee;
+  --primary-hover: #7fb0f5;
+  --on-primary: #06122a;
+  --link: #7fb4ff;
+
+  --input: #132c55;
+  --input-focus: #173462;
+
+  --graph-model: #e0679f;
+  --graph-edge: #34507f;
+
+  --warn: #e0a526;
+  --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}

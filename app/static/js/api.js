@@ -1,0 +1,48 @@
+// Alle Aufrufe an das Backend an einer Stelle
+
+async function request(path, method = "GET", data) {
+  const options = data === undefined ? { method }
+    : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+  return answer(await fetch(path, options));
+}
+
+async function answer(r) {
+  const body = await r.json().catch(() => ({}));
+  // FastAPI liefert Fehler als Text oder als Liste von Prüffehlern
+  const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
+  if (!r.ok) throw Object.assign(new Error(detail || `Fehler ${r.status}`), { status: r.status });
+  return body;
+}
+
+const system = (id) => `api/systems/${encodeURIComponent(id)}`;
+
+export const api = {
+  info: () => request("api/info"),
+  me: () => request("api/me"),
+  releaseNotes: () => request("api/release-notes"),
+  schema: () => request("api/schema"),
+  systems: () => request("api/systems"),
+  system: (id) => request(system(id)),
+  create: (values) => request("api/systems", "POST", { values }),
+  update: (s, values) => request(system(s.id), "PUT", { revision: s.revision, values }),
+  review: (s) => request(`${system(s.id)}/review`, "POST", { revision: s.revision }),
+  remove: (s) => request(system(s.id), "DELETE"),
+  saveChapter: (s, chapter, version, text) => request(`${system(s.id)}/chapters/${chapter}`, "PUT", { version, text }),
+  addDataset: (s, role, testId, values) => request(`${system(s.id)}/datasets`, "POST", { role, test_id: testId, values }),
+  updateDataset: (s, d, values) => request(`${system(s.id)}/datasets/${d.id}`, "PUT", { revision: d.revision, values }),
+  removeDataset: (s, d) => request(`${system(s.id)}/datasets/${d.id}`, "DELETE"),
+  packages: () => request("api/packages"),
+  async addSbom(s, file) {
+    const r = await fetch(`${system(s.id)}/sboms/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: file });
+    return answer(r);
+  },
+  removeSbom: (s, sbom) => request(`${system(s.id)}/sboms/${sbom.id}`, "DELETE"),
+  assess: (s, ratings) => request(`${system(s.id)}/assessment`, "PUT", { revision: s.assessment.revision, ratings }),
+  saveRisks: (s, checks) => request(`${system(s.id)}/risks`, "PUT", { revision: s.risk_check.revision, checks }),
+  generateCriteria: (s, criteria) => request(`${system(s.id)}/criteria`, "POST", { revision: s.revision, criteria }),
+  confirmCriterion: (s, id) => request(`${system(s.id)}/criteria/${id}/confirm`, "POST", { revision: s.revision }),
+  prompt: () => request("api/prompt"),
+  savePrompt: (version, text) => request("api/prompt", "PUT", { version, text }),
+  chapterVersions: (s, chapter) => request(`${system(s.id)}/chapters/${chapter}/versions`),
+  exportUrl: (s) => `${system(s.id)}/export`,
+};

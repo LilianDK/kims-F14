@@ -1,0 +1,38 @@
+# Standardwerte. Im Cluster werden sie durch values-prod.yaml überschrieben.
+
+image:
+  # Der CI-Workflow setzt Namen und Tag in values.yaml und values-prod.yaml.
+  repository: docker.io/schiggyldk/kims-f14
+  tag: latest
+  pullPolicy: IfNotPresent
+# Nötig, wenn das Image auf Docker Hub privat ist: [{name: dockerhub}], Secret anlegen siehe README
+imagePullSecrets: []
+# Anmeldung und Rollen kommen aus app-portal
+portal:
+  url: http://app-portal.app-portal.svc.cluster.local # Service des Portals im Cluster
+  publicUrl: / # Adresse des Portals im Browser; "/" = gleiche Domain, Portal an der Wurzel
+# On-Prem-LLM für die Entwürfe zu Art. 3 Nr. 1 KI-VO, wie bei quackflow-F14. baseUrl leer = ohne KI
+llm:
+  baseUrl: http://ollama.ollama.svc.cluster.local:11434/v1
+  model: gemma4
+  timeout: "300"
+  jsonMode: "true"
+  caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
+# Optionales Secret mit LLM_API_KEY, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
+existingSecret: kims-f14-secrets
+# Factsheets, Dokumentation und Verlauf werden dauerhaft gespeichert (nur Text, braucht wenig Platz).
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: "" # leer = Standard-StorageClass des Clusters
+  accessMode: ReadWriteOnce
+# Externer Zugriff läuft über HTTPRoute/ListenerSet der Plattform (Gateway API),
+# die auf den Service der App zeigt.
+service:
+  port: 80
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 512Mi}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,21 @@
+"""Einstellungen, ausschließlich aus Umgebungsvariablen (.env bzw. im Cluster ConfigMap)."""
+import os
+
+DATA_DIR = os.getenv("DATA_DIR", "../data")
+
+# Anmeldung über app-portal. PORTAL_URL: Adresse, unter der diese App das Portal erreicht (im Cluster der Service).
+PORTAL_URL = os.getenv("PORTAL_URL", "http://localhost:8097").rstrip("/")
+# Adresse des Portals im Browser, für den Link „Zum Portal“. "/" = Portal liegt auf derselben Domain an der Wurzel.
+PORTAL_PUBLIC_URL = os.getenv("PORTAL_PUBLIC_URL", "/")
+PORTAL_TIMEOUT = float(os.getenv("PORTAL_TIMEOUT", "5"))
+# Nur zum Ausprobieren auf dem eigenen Rechner: Name eintragen, dann entfällt die Anmeldung.
+# Die App antwortet damit nur unter localhost.
+LOCAL_USER = os.getenv("LOCAL_USER", "").strip()
+
+# On-Prem-LLM (OpenAI-kompatibel, mit /v1 am Ende). Leer = keine KI, die Knöpfe zum Erzeugen sind dann gesperrt.
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemma4").strip()
+LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
+LLM_JSON_MODE = os.getenv("LLM_JSON_MODE", "true").strip().lower() != "false"
+LLM_CA_FILE = os.getenv("LLM_CA_FILE", "").strip()   # PEM-Datei der internen Zertifizierungsstelle
