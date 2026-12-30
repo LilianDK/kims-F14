@@ -17,6 +17,7 @@ def client(tmp_path, monkeypatch):
     """App mit leerem Datenordner, angemeldet als Admin mit Exportrecht. Anderes Konto: client.role = "user", client.person = "Name"."""
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(config, "VULN_UPDATE", False)       # Tests laden nichts aus dem Netz
+    monkeypatch.setattr(config, "STANDARDS_UPDATE", False)
     with TestClient(main.app) as c:
         c.role, c.person = "admin", "Test"
         access.save_role("admin", 1, "Admin", "all", {access.EXPORT: "yes"}, "Test")

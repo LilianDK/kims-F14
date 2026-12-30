@@ -22,12 +22,14 @@ import risks
 import sbom
 import schema
 import sources
+import standards
 import vcio
 import vulns
 
 SEED = Path(__file__).parent / "seed" / "systems.json"
 SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed_sboms.py
 MAX_CHAPTER = 100_000
+STANDARDS_SAVED = "Vorgaben geändert"
 TESTS_TAKEN = "Testergebnisse übernommen"
 _lock = Lock()  # Lesen, Ändern und Schreiben gehören zusammen (die App läuft mit genau einem Prozess)
 
@@ -71,7 +73,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -373,6 +375,7 @@ def delete(system_id: str, user: str) -> None:
         _log(db, system_id, user, "Gelöscht", json.loads(_row(db, system_id)["data"])["name"])
         db.execute("DELETE FROM systems WHERE id = ?", (system_id,))
         db.execute("DELETE FROM chapters WHERE system_id = ?", (system_id,))
+        db.execute("DELETE FROM requirement_checks WHERE system_id = ?", (system_id,))
 
 
 def _add_chapter(db, system_id: str, chapter: str, text: str, user: str, based_on: int | None = None) -> None:
@@ -519,6 +522,45 @@ def delete_source(source_id: str, user: str) -> None:
         known = _source(db, source_id)
         db.execute("DELETE FROM sources WHERE id = ?", (source_id,))
         sources.log(db, source_id, user, _now(), "Gelöscht", f"{known['number']} {known['values']['name']}")
+
+
+# ---------- Vorgaben ----------
+def standards_view() -> dict:
+    with closing(_connect()) as db:
+        return {"requirements": standards.requirements(db), "checks": standards.checks(db), "feed": standards.feed(db)}
+
+
+def guidance(requirement_id: str) -> str:
+    with closing(_connect()) as db:
+        row = db.execute("SELECT guidance FROM requirements WHERE id = ?", (requirement_id,)).fetchone()
+    if not row:
+        raise NotFound("Diese Vorgabe gibt es nicht.")
+    return row["guidance"]
+
+
+def save_checks(system_id: str, items: list[dict], user: str) -> dict[str, dict]:
+    """Stand mehrerer Vorgaben für eine Anwendung oder die Organisation (standards.ORG). Alles oder nichts."""
+    with _lock, closing(_connect()) as db, db:
+        if system_id != standards.ORG:
+            _row(db, system_id)
+        known, before, changed = {r["id"]: r["label"] for r in standards.requirements(db)}, standards.checks(db).get(system_id, {}), []
+        for item in items:
+            i = item["id"]
+            if i not in known:
+                raise NotFound("Diese Vorgabe gibt es nicht.")
+            old = before.get(i, {"revision": 0, "state": "", "note": ""})
+            if old["revision"] != item["revision"]:
+                raise Conflict(f"Jemand hat {known[i]} inzwischen geändert. Bitte die Seite neu laden.")
+            try:
+                state, note = standards.clean(item)
+            except ValueError as exc:
+                raise Invalid(f"{known[i]}: {exc}") from None
+            if (state, note) != (old["state"], old["note"]):
+                db.execute("INSERT OR REPLACE INTO requirement_checks VALUES (?, ?, ?, ?, ?, ?, ?)", (system_id, i, old["revision"] + 1, state, note, user, _now()))
+                changed.append(f"{known[i]} {standards.STATES.get(state, standards.OPEN)}")
+        if changed and system_id != standards.ORG:
+            _log(db, system_id, user, STANDARDS_SAVED, ", ".join(changed[:20]) + (f" und {len(changed) - 20} weitere" if len(changed) > 20 else ""))
+        return {i["id"]: c for c_all in [standards.checks(db).get(system_id, {})] for i in items if (c := c_all.get(i["id"]))}
 
 
 # ---------- SBOMs ----------

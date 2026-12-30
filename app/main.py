@@ -7,6 +7,8 @@ Aufbau:
   seed/         Anwendungen, die beim ersten Start angelegt werden
   datasets.py   Test-, Validierungs- und Trainingsdatensätze der KI-Systeme
   sources.py    Datenkatalog über alle KI-Anwendungen
+  standards.py  Vorgabenkatalog: Grundschutz++ und ISO 27001
+  standardfeed.py  Grundschutz++ beim BSI laden
   sbom.py       SBOMs lesen und Pakete über alle KI-Anwendungen vergleichen
   versions.py   Versionen je Paketart vergleichen
   vulns.py      Abgleich der SBOMs mit bekannten Sicherheitslücken
@@ -48,12 +50,14 @@ import risks
 import sbom
 import schema
 import sources
+import standardfeed
+import standards
 import vcio
 import vulnfeeds
 import vulns
 from access import Access, current_access
 from portal import current_user
-from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSource, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SourceUpdate, SystemUpdate, TestResults
+from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSource, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SourceUpdate, StandardChecks, SystemUpdate, TestResults
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -70,7 +74,10 @@ async def lifespan(_app: FastAPI):
     access.init()
     if config.VULN_UPDATE:
         vulnfeeds.start()
+    if config.STANDARDS_UPDATE:
+        standardfeed.start()
     yield
+    standardfeed.stop()
     vulnfeeds.stop()
 
 
@@ -464,6 +471,55 @@ def export_sources(user: LoggedIn):
     found = _sources(user)
     systems = [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
     return _download(export.sources(found, systems, user), XLSX, f"datenkatalog_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
+
+
+# ---------- Vorgaben ----------
+def _enter_scope(user: Access, system_id: str) -> None:
+    if system_id != standards.ORG:
+        user.enter(system_id)
+
+
+@app.get("/api/standards")
+def get_standards(user: LoggedIn):
+    user.need_read("area.standards")
+    data = inventory.standards_view()
+    who = user.reads("area.history")
+    checks = {s: {i: c if who else {**c, "user": ""} for i, c in entries.items()} for s, entries in data["checks"].items() if s == standards.ORG or user.covers(s)}
+    return {**data, "checks": checks, "feed": {k: v for k, v in data["feed"].items() if k != "links"}, "standards": standards.STANDARDS, "states": standards.STATES, "goals": {k: label for k, (_, label) in standards.GOALS.items()},
+            "high": standards.HIGH, "max_note": standards.MAX_NOTE, "auto": config.STANDARDS_UPDATE, "org_editable": user.edits("area.standards") and user.scope == "all", **standardfeed.state}
+
+
+@app.get("/api/standards/guidance/{requirement_id}")
+def get_guidance(requirement_id: str, user: LoggedIn):
+    user.need_read("area.standards")
+    return {"text": inventory.guidance(requirement_id)}
+
+
+@app.put("/api/standards/checks")
+def put_standard_checks(body: StandardChecks, user: LoggedIn):
+    user.need("area.standards")
+    _enter_scope(user, body.system)
+    if body.system == standards.ORG and user.scope != "all":
+        raise HTTPException(403, "Den Stand der Organisation ändern nur Rollen, die alle Anwendungen sehen.")
+    return inventory.save_checks(body.system, [i.model_dump() for i in body.items], user.name)
+
+
+@app.post("/api/standards/refresh")
+def refresh_standards(user: LoggedIn):
+    user.need("area.standards")
+    if not config.STANDARDS_UPDATE:
+        raise HTTPException(409, "Das Laden ist abgeschaltet (STANDARDS_UPDATE).")
+    standardfeed.refresh()
+    return {}
+
+
+@app.get("/api/standards/export")
+def export_standards(user: LoggedIn, system: str = standards.ORG):
+    user.need(access.EXPORT)
+    user.need_read("area.standards")
+    _enter_scope(user, system)
+    systems = [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+    return _download(export.standards(inventory.standards_view(), system, systems), XLSX, f"vorgaben_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
 # ---------- SBOMs und Pakete ----------

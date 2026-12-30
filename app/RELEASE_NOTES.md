@@ -3,6 +3,12 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.11.0
+
+- Neue Ansicht „Vorgaben“: Grundschutz++ und ISO/IEC 27001 mit Stand und Nachweis je Anforderung, getrennt für die Organisation und jede KI-Anwendung, auch als Excel-Tabelle
+- Grundschutz++ lädt KIMS einmal in der Woche vom BSI. Zu Anhang A der ISO 27001 steht, welche Anforderungen laut BSI entsprechen. Der Wortlaut der ISO-Norm ist geschützt und nicht enthalten
+- Neue Felder: Schutzbedarf für Vertraulichkeit, Integrität und Verfügbarkeit. Bei hohem Bedarf erscheinen auch die erhöhten Anforderungen
+
 ## 0.10.0
 
 - Datenkatalog über alle KI-Anwendungen: Verwendung, Herkunft, Verantwortung, PII, Informationssicherheitsklasse, Rechtsgrundlage, Nutzungsrechte und Qualität. Ein Eintrag kann zu mehreren Anwendungen gehören, die Datensätze der Anwendungen stehen mit in der Liste

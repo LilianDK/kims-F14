@@ -52,6 +52,7 @@ def _resources() -> list[dict]:
         add("Datenkatalog", f"source.{f['key']}", f["label"], hint="Lesen öffnet den Datenkatalog. Bearbeiten erlaubt auch Anlegen und Löschen von Einträgen." if f["key"] == "name" else "")
     add("Datenkatalog", f"source.{sources.SYSTEMS}", "Genutzt von KI-Anwendungen")
     add("Ansichten", "area.risks", "Risiken der Anwendung")
+    add("Ansichten", "area.standards", "Vorgaben (Grundschutz++ und ISO 27001)", hint="Den Stand der Organisation ändern nur Rollen, die alle Anwendungen sehen.")
     add("Ansichten", "area.vcio", "Bewertung nach VDE SPEC 90012")
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
     add("Ansichten", "area.vulns", "Sicherheitslücken", hint="Setzt voraus, dass die Rolle SBOM und Paketgraph sehen darf. Bearbeiten erlaubt, Lücken von Hand zu erfassen und die Listen sofort zu laden.")
@@ -140,6 +141,8 @@ def init() -> None:
         for key in ["name", *[f["key"] for f in model.all_fields(db, "source")], sources.SYSTEMS]:
             if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:source.{key}",)).rowcount:
                 grant(db, f"source.{key}", _source_start(key, _roles(db)), "Start")
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.standards')").rowcount:      # Startrechte wie bei den Risiken
+            grant(db, "area.standards", {r["id"]: r["rights"].get("area.risks", "") for r in _roles(db)}, "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.vulns')").rowcount:      # neue Ansicht: wer Pakete sieht, sieht auch ihre Lücken
             grant(db, "area.vulns", {r["id"]: "edit" if r["id"] == "risk-manager" else r["rights"].get("area.sbom", "") for r in _roles(db)}, "Start")
 
@@ -272,7 +275,7 @@ def _history(a: Access, entry: dict) -> dict | None:
     elif action.startswith("SBOM "):
         needed = ["area.sbom"]
     else:
-        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"]}.get(action)
+        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"], inventory.STANDARDS_SAVED: ["area.standards"]}.get(action)
     return entry if needed and all(a.reads(k) for k in needed) else None
 
 

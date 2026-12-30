@@ -13,6 +13,7 @@ import datasets
 import risks
 import schema
 import sources
+import standards
 import vulns
 
 TABLE = """
@@ -56,6 +57,8 @@ START = [
             "Abnahme durch die späteren Anwender:innen", "Einsatz mit einer kleinen Gruppe im echten Betrieb"))),
     _start("go_live", "Go-live", "date", "Umsetzung", "Geplanter oder tatsächlicher Start", optional=True),
     _start("end_of_life", "End of Life", "date", "Umsetzung", "Geplantes oder tatsächliches Ende", optional=True),
+    *(_start(f"protection_{k}", f"Schutzbedarf {goal}", "choice", "Konzeption", "Nach BSI: Wie schwer wäre der Schaden bei einer Verletzung? Davon hängt ab, welche erhöhten Anforderungen im Vorgabenkatalog gelten.",
+             options=_values("normal", "hoch", "sehr hoch")) for k, (_, goal) in standards.GOALS.items()),
     *(_start(*args, object_="source", **more) for args, more in [
         (("dk_description", "Beschreibung", "long", "Inhalt", "Was enthält der Datenbestand?"), {}),
         (("dk_usage", "Verwendung", "multi", "Inhalt"), {"options": _values("Betriebsdaten", "Testdaten", "Validierungsdaten", "Trainingsdaten"), "filter_": True}),
@@ -210,6 +213,11 @@ def entities(own: list[dict]) -> dict:
          [("Trifft zu", "Auswahl", ", ".join(risks.STATES.values())), ("Begründung", "Text"), ("Wahrscheinlichkeit", "1 bis 5"), ("Auswirkung", "1 bis 5"), ("Maßnahme", "Text"),
           ("Wahrscheinlichkeit nach der Maßnahme", "1 bis 5"), ("Auswirkung nach der Maßnahme", "1 bis 5"), *_WHO]),
         ("assessment", "Bewertung VDE SPEC 90012", 3, 3, "Stufe je Indikator, Grundlage des Management-Reports.", [("Indikator", "fest"), ("Stufe", "A bis G"), ("Notiz", "Text"), *_WHO]),
+        ("requirement_check", "Stand einer Vorgabe", 3, 5, "Ob eine Anforderung erfüllt ist, je KI-Anwendung oder für die ganze Organisation.",
+         [("Stand", "Auswahl", ", ".join(standards.STATES.values())), ("Nachweis", "Text", "Pflicht bei „nicht anwendbar“"), *_WHO]),
+        ("requirement", "Vorgabe", 4, 5, "Anforderung aus Grundschutz++ (geladen vom BSI) oder ISO/IEC 27001. Steht fest.",
+         [("Nr.", "Kennung"), ("Standard", "fest", ", ".join(s["title"] for s in standards.STANDARDS.values())), ("Thema", "Text"), ("Titel", "Text"), ("Anforderung", "langer Text"), ("Hinweise", "langer Text"),
+          ("Sicherheitsniveau", "Auswahl", "normal, erhöht"), ("Zielobjekte", "Text"), ("Entspricht", "Verweise", "Anhang A der ISO 27001 und Grundschutz++, nach der Zuordnung des BSI")]),
         ("component", "Paket", 4, 1, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
         ("vulnerability", "Sicherheitslücke", 5, 1, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
          [("Kennung", "Text", "meist CVE-Nummer"), ("Schwere", "Auswahl", ", ".join(vulns.SEVERITIES.values())), ("CVSS", "Zahl"), ("Wird ausgenutzt", "Ja oder Nein", "nach der Liste der CISA"), ("Betroffen ab", "Text"),
@@ -219,7 +227,7 @@ def entities(own: list[dict]) -> dict:
     ]
     # von, nach, Anzahl bei von, Anzahl bei nach
     relations = [("choice", "system", "0..1", "n"), ("criterion", "system", "7", "1"), ("chapter", "system", "n", "1"), ("person", "system", "n", "n"), ("audit", "system", "n", "1"),
-                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "source", "n", "n"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
+                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "source", "n", "n"), ("system", "requirement_check", "1", "n"), ("requirement_check", "requirement", "n", "1"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
                  ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("component", "vulnerability", "n", "n"), ("check", "risk", "n", "1")]
     keys = {"system": {f["label"]: f["key"] for f in schema.FIELDS}, "dataset": {f["label"]: f["key"] for f in datasets.FIELDS}, "source": {f["label"]: f["key"] for f in sources.FIELDS}}
     own_ids = {f["key"]: f["id"] for f in (*own, *sources.FIELDS) if "id" in f}

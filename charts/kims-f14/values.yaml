@@ -18,6 +18,11 @@ llm:
   timeout: "300"
   jsonMode: "true"
   caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
+# Vorgabenkatalog Grundschutz++ vom BSI, einmal in der Woche. Ohne Internet: update false oder Adressen eines internen Spiegels
+standards:
+  update: true
+  gsppUrl: https://raw.githubusercontent.com/BSI-Bund/Stand-der-Technik-Bibliothek/main/control_layer/Grundschutz%2B%2B/Grundschutz%2B%2B-resolved_catalog.json
+  linksUrl: https://raw.githubusercontent.com/BSI-Bund/Stand-der-Technik-Bibliothek/main/control_layer/Mappings/ISO-27001-zu-GSpp/ISO27001-AnnexA-to-GS%2B%2B-mapping_collection.json
 # Schwachstellenlisten, einmal am Tag. Braucht ausgehend HTTPS zu diesen Adressen oder zu einem internen Spiegel. update "false" = ohne
 vulnerabilities:
   update: "true"

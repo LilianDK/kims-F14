@@ -143,5 +143,21 @@
   "source.dk_quality": 142,
   "source.Genutzt von": 143,
   "source.Von": 144,
-  "source.Am": 145
+  "source.Am": 145,
+  "system.protection_c": 146,
+  "system.protection_i": 147,
+  "system.protection_a": 148,
+  "requirement_check.Stand": 149,
+  "requirement_check.Nachweis": 150,
+  "requirement_check.Von": 151,
+  "requirement_check.Am": 152,
+  "requirement.Nr.": 153,
+  "requirement.Standard": 154,
+  "requirement.Thema": 155,
+  "requirement.Titel": 156,
+  "requirement.Anforderung": 157,
+  "requirement.Hinweise": 158,
+  "requirement.Sicherheitsniveau": 159,
+  "requirement.Zielobjekte": 160,
+  "requirement.Entspricht": 161
 }

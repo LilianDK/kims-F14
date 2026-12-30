@@ -48,6 +48,18 @@ class SourceUpdate(NewSource):
     revision: int
 
 
+class StandardCheck(Revision):
+    id: str
+    state: str = ""
+    note: str = ""
+
+
+class StandardChecks(Strict):
+    """Stand von Vorgaben. system: Kennung der Anwendung, leer = Organisation"""
+    system: str = ""
+    items: list[StandardCheck] = Field(min_length=1, max_length=2000)
+
+
 class PackageChoice(Strict):
     """Auswahl im Paketgraph: Art und Name je Paket, apps = nur diese Anwendungen"""
     packages: list[tuple[str, str]]

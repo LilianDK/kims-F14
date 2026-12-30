@@ -43,6 +43,10 @@ export const api = {
   sources: () => request("api/sources"),
   saveSource: (s, values, systems) => request(s ? `api/sources/${encodeURIComponent(s.id)}` : "api/sources", s ? "PUT" : "POST", { values, systems, ...(s ? { revision: s.revision } : {}) }),
   removeSource: (s) => request(`api/sources/${encodeURIComponent(s.id)}`, "DELETE"),
+  standards: () => request("api/standards"),
+  guidance: (id) => request(`api/standards/guidance/${encodeURIComponent(id)}`),
+  saveStandards: (system, items) => request("api/standards/checks", "PUT", { system, items }),
+  refreshStandards: () => request("api/standards/refresh", "POST"),
   packages: () => request("api/packages"),
   /** Excel-Tabelle zur Auswahl im Paketgraph. apps begrenzt auf einzelne Anwendungen */
   exportPackages: (packages, apps) => download("api/packages/export", { packages, apps }),

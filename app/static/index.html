@@ -28,6 +28,7 @@
   <nav id="nav" class="nav" aria-label="Ansichten" hidden>
     <a id="nav-list" href="#" aria-current="page">KI-Anwendungen</a>
     <a id="nav-sources" data-can="source.name" href="#daten">Datenkatalog</a>
+    <a id="nav-standards" data-can="area.standards" href="#vorgaben">Vorgaben</a>
     <a id="nav-packages" data-can="area.sbom" href="#pakete">Pakete</a>
     <a id="nav-report" data-can="area.report" href="#report">Management-Report</a>
     <a id="nav-admin" href="#verwaltung" hidden>Verwaltung</a>
@@ -246,6 +247,38 @@
   </div>
 </div>
 
+<div id="standards" hidden>
+  <div class="page-head">
+    <h1 tabindex="-1">Vorgaben</h1>
+    <p class="lead">Grundschutz++ und ISO/IEC 27001: welche Anforderungen erfüllt sind, für die Organisation und je KI-Anwendung. Eine Selbsteinschätzung, kein Audit.</p>
+  </div>
+  <section class="panel">
+    <div class="results-head"><h2>Stand</h2><span class="spacer"></span><button id="st-refresh" class="secondary" type="button">Katalog jetzt laden</button></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Stand je Anwendung"><table class="source-table standards-table"><thead><tr><th scope="col">Gilt für</th><th scope="col">Grundschutz++</th><th scope="col">ISO/IEC 27001:2022</th></tr></thead><tbody id="st-overview"></tbody></table></div>
+    <p id="st-feed" class="hint" role="status"></p><div id="st-msg" class="msg" role="status"></div>
+  </section>
+  <section class="panel">
+    <div class="results-head"><h2 id="st-title" tabindex="-1"></h2><span class="spacer"></span>
+      <div id="st-standard" class="switch" role="group" aria-label="Standard"></div>
+      <a id="st-export" class="button" href="#" data-can="action.export" download>Excel exportieren</a></div>
+    <p id="st-scope-note" class="hint"></p>
+    <div class="filters">
+      <input id="st-search" class="input" type="search" placeholder="Nummer oder Text suchen …" aria-label="Vorgaben durchsuchen">
+      <select id="st-group" class="input" aria-label="Nach Thema filtern"></select>
+      <select id="st-state" class="input" aria-label="Nach Stand filtern"></select>
+      <label class="switch-label"><input id="st-all" type="checkbox"> Auch alle übrigen Vorgaben zeigen</label>
+    </div>
+    <div class="count" role="status"><strong id="st-count">0</strong> Vorgaben</div>
+    <div id="st-list" class="folds"></div>
+    <p id="st-empty" class="hint" hidden></p>
+    <form id="st-bulk" class="inline-form" hidden><span class="label-text">Alle offenen in der Auswahl (<span id="st-bulk-count"></span> gezeigt) eintragen als</span>
+      <select id="st-bulk-state" class="input" aria-label="Stand für alle offenen"></select>
+      <label for="st-bulk-note">Nachweis oder Begründung</label><input id="st-bulk-note" class="input" maxlength="2000" required>
+      <button class="secondary" type="submit">Eintragen</button><span id="st-bulk-msg" class="msg" role="status"></span></form>
+    <p id="st-note" class="hint"></p>
+  </section>
+</div>
+
 <div id="packages" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Pakete</h1>
@@ -400,6 +433,10 @@
       <section class="panel" data-can="source.systems">
         <div class="results-head"><h2>Genutzte Daten</h2><span class="spacer"></span><a href="#daten">Zum Datenkatalog</a></div>
         <div id="used-sources" class="ds"></div>
+      </section>
+      <section class="panel" data-can="area.standards">
+        <div class="results-head"><h2>Vorgaben</h2><span class="spacer"></span><a id="standards-link" href="#vorgaben">Bearbeiten und ansehen</a></div>
+        <div id="used-standards" class="ds"></div>
       </section>
       <section class="panel" data-can="area.sbom">
         <div class="results-head"><h2>SBOM</h2><span class="spacer"></span><a href="#pakete">Zur Paketansicht</a>

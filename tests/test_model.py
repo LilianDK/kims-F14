@@ -28,7 +28,7 @@ def write(client, s, **values):
 
 def test_start_fields_exist_once_and_pii_only_where_named(client):
     fields = [f["label"] for f in client.get("/api/model").json()["fields"] if f["object"] == "system"]
-    assert fields == ["Abteilung", "Anwendungsgruppe", "Status", "KI-Lebenszyklus", "PII möglich", "Informationssicherheitsklasse", "Hosting", "Tests", "Go-live", "End of Life"]
+    assert fields == ["Abteilung", "Anwendungsgruppe", "Status", "KI-Lebenszyklus", "PII möglich", "Informationssicherheitsklasse", "Hosting", "Tests", "Go-live", "End of Life", "Schutzbedarf Vertraulichkeit", "Schutzbedarf Integrität", "Schutzbedarf Verfügbarkeit"]
     marked = {s["values"]["name"]: s["values"]["pii"] for s in client.get("/api/systems").json()}
     assert {n for n, v in marked.items() if v == "ja"} == {"firefly-ARC", "emunutes-F14", "leaper-ARC"} and set(marked.values()) == {"", "ja"}
     assert all(s["values"][k] == "" for s in client.get("/api/systems").json() for k in ("status", "lifecycle", "hosting", "security_class", "department", "go_live"))
@@ -107,7 +107,7 @@ def test_delete_unused_field_and_conflict(client):
                                     {"type": "choice", "options": [{"label": "A"}, {"label": "a"}]}, {"type": "choice", "options": [{"label": " "}]}])
 def test_invalid_definitions(client, change):
     assert client.post("/api/model/fields", json={**FIELD, **change}).status_code == 400
-    assert len(client.get("/api/model").json()["fields"]) == 23
+    assert len(client.get("/api/model").json()["fields"]) == len(model.START)
 
 
 @pytest.mark.parametrize("values,status", [({"go_live": "2026-12-30", "end_of_life": "2030-01-01"}, 200), ({"go_live": "2026-12-30", "end_of_life": "2026-01-01"}, 400),

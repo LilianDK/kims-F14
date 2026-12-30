@@ -8,6 +8,7 @@ Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
 - **KI-System oder nicht:** Beides wird getrennt mit Begründung festgehalten. Der Bereichsausschluss nach Art. 2 KI-Verordnung ist ein eigenes Feld mit Auswahl (zum Beispiel Militär, Forschung, quelloffene Lizenz). Ist eine Anwendung kein KI-System nach Art. 3 Nr. 1 oder ausgeschlossen, entfällt die Risikostufe. Nach ISO/IEC 22989 ist „ja“ vorbelegt und änderbar.
 - **Datensätze:** Jeder Datensatz hat ein Datenprofil mit 18 Attributen (`PROFILE` in `app/datasets.py`), dazu Version und Ablageort. Jedes KI-System braucht mindestens einen Testdatensatz. Zu jedem Testdatensatz können ein Validierungs- und ein Trainingsdatensatz gehören. Gespeichert werden Angaben und Ablageort, nicht die Daten.
 - **Datenkatalog:** Alle Daten über alle KI-Anwendungen (`app/sources.py`). Ein Eintrag gehört zu beliebig vielen Anwendungen. Felder kommen aus dem Datenmodell und lassen sich in der Verwaltung ergänzen. Abteilung und Sicherheitsklasse nutzen dieselben Werte wie das Factsheet.
+- **Vorgaben:** Stand je Anforderung aus Grundschutz++ und ISO/IEC 27001:2022 (`app/standards.py`). Grundschutz++ kommt vom [BSI](https://github.com/BSI-Bund/Stand-der-Technik-Bibliothek), Lizenz [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), und wird beim Betrieb geladen, dieses Repository enthält den Text nicht. Zur ISO-Norm stehen hier nur Nummern und eigene Beschreibungen.
 - **SBOM und Pakete:** Je Anwendung lassen sich SBOMs als CycloneDX oder SPDX hochladen. Die Ansicht „Pakete“ zeigt als Graph oder Tabelle zu jedem Bestandteil, wie viele und welche KI-Anwendungen ihn in welcher Version enthalten, auch gemeinsame Modelle und Basis-Images. Darüber stehen Anwendungsgruppen und Abteilungen, so ist zu sehen, wen ein Paket betrifft.
 - **Sicherheitslücken:** Einmal am Tag lädt KIMS die Listen von [OSV.dev](https://google.github.io/osv.dev/data), der [NVD](https://nvd.nist.gov/vuln/data-feeds) und der [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) und gleicht sie mit den SBOMs ab (`app/vulns.py`, `app/vulnfeeds.py`). Geladen werden ganze Listen, Paketnamen gehen nie nach außen. Verglichen wird die Version aus der SBOM, ob der betroffene Teil genutzt wird, zeigt das nicht. Nicht prüfbar sind Anwendungen ohne SBOM, Laufzeiten ohne genaue Version (etwa `python:3.12`) und Pakete von Wolfi, deren Daten nicht frei nutzbar sind. KIMS nutzt Daten der NVD, ist aber nicht von ihr geprüft oder empfohlen.
 - **KI-System nach KI-Verordnung:** Das Ergebnis ergibt sich aus den Merkmalen nach Art. 3 Nr. 1, geprüft wird in der Tabelle in Kapitel A1. Sechs sind Pflicht, die Anpassungsfähigkeit ist es nicht. Alle sechs erfüllt heißt KI-System, eines nicht erfüllt heißt kein KI-System, sonst offen.
@@ -76,6 +77,13 @@ curl -X PUT https://…/api/interface/evaluation/KI-002/tests \
 Statt der Nr. geht auch der Name. `test` ist eine Teststufe aus dem Datenmodell, `state` ist geplant, bestanden, nicht bestanden oder nicht relevant, `result` hat höchstens 600 Zeichen. Je Teststufe zählt das neueste Datum. Das Factsheet zeigt „über die Schnittstelle“ oder „von Hand“, der Verlauf hält jede Übergabe fest. Ändert sich der Stand eines Tests, wird ein geprüftes Factsheet wieder zum Entwurf.
 
 `EVALUATION_TOKEN` (im Cluster im Secret `kims-f14-secrets`) braucht mindestens 32 Zeichen. Ohne ihn können nur angemeldete Personen mit dem Recht „Evaluation“ Ergebnisse übergeben.
+
+## Vorgabenkatalog
+
+| Variable | Helm-Wert | Bedeutung |
+|---|---|---|
+| `STANDARDS_UPDATE` | `standards.update` | `false` lädt nichts aus dem Internet |
+| `STANDARDS_GSPP_URL`, `STANDARDS_LINKS_URL` | `standards.gsppUrl`, `.linksUrl` | Grundschutz++ und die Zuordnung zu ISO 27001 beim BSI, zum Beispiel ein interner Spiegel |
 
 ## Schwachstellenlisten
 

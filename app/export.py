@@ -15,6 +15,7 @@ import risks
 import sbom
 import schema
 import sources as catalog
+import standards as rules
 import vcio
 import vulns
 from datasets import FIELDS as DATASET_FIELDS, ROLES
@@ -139,6 +140,27 @@ def sources(found: dict, systems: list[dict], user) -> bytes:
         rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
         _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
     _sheet(wb.create_sheet(), "Felder", _fields(user), {4, 5})
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def standards(data: dict, system_id: str, systems: list[dict]) -> bytes:
+    """Stand aller Vorgaben für eine Anwendung oder die Organisation, zugleich Vorlage für die Erklärung zur Anwendbarkeit (ISO 27001, 6.1.3 d)"""
+    wb = Workbook()
+    mine = [s for s in systems if s["id"] == system_id]
+    area, high, entries = "app" if system_id else "org", rules.protection(mine or systems), data["checks"].get(system_id, {})
+    labels = {r["id"]: r["label"] for r in data["requirements"]}
+    for standard, about in rules.STANDARDS.items():
+        rows = [[r["label"], r["group"], r["part"], r["title"], r["text"], "erhöht" if r["raised"] else "normal", ", ".join(r["objects"]), "ja" if rules.applies(r, area, high) else "nein",
+                 rules.STATES.get(c.get("state"), OPEN), c.get("note", ""), c.get("at", "")[:10], ", ".join(labels[i].removeprefix("iso:") for i in r["links"] if i in labels)]
+                for r in data["requirements"] if r["standard"] == standard for c in [entries.get(r["id"], {})]]
+        _sheet(wb.active if standard == rules.GSPP else wb.create_sheet(), about["title"].replace("/", " ").replace(":", " "),
+               [["Nr.", "Thema", "Teil", "Titel", "Anforderung", "Niveau", "Zielobjekte", "Vorschlag: einschlägig", "Stand", "Nachweis oder Begründung", "Zuletzt geändert", "Entspricht"], *rows], {4, 5, 10})
+    name = f"{mine[0]['number']} {mine[0]['values']['name']}" if mine else "Organisation"
+    _sheet(wb.create_sheet(), "Quellen", [["Angabe", "Inhalt"], ["Geltungsbereich", name], ["Stand Grundschutz++", data["feed"]["version"] or "noch nicht geladen"],
+                                          *[[a["title"], f"{a['note']} {a['source']}"] for a in rules.STANDARDS.values()],
+                                          ["Hinweis", "Der Text aus Grundschutz++ in dieser Datei steht weiter unter CC BY-SA 4.0. Der Stand ist eine Selbsteinschätzung, kein Audit."]], {2})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
