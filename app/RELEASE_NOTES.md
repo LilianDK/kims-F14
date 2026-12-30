@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.12.2
+
+- Hinweise von CERT-Bund mit dem echten Dienst getestet: Nachladen ist schneller, abgebrochene Abrufe werden wiederholt, und Hinweise vom selben Tag gehen nicht verloren
+- „Microsoft Copilot“ wird auch gefunden, wenn CERT-Bund „Microsoft 365 Copilot“ schreibt
+
 ## 0.12.1
 
 - Code aufgeräumt, ohne Änderung an Bedienung und Daten

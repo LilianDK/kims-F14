@@ -205,18 +205,25 @@ def advisories(db) -> list[dict]:
     return [{"id": r["record"], **json.loads(r["data"])} for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ?", (CERT,))]
 
 
-def _plain(name: str) -> str:
-    return f" {re.sub(r'[^a-z0-9äöüß]+', ' ', name.lower()).strip()} "
+def _words(name: str) -> list[str]:
+    """Wörter eines Produktnamens ohne Versionen und Zahlen: „Microsoft 365 Copilot <1.0.3“ heißt woanders „Microsoft Copilot“."""
+    return [w for w in re.findall(r"[a-z0-9äöüß]+", re.split(r"[<>]", name.lower())[0]) if not w.isdigit()]
+
+
+def _within(short: list[str], long: list[str]) -> bool:
+    """Kommen alle Wörter in dieser Reihenfolge vor?"""
+    rest = iter(long)
+    return all(w in rest for w in short)
 
 
 def notices(db) -> dict[str, list[dict]]:
     """Anwendungen ohne SBOM, meist eingekaufte, lassen sich nur nach dem Namen vergleichen. Ob die eigene Version betroffen ist, bleibt offen."""
-    names = {r["id"]: _plain(json.loads(r["data"])["name"]) for r in db.execute("SELECT id, data FROM systems WHERE id NOT IN (SELECT system_id FROM sboms)")}
+    names = {r["id"]: _words(json.loads(r["data"])["name"]) for r in db.execute("SELECT id, data FROM systems WHERE id NOT IN (SELECT system_id FROM sboms)")}
     result: dict[str, list] = {}
     for a in advisories(db) if names else []:
-        products = {p for p in map(_plain, a["products"]) if len(p.split()) > 1}       # ein einzelnes Wort trifft zu viel
+        products = {p for p in map(tuple, map(_words, a["products"])) if len(p) > 1}       # ein einzelnes Wort trifft zu viel
         for system_id, name in names.items():
-            if any(p in name or name in p for p in products):
+            if len(name) > 1 and any(_within(p, name) or _within(name, p) for p in products):
                 result.setdefault(system_id, []).append({k: a[k] for k in ("id", "title", "severity", "url", "updated")})
     return {i: sorted(found, key=lambda a: a["updated"], reverse=True) for i, found in result.items()}
 

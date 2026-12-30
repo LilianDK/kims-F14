@@ -3,6 +3,7 @@ import gzip
 import io
 import json
 import zipfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -47,7 +48,7 @@ def nvd(cve, product, end):
 
 
 def cert(record, day, cves, product):
-    return {"document": {"title": f"{product}: Mehrere Schwachstellen", "aggregate_severity": {"text": "hoch"}, "tracking": {"id": record, "current_release_date": f"{day}T10:00:00.000+00:00"}},
+    return {"document": {"title": f"{product}: Mehrere Schwachstellen", "references": [{"category": "self", "url": f"https://wid.cert-bund.de/{record}.json"}, {"category": "self", "url": f"https://wid.cert-bund.de/portal/wid/securityadvisory?name={record.replace('-W-', '-')}"}], "aggregate_severity": {"text": "hoch"}, "tracking": {"id": record, "current_release_date": f"{day}T10:00:00.000+00:00"}},
             "product_tree": {"branches": [{"name": "Hersteller", "branches": [{"product": {"product_id": "T1", "name": product}}, {"product": {"product_id": "T2", "name": "Microsoft Copilot Studio"}}]}]},
             "vulnerabilities": [{"cve": c, "product_status": {"known_affected": ["T1"], "fixed": ["T2"]}} for c in cves]}
 
@@ -59,8 +60,8 @@ class Net:
         self.lists = {"PyPI": [osv("GHSA-aaaa", "PyPI", "geheimpaket", "2.0", alias=["CVE-2026-1"]), osv("PYSEC-1", "PyPI", "geheimpaket", "2.0", alias=["CVE-2026-1"], severity=""),
                                osv("GHSA-bbbb", "PyPI", "geheimpaket", "0.9"), osv("GHSA-cccc", "PyPI", "anderes", "9")],
                       "Debian": [osv("DEBIAN-CVE-2026-2", "Debian:13", "openssl", "3.5.10-1~deb13u1", upstream=["CVE-2026-2"]), osv("DEBIAN-CVE-2026-3", "Debian:12", "openssl", "9", upstream=["CVE-2026-3"])]}
-        self.asked, self.broken = [], set()
-        self.cert = [cert("WID-SEC-W-2026-0001", "2026-12-20", ["CVE-2026-1"], "Muster geheimpaket"), cert("WID-SEC-W-2026-0002", "2026-12-21", ["CVE-2026-99"], "Microsoft Copilot"), cert("WID-SEC-W-2020-0003", "2020-01-01", ["CVE-2026-1"], "alt")]
+        self.asked, self.broken, self.rolie, self.torn = [], set(), False, 0
+        self.cert = [cert("WID-SEC-W-2026-0001", "2026-12-20", ["CVE-2026-1"], "Muster geheimpaket"), cert("WID-SEC-W-2026-0002", "2026-12-21", ["CVE-2026-99"], "Microsoft 365 Copilot <1.0.3"), cert("WID-SEC-W-2020-0003", "2020-01-01", ["CVE-2026-1"], "alt")]
 
     def __call__(self, request):
         path = httpx.URL(str(request.url)).path
@@ -69,10 +70,19 @@ class Net:
             return httpx.Response(503)
         if path.endswith("known_exploited_vulnerabilities.json"):
             return httpx.Response(200, json={"dateReleased": "2026-12-30T00:00:00Z", "vulnerabilities": [{"cveID": "CVE-2026-1", "dateAdded": "2026-11-05", "knownRansomwareCampaignUse": "Known"}]})
+        if path.endswith("provider-metadata.json") and self.rolie:
+            return httpx.Response(200, json={"distributions": [{"rolie": {"feeds": [{"tlp_label": "WHITE", "url": "https://cert.test/w/bsi-white.json"}, {"tlp_label": "GREEN", "url": "https://cert.test/g/green.json"}]}}]})
         if path.endswith("provider-metadata.json"):
             return httpx.Response(200, json={"distributions": [{"directory_url": "https://cert.test/csaf/white/"}, {"directory_url": "https://cert.test/csaf/green/"}]})
+        if path.endswith("changes.csv") and self.rolie:
+            return httpx.Response(404)
+        if path.endswith("bsi-white.json"):
+            return httpx.Response(200, json={"feed": {"entry": [{"updated": d["document"]["tracking"]["current_release_date"], "content": {"src": f"https://cert.test/{d['document']['tracking']['id'].lower()}.json"}} for d in self.cert]}})
         if path.endswith("changes.csv"):
             return httpx.Response(200, text="".join(f'"2026/{d["document"]["tracking"]["id"].lower()}.json","{d["document"]["tracking"]["current_release_date"]}"\r\n' for d in self.cert))
+        if "/wid-sec" in path and self.torn:
+            self.torn -= 1
+            return httpx.Response(200, text='{"document": {"ti')
         if "/wid-sec" in path:
             return httpx.Response(200, json=next(d for d in self.cert if d["document"]["tracking"]["id"].lower() in path))
         if "nvdcve" in path:
@@ -194,4 +204,27 @@ def test_cert_bund_adds_german_advisories_and_checks_bought_systems_by_name(clie
     vulnfeeds.update(force=True)
     vulns._cache = (None, None)         # beide Läufe liegen in derselben Sekunde
     _, found = view(client)
-    assert sum("/wid-sec" in p for p in net.asked) == 1 and not found["CVE-2026-1"]["cert"] and found["CVE-2026-2"]["cert"]
+    assert sum("/wid-sec" in p for p in net.asked) == 2 and not found["CVE-2026-1"]["cert"] and found["CVE-2026-2"]["cert"]
+
+
+def test_cert_bund_reads_rolie_lists_and_repeats_torn_answers(client, net):
+    net.rolie, net.torn = True, 2
+    vulnfeeds.update()
+    data, found = view(client)
+    assert found["CVE-2026-1"]["cert"] and data["notices"] and not next(f for f in data["feeds"] if f["id"] == vulns.CERT)["error"]
+
+
+def test_product_names_are_compared_word_by_word():
+    def same(a, b):
+        return vulns._within(vulns._words(a), vulns._words(b))
+    assert same("Microsoft Copilot Studio", "Microsoft 365 Copilot Studio") and same("Microsoft 365 Copilot <1.0.3", "Microsoft Copilot Chat")
+    assert not same("Microsoft Copilot Studio", "Microsoft Visual Studio Code Copilot Chat Extension") and not same("Microsoft Edge", "Microsoft Copilot Chat")
+
+
+OWN_SBOM = Path(__file__).parent.parent / "sbom" / "app.cdx.json"
+
+
+@pytest.mark.skipif(not OWN_SBOM.exists(), reason="liegt nur im Repository, nicht im Image")
+def test_own_sbom_matches_version_and_package_urls():
+    own = json.loads(OWN_SBOM.read_text(encoding="utf-8"))
+    assert [c["purl"] for c in own["components"] if not c["purl"].endswith(f"@{c['version']}")] == []

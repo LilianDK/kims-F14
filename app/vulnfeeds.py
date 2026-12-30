@@ -25,6 +25,7 @@ from feed import Loop, ago, client, log, now, words
 
 EVERY, RETRY, FULL_EVERY = timedelta(hours=24), timedelta(hours=2), timedelta(days=30)
 CERT_BACK = timedelta(days=365)  # so weit reichen die Hinweise von CERT-Bund beim ersten Laden zurück
+CERT_OVERLAP = timedelta(days=2)
 MAX_SINGLE = 3000               # so viele geänderte Einträge werden einzeln geladen, sonst die ganze Liste
 MAX_BYTES = 4 * 1024 ** 3
 FIRST_YEAR = 2002
@@ -212,18 +213,41 @@ def _kev(client) -> dict:
 
 
 # ---------- CERT-Bund ----------
+def _fetch(client, url: str, read, tries: int = 3):
+    """Laden und lesen. Bei Tausenden Abrufen darf einer haken: Verbindungsfehler und halb übertragene Antworten werden wiederholt. None: gibt es nicht (mehr)."""
+    try:
+        return read(_get(client, url))
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            return None
+        raise
+    except (httpx.TransportError, ValueError):
+        if tries == 1:
+            raise
+        return _fetch(client, url, read, tries - 1)
+
+
+def _changes(content: bytes) -> list[tuple[str, str]]:
+    if not content.endswith(b"\n"):
+        raise ValueError("Das Verzeichnis kam unvollständig an.")
+    return [(row[1], row[0]) for row in csv.reader(content.decode().splitlines()) if len(row) > 1]
+
+
 def _cert_index(client) -> list[tuple[datetime, str]]:
-    """Alle öffentlichen Hinweise mit dem Zeitpunkt der letzten Änderung. Das Verzeichnis nennt die Metadatei (CSAF 2.0, Abschnitt 7.1)."""
-    found = []
-    for d in json.loads(_get(client, config.VULN_CERT_URL)).get("distributions") or []:
-        if base := d.get("directory_url"):
-            base = base.rstrip("/")
-            if not base.endswith(("/white", "/clear")) and "white" not in base:
-                continue
-            found += [(row[1], f"{base}/{row[0]}") for row in csv.reader(_get(client, f"{base}/changes.csv").decode().splitlines()) if len(row) > 1]
-        for feed in (d.get("rolie") or {}).get("feeds") or []:
-            if feed.get("tlp_label") in ("WHITE", "CLEAR"):
-                found += [(e["updated"], e["content"]["src"]) for e in json.loads(_get(client, feed["url"]))["feed"].get("entry") or []]
+    """Alle öffentlichen Hinweise mit dem Zeitpunkt der letzten Änderung. Das Verzeichnis nennt die Metadatei (CSAF 2.0, Abschnitt 7.1).
+    Neben den großen ROLIE-Listen (je über 50 MB) liegt eine kleine changes.csv mit denselben Angaben, die ROLIE-Listen sind der Ersatz."""
+    found, folders, rolie = [], [], []
+    for d in (_fetch(client, config.VULN_CERT_URL, json.loads) or {}).get("distributions") or []:
+        if "white" in (d.get("directory_url") or "") or (d.get("directory_url") or "").rstrip("/").endswith("/clear"):
+            folders.append(d["directory_url"].rstrip("/"))
+        rolie += [f["url"] for f in (d.get("rolie") or {}).get("feeds") or [] if f.get("tlp_label") in ("WHITE", "CLEAR")]
+    for base in dict.fromkeys([*folders, *(url.rpartition("/")[0] for url in rolie)]):
+        changes = _fetch(client, f"{base}/changes.csv", _changes)
+        if changes is not None:
+            found += [(at, f"{base}/{path}") for at, path in changes]
+            continue
+        for url in (u for u in rolie if u.rpartition("/")[0] == base):
+            found += [(e["updated"], e["content"]["src"]) for e in (_fetch(client, url, json.loads) or {"feed": {}})["feed"].get("entry") or []]
     dated = {url: datetime.fromisoformat(at) for at, url in found}
     if not dated:
         raise ValueError("Das Verzeichnis von CERT-Bund ist leer.")
@@ -246,28 +270,20 @@ def _cert_row(d: dict) -> tuple:
     names |= {p["product_id"]: p["name"] for p in tree.get("full_product_names") or []}
     hit = {i for v in d.get("vulnerabilities") or [] for k in ("known_affected", "first_affected", "last_affected") for i in (v.get("product_status") or {}).get(k) or []}
     record = doc["tracking"]["id"]
+    own = [r["url"] for r in doc.get("references") or [] if r.get("category") == "self" and r["url"].startswith("https://wid.cert-bund.de/")]
     return record, "", "", {"title": _short(doc["title"]), "severity": _CERT_WORDS.get((doc.get("aggregate_severity") or {}).get("text", "").lower(), "unknown"),
-                            "cves": sorted({v["cve"] for v in d.get("vulnerabilities") or [] if v.get("cve")}), "products": sorted({names[i] for i in hit if i in names})[:100],
-                            "updated": doc["tracking"]["current_release_date"][:10], "url": f"https://wid.cert-bund.de/portal/wid/securityadvisory?name={quote(record.replace('-W-', '-'))}"}
+                            "cves": sorted({v["cve"] for v in d.get("vulnerabilities") or [] if v.get("cve")}), "products": sorted({names[i] for i in hit if i in names})[:1000],
+                            "updated": doc["tracking"]["current_release_date"][:10], "url": next((u for u in own if not u.endswith(".json")), own[0] if own else "https://wid.cert-bund.de/portal/wid/kurzinformationen")}
 
 
 def _cert(client, old: dict | None) -> dict:
     index, first = _cert_index(client), not (old and old["data_at"])
-    since = now() - CERT_BACK if first else datetime.fromisoformat(old["data_at"])
+    # Die Zeitpunkte sind auf den Tag gerundet: Was später am selben Tag erscheint, trägt denselben. Daher immer etwas zurückgehen.
+    since = now() - CERT_BACK if first else datetime.fromisoformat(old["data_at"]) - CERT_OVERLAP
     urls = [url for at, url in index if at > since]
 
-    def load(url, tries=3):
-        if loop.stopped.is_set():
-            raise _Stopped
-        try:
-            r = client.get(url)
-        except httpx.TransportError:        # bei einigen Tausend Abrufen darf einer haken
-            if tries == 1:
-                raise
-            return load(url, tries - 1)
-        if r.status_code == 404:        # inzwischen zurückgezogen
-            return None
-        return _cert_row(json.loads(r.raise_for_status().content))
+    def load(url):
+        return _fetch(client, url, lambda content: _cert_row(json.loads(content)))
     with ThreadPoolExecutor(6) as pool:
         rows = [r for r in pool.map(load, urls) if r]
     return {"rows": rows, "data_at": index[-1][0].isoformat(), "full": first, "gone": [r[0] for r in rows], "covered": set()}
