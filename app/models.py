@@ -1,5 +1,5 @@
 """Eingaben der API. Die Felder des Factsheets prüft schema.clean()."""
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Strict(BaseModel):
@@ -57,6 +57,17 @@ class NewVulnerability(Strict):
     fixed: str = ""         # behoben ab, leer = noch nicht
     severity: str = "unknown"
     summary: str
+
+
+class TestResult(Strict):
+    test: str               # Name der Teststufe, zum Beispiel Integrationstest
+    state: str              # geplant, bestanden, nicht bestanden, nicht relevant
+    date: str = ""          # JJJJ-MM-TT
+    result: str = ""        # Ergebnis in zwei Sätzen
+
+
+class TestResults(Strict):
+    tests: list[TestResult] = Field(min_length=1, max_length=200)
 
 
 class Rating(BaseModel):

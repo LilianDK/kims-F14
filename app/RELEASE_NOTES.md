@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.9.0
+
+- Jede KI-Anwendung lässt sich als PDF-Auszug laden: Factsheet, Tests, Tatbestände mit Begründung, Datensätze, Risikomatrix und Sicherheitslücken. Der Auszug enthält nur, was die eigene Rolle sehen darf
+- Schnittstelle für Testergebnisse: Ein Programm der Evaluation meldet Datum, Stand und Ergebnis je Teststufe. Bei jedem Test steht, ob das Ergebnis von Hand oder über die Schnittstelle kam
+
 ## 0.8.0
 
 - Paketgraph mit Abteilungen und Anwendungsgruppen über den Anwendungen. Gruppen lassen sich zuklappen, jede Auswahl zeigt, wie viele Anwendungen und welche Abteilungen betroffen sind, auch als Excel-Tabelle

@@ -160,6 +160,22 @@ def tests(value: str) -> dict:
     return json.loads(value) if value else {}
 
 
+INTERFACE = "schnittstelle"       # Herkunft eines Testergebnisses, ohne Angabe von Hand
+
+
+def by_hand(value: str, before: str) -> str:
+    """Eingaben aus dem Formular: Die Herkunft bestimmt der Server. Was unverändert ist, behält seine, alles andere ist von Hand."""
+    try:
+        sent, old = tests(value), tests(before)
+        result = {k: {x: v[x] for x in ("state", "date", "result") if x in v} for k, v in sent.items()}
+        for k, v in result.items():
+            if old.get(k, {}).get("origin") and {**v, "result": v.get("result", "").strip(), "origin": old[k]["origin"]} == old[k]:
+                v["origin"] = old[k]["origin"]
+        return json.dumps(result, ensure_ascii=False)
+    except (ValueError, AttributeError, TypeError):
+        return value            # den Fehler meldet clean()
+
+
 def _tests(field: dict, value: str) -> str:
     """Nur bekannte Testarten mit Ergebnis, in der Reihenfolge der Liste"""
     try:
@@ -172,7 +188,8 @@ def _tests(field: dict, value: str) -> str:
         raise ValueError(f"„{field['label']}“: Zu Datum und Ergebnis bitte auch den Stand wählen.")
     if any(len(t[2]) > MAX_RESULT for t in sent.values()):
         raise ValueError(f"„{field['label']}“: Ein Ergebnis hat höchstens {MAX_RESULT} Zeichen.")
-    result = {o["id"]: {"state": sent[o["id"]][0], "date": _date(field, sent[o["id"]][1]) if sent[o["id"]][1] else "", "result": sent[o["id"]][2].strip()} for o in field["options"] if sent.get(o["id"], ("",))[0]}
+    result = {o["id"]: {"state": sent[o["id"]][0], "date": _date(field, sent[o["id"]][1]) if sent[o["id"]][1] else "", "result": sent[o["id"]][2].strip(),
+                        **({"origin": INTERFACE} if tests(value)[o["id"]].get("origin") == INTERFACE else {})} for o in field["options"] if sent.get(o["id"], ("",))[0]}
     return json.dumps(result, ensure_ascii=False) if result else ""
 
 
@@ -250,7 +267,7 @@ def shown(field: dict, values: dict) -> str:
         value = value.replace(".", ",")
     if field["type"] == "tests":
         names = {o["id"]: o["label"] for o in field["options"]}
-        value = "; ".join(f"{names[k]}: {TEST_STATES[t['state']]}{f' ({german(t["date"])})' if t['date'] else ''}{'. ' + t['result'] if t['result'] else ''}" for k, t in tests(value).items())
+        value = "; ".join(f"{names[k]}: {TEST_STATES[t['state']]}{f' ({german(t["date"])})' if t['date'] else ''}{'. ' + t['result'] if t['result'] else ''}{' [über die Schnittstelle]' if t.get('origin') else ''}" for k, t in tests(value).items())
     elif field["type"] == "multi":
         value = ", ".join(o["label"] for o in field["options"] if o["id"] in value.split(","))
     elif field["options"] is not None:

@@ -31,6 +31,7 @@ function renderHead() {
   $("detail-docsi").hidden = !s.values.docsi;
   $("detail-docsi").href = s.values.docsi || "#";
   $("detail-export").href = api.exportUrl(s);
+  $("detail-pdf").href = api.pdfUrl(s);
 }
 
 function renderSheet() {

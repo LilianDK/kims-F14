@@ -87,7 +87,7 @@ jobs:
       - name: Image prüfen
         run: |
           limits="--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges"
-          python3 -m pip install -q --target "$RUNNER_TEMP/pytest" "$(grep '^pytest==' app/requirements-dev.txt)"
+          python3 -m pip install -q --target "$RUNNER_TEMP/pytest" $(grep -E '^(pytest|pypdf)==' app/requirements-dev.txt)
 
           echo "::group::Tests im Image"
           docker run --rm $limits --user 10001:10001 -e PYTHONPATH=/pytest \

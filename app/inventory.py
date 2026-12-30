@@ -27,6 +27,7 @@ import vulns
 SEED = Path(__file__).parent / "seed" / "systems.json"
 SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed_sboms.py
 MAX_CHAPTER = 100_000
+TESTS_TAKEN = "Testergebnisse übernommen"
 _lock = Lock()  # Lesen, Ändern und Schreiben gehören zusammen (die App läuft mit genau einem Prozess)
 
 
@@ -202,8 +203,13 @@ def _clean(values: dict, before: dict | None = None) -> dict:
         raise Invalid(str(exc)) from None
 
 
+def _by_hand(sent: dict, before: dict) -> dict:
+    kinds = {f["key"] for f in schema.FIELDS if f["type"] == "tests"}
+    return {k: schema.by_hand(v, before.get(k, "")) if k in kinds and v else v for k, v in sent.items()}
+
+
 def create(values: dict, user: str) -> dict:
-    values = _clean(values)
+    values = _clean(_by_hand(values, {}))
     with _lock, closing(_connect()) as db, db:
         system_id = _insert(db, values, user)
     return get(system_id)
@@ -221,7 +227,7 @@ def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
     with _lock, closing(_connect()) as db, db:
         row = _current(db, system_id, revision)
         before = json.loads(row["data"])
-        merged = {**before, **sent}
+        merged = {**before, **_by_hand(sent, before)}
         # Wer die Risikostufe nicht bearbeiten darf, schickt sie nicht mit. Entfällt sie durch die Änderung, wird sie geleert
         if "risk" not in sent and not schema.has_risk({**merged, "eu_ai": criteria.result(merged)}):
             merged["risk"] = ""
@@ -230,6 +236,44 @@ def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
         if changed:
             _store(db, system_id, values, _origins(before, values, json.loads(row["origins"]), user), user, "Factsheet geändert", ", ".join(changed))
     return get(system_id)
+
+
+def take_tests(system: str, results: list[dict], user: str) -> dict:
+    """Testergebnisse aus der Evaluation übernehmen. system: Nr., Kennung oder Name. Je Test zählt das neueste Datum.
+    Geprüfte Factsheets bleiben geprüft, solange sich nur Datum und Text ändern. Ein neuer Stand macht sie wieder zum Entwurf."""
+    system_id = next((s["id"] for s in list_all() if system.casefold() in (s["id"], s["number"].casefold(), s["values"]["name"].casefold())), None)
+    if not system_id:
+        raise NotFound("Diese KI-Anwendung gibt es nicht.")
+    field = next((f for f in schema.FIELDS if f["key"] == "tests"), None)
+    if not field:
+        raise Conflict("Das Feld „Tests“ ist stillgelegt.")
+    kinds, states = {o["label"].casefold(): o["id"] for o in field["options"] if not o["retired"]}, {label.casefold(): k for k, label in schema.TEST_STATES.items()}
+    with _lock, closing(_connect()) as db, db:
+        row = _row(db, system_id)
+        before = json.loads(row["data"])
+        old = schema.tests(before["tests"])
+        now, taken, older = dict(old), [], []
+        for r in results:
+            key, state = kinds.get(r["test"].strip().casefold()), states.get(r["state"].strip().casefold())
+            if not key:
+                raise Invalid(f"Unbekannter Test „{r['test'][:60]}“. Möglich sind: {', '.join(o['label'] for o in field['options'] if not o['retired'])}.")
+            if not state:
+                raise Invalid(f"Unbekannter Stand „{r['state'][:60]}“. Möglich sind: {', '.join(schema.TEST_STATES.values())}.")
+            if now.get(key, {}).get("date", "") > r["date"]:
+                older.append(r["test"])
+                continue
+            now[key] = {"state": state, "date": r["date"], "result": r["result"].strip(), "origin": schema.INTERFACE}
+            taken.append(r["test"])
+        values = _clean({**before, "tests": json.dumps(now, ensure_ascii=False)}, before)
+        if values != before:
+            new = schema.tests(values["tests"])
+            detail = ", ".join(f"{o['label']} {schema.TEST_STATES[new[o['id']]['state']]}" for o in field["options"] if o["id"] in new and new[o["id"]] != old.get(o["id"]))
+            if any(old.get(k, {}).get("state") != t["state"] for k, t in new.items()):
+                _store(db, system_id, values, json.loads(row["origins"]), user, TESTS_TAKEN, detail)
+            else:
+                db.execute("UPDATE systems SET revision = revision + 1, data = ? WHERE id = ?", (json.dumps(values, ensure_ascii=False), system_id))
+                _log(db, system_id, user, TESTS_TAKEN, detail)
+    return {"system": system_id, "taken": taken, "older": older}
 
 
 def _store(db, system_id: str, values: dict, origins: dict, user: str, action: str, detail: str) -> None:

@@ -18,8 +18,10 @@ Aufbau:
   portal.py     Anmeldung aus app-portal
   access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
+  pdf.py        Auszug einer Anwendung als PDF
   static/       Oberfläche (Aussehen: static/css/theme.css)
 """
+import hmac
 import os
 import re
 from contextlib import asynccontextmanager
@@ -40,6 +42,7 @@ import export
 import inventory
 import llm
 import model
+import pdf
 import risks
 import sbom
 import schema
@@ -47,7 +50,8 @@ import vcio
 import vulnfeeds
 import vulns
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate
+from portal import current_user
+from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate, TestResults
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -504,6 +508,29 @@ def put_risks(system_id: str, body: RiskChecks, user: LoggedIn):
     return access.view(user, inventory.check_risks(system_id, body.revision, {k: c.model_dump() for k, c in body.checks.items()}, user.name))
 
 
+# ---------- Schnittstelle zur Evaluation ----------
+async def _evaluator(request: Request) -> Access | None:
+    """Ein Programm meldet sich mit „Authorization: Bearer …“ an (None), sonst zählt das Recht der angemeldeten Person."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer":
+        user = current_access(request, await current_user(request))
+        user.need("interface.evaluation")
+        return user
+    if len(config.EVALUATION_TOKEN) < config.MIN_TOKEN:
+        raise HTTPException(503, f"Die Schnittstelle ist nicht eingerichtet (EVALUATION_TOKEN mit mindestens {config.MIN_TOKEN} Zeichen).")
+    if not hmac.compare_digest(token.strip().encode(), config.EVALUATION_TOKEN.encode()):
+        raise HTTPException(401, "Der Schlüssel stimmt nicht.")
+    return None
+
+
+@app.put("/api/interface/evaluation/{system}/tests")
+def put_test_results(system: str, body: TestResults, user: Annotated[Access | None, Depends(_evaluator)]):
+    """system: Nr. (KI-002), Kennung oder Name der KI-Anwendung"""
+    if user:
+        user.enter(next((s["id"] for s in inventory.list_all() if system.casefold() in (s["id"], s["number"].casefold(), s["values"]["name"].casefold())), ""))
+    return inventory.take_tests(system, [t.model_dump() for t in body.tests], user.name if user else "Evaluation (Schnittstelle)")
+
+
 # ---------- Export ----------
 def _download(content: bytes, media_type: str, filename: str) -> Response:
     return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
@@ -517,13 +544,27 @@ def export_list(user: LoggedIn):
                      f"ki-anwendungen_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
-@app.get("/api/systems/{system_id}/export")
-def export_system(system_id: str, user: LoggedIn):
+def _export_view(system_id: str, user: Access) -> tuple[dict, str]:
     user.enter(system_id)
     user.need(access.EXPORT)
     system = access.view(user, inventory.get(system_id))
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", system["values"]["name"]).strip("-.") or "anwendung"
-    return _download(export.markdown(system, user, inventory.risk_setup()).encode(), "text/markdown; charset=utf-8", f"{system['number']}_{name}.md")
+    return system, f"{system['number']}_{name}"
+
+
+@app.get("/api/systems/{system_id}/export")
+def export_system(system_id: str, user: LoggedIn):
+    system, name = _export_view(system_id, user)
+    return _download(export.markdown(system, user, inventory.risk_setup()).encode(), "text/markdown; charset=utf-8", f"{name}.md")
+
+
+@app.get("/api/systems/{system_id}/pdf")
+def export_pdf(system_id: str, user: LoggedIn):
+    system, name = _export_view(system_id, user)
+    found = None
+    if user.reads("area.sbom") and user.reads("area.vulns") and any(f["checked_at"] for f in inventory.vulnerabilities()["feeds"]):
+        found = [f for f in access.vulnerabilities(user, inventory.vulnerabilities()["result"])["findings"] if any(system_id in h["systems"] for h in f["hits"])]
+    return _download(pdf.excerpt(system, user, inventory.risk_setup(), found, VERSION), "application/pdf", f"{name}.pdf")
 
 
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

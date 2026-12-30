@@ -273,6 +273,67 @@
       "version": "0.170.5"
     },
     {
+      "bom-ref": "fonttools==4.69.1",
+      "description": "Tools to manipulate font files",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata: Home-page",
+          "type": "website",
+          "url": "http://github.com/fonttools/fonttools"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "fonttools",
+      "purl": "pkg:pypi/fonttools@4.69.1",
+      "type": "library",
+      "version": "4.69.1"
+    },
+    {
+      "bom-ref": "fpdf2==2.9.0",
+      "description": "Simple & fast PDF generation for Python",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://py-pdf.github.io/fpdf2/"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Issue tracker",
+          "type": "issue-tracker",
+          "url": "https://github.com/py-pdf/fpdf2/issues"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Code",
+          "type": "other",
+          "url": "https://github.com/py-pdf/fpdf2"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://py-pdf.github.io/fpdf2/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "LGPL-3.0-only"
+          }
+        }
+      ],
+      "name": "fpdf2",
+      "purl": "pkg:pypi/fpdf2@2.9.0",
+      "type": "library",
+      "version": "2.9.0"
+    },
+    {
       "bom-ref": "h11==0.16.0",
       "description": "A pure-Python, bring-your-own-I/O implementation of HTTP/1.1",
       "externalReferences": [
@@ -490,6 +551,64 @@
       "purl": "pkg:pypi/packaging@26.4",
       "type": "library",
       "version": "26.4"
+    },
+    {
+      "bom-ref": "pillow==13.0.0",
+      "description": "Python Imaging Library (fork)",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://pillow.readthedocs.io"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Mastodon",
+          "type": "other",
+          "url": "https://fosstodon.org/@pillow"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Source",
+          "type": "other",
+          "url": "https://github.com/python-pillow/Pillow"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Security",
+          "type": "other",
+          "url": "https://pillow.readthedocs.io/en/stable/handbook/security.html"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Release notes",
+          "type": "other",
+          "url": "https://pillow.readthedocs.io/en/stable/releasenotes/index.html"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Funding",
+          "type": "other",
+          "url": "https://tidelift.com/lifter/search/pypi/pillow"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Changelog",
+          "type": "release-notes",
+          "url": "https://github.com/python-pillow/Pillow/releases"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://python-pillow.org"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "MIT-CMU"
+          }
+        }
+      ],
+      "name": "pillow",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "type": "library",
+      "version": "13.0.0"
     },
     {
       "bom-ref": "pip==26.3.1",
@@ -822,6 +941,16 @@
       "ref": "fastapi==0.170.5"
     },
     {
+      "ref": "fonttools==4.69.1"
+    },
+    {
+      "dependsOn": [
+        "fonttools==4.69.1",
+        "pillow==13.0.0"
+      ],
+      "ref": "fpdf2==2.9.0"
+    },
+    {
       "ref": "h11==0.16.0"
     },
     {
@@ -859,6 +988,12 @@
     },
     {
       "ref": "packaging==26.4"
+    },
+    {
+      "dependsOn": [
+        "packaging==26.4"
+      ],
+      "ref": "pillow==13.0.0"
     },
     {
       "ref": "pip==26.3.1"
@@ -1017,7 +1152,7 @@
       "type": "application",
       "bom-ref": "kims-f14-app",
       "name": "kims-f14-app",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "licenses": [
         {
           "license": {

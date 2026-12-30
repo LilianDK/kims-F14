@@ -24,7 +24,7 @@ vulnerabilities:
   osvUrl: https://storage.googleapis.com/osv-vulnerabilities
   nvdUrl: https://nvd.nist.gov/feeds/json/cve/2.0
   kevUrl: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
-# Optionales Secret mit LLM_API_KEY, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
+# Optionales Secret mit LLM_API_KEY und EVALUATION_TOKEN, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
 existingSecret: kims-f14-secrets
 # Factsheets, Dokumentation und Verlauf werden dauerhaft gespeichert (nur Text, braucht wenig Platz).
 # Beim ersten Laden der Liste für Ubuntu liegt dort kurz eine Datei mit 1 GB.

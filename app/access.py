@@ -59,7 +59,7 @@ def _resources() -> list[dict]:
                        ("generate", "Texte von der KI erzeugen lassen"), ("confirm", "KI-Texte bestätigen"), ("export", "Exportieren (Excel, Markdown, Druck)")]:
         add("Aktionen", f"action.{key}", label, "yes")
     add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
-    add("Schnittstellen", "interface.evaluation", "Evaluation (MLflow)", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
+    add("Schnittstellen", "interface.evaluation", "Evaluation: Testergebnisse übergeben", "yes", hint="Für Personen. Ein Programm wie MLflow meldet sich mit einem eigenen Schlüssel an, siehe README.")
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
     add("Verwaltung", "admin.catalog", "Risikokatalog sehen, Additional Risks und Schwellen der Risikomatrix pflegen", "yes")
     return rows
@@ -259,7 +259,7 @@ def _history(a: Access, entry: dict) -> dict | None:
     elif action.startswith("SBOM "):
         needed = ["area.sbom"]
     else:
-        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"]}.get(action)
+        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"]}.get(action)
     return entry if needed and all(a.reads(k) for k in needed) else None
 
 

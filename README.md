@@ -15,6 +15,7 @@ Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
 - **Risikomatrix:** Je Anwendung wird eingetragen, welche Risiken zutreffen, dazu Wahrscheinlichkeit und Auswirkung (1 bis 5), Begründung, Maßnahme und beide Werte danach. Der Wert ist Wahrscheinlichkeit mal Auswirkung. Die Schwellen 5, 10 und 15 für Mittel, Hoch und Sehr hoch sind ein Vorschlag und in der Verwaltung änderbar. Der Management-Report zeigt alle Anwendungen in einer Matrix. Die Stufe ist unabhängig von der Risikostufe nach KI-Verordnung.
 - **Management-Report:** Bewertung der Vertrauenswürdigkeit nach [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO-Modell: 5 Werte, 15 Kriterien, 53 Indikatoren), dazu Einstufung und Handlungsbedarf. Er wird immer live aus der Liste berechnet. Bewertet wird auf der Seite der Anwendung, solange Indikatoren fehlen, steht im Report „nicht bewertet“. Die Kurztexte sind eigene Formulierungen, was die Stufen verlangen, steht in der Spezifikation.
 - **Dokumentation:** 13 Kapitel je Anwendung, jedes Speichern ergibt eine neue Version. Export als Markdown.
+- **PDF-Auszug:** Factsheet, Tests, Tatbestände, Datensätze, Risikomatrix und Sicherheitslücken einer Anwendung in einer Datei (`app/pdf.py`), nur mit dem Exportrecht. Schrift: DejaVu Sans, Lizenz in `app/fonts/LICENSE.txt`.
 - **Datenmodell:** Alle Objekte und Beziehungen stehen in der Verwaltung als Bild und Tabelle. Dort legen Admins neue Felder an und pflegen Auswahlwerte wie Abteilungskürzel. Felder und Werte in Gebrauch lassen sich nur stilllegen, nicht löschen. Jedes Feld hat eine eindeutige ID wie F-001. Die mitgelieferten stehen in `app/seed/field_ids.json`, eigene Felder zählen ab F-500 weiter.
 - **Entwurf und geprüft:** Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung macht es wieder zum Entwurf. Der Verlauf zeigt, wer was geändert hat.
 
@@ -61,6 +62,20 @@ Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in
 
 Wer sich zum ersten Mal anmeldet, ist „just another dude“. Der Server prüft jede Anfrage (`app/access.py`), die Oberfläche blendet nur aus. Neue Ansichten sind gesperrt, bis ein Admin sie freigibt. Die Rechte an neuen Feldern wählt der Admin beim Anlegen. Drucken über den Browser lässt sich technisch nicht verhindern. Mit `LOCAL_USER` erscheint oben „Ansicht als“, um Rollen auszuprobieren.
 
+## Testergebnisse aus der Evaluation
+
+Ein Programm wie MLflow oder eine CI-Pipeline meldet je Anwendung, wann eine Teststufe zuletzt lief und was herauskam:
+
+```bash
+curl -X PUT https://…/api/interface/evaluation/KI-002/tests \
+  -H "Authorization: Bearer $EVALUATION_TOKEN" -H "Content-Type: application/json" \
+  -d '{"tests": [{"test": "Integrationstest", "state": "bestanden", "date": "2026-12-30", "result": "Alle 42 Fälle liefen durch. Die Antwortzeit lag unter 2 Sekunden."}]}'
+```
+
+Statt der Nr. geht auch der Name. `test` ist eine Teststufe aus dem Datenmodell, `state` ist geplant, bestanden, nicht bestanden oder nicht relevant, `result` hat höchstens 600 Zeichen. Je Teststufe zählt das neueste Datum. Das Factsheet zeigt „über die Schnittstelle“ oder „von Hand“, der Verlauf hält jede Übergabe fest. Ändert sich der Stand eines Tests, wird ein geprüftes Factsheet wieder zum Entwurf.
+
+`EVALUATION_TOKEN` (im Cluster im Secret `kims-f14-secrets`) braucht mindestens 32 Zeichen. Ohne ihn können nur angemeldete Personen mit dem Recht „Evaluation“ Ergebnisse übergeben.
+
 ## Schwachstellenlisten
 
 | Variable | Helm-Wert | Bedeutung |
@@ -77,6 +92,7 @@ Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB,
 | `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt |
 | `LLM_MODEL` | `llm.model` | Modellname, Vorgabe `gemma4` |
 | `LLM_API_KEY` | Secret `kims-f14-secrets` | nur, wenn der Server einen Schlüssel verlangt |
+| `EVALUATION_TOKEN` | Secret `kims-f14-secrets` | Schlüssel für die Testergebnisse der Evaluation, siehe unten |
 | `LLM_TIMEOUT` | `llm.timeout` | Wartezeit in Sekunden. Gateways davor müssen genauso lange warten |
 | `LLM_JSON_MODE` | `llm.jsonMode` | `false`, wenn der Server `response_format` nicht kennt |
 | `LLM_CA_FILE` | `llm.caConfigMap` | Zertifikat der internen Zertifizierungsstelle, im Cluster eine ConfigMap mit `ca.crt`. Die Prüfung lässt sich nicht abschalten |

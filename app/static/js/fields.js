@@ -10,7 +10,7 @@ export const plain = (f, value) => `<div class="read ${value ? "" : "open"}">${e
 function testRows(f, value) {
   const now = testsOf(value);
   return `<div data-tests="${esc(f.key)}" id="f-${esc(f.key)}" role="group" aria-label="${esc(f.label)}">${f.options.filter((o) => !o.retired || now[o.id]).map((o) => `<div class="test-row" data-test="${esc(o.id)}">
-    <span><strong>${esc(o.label)}</strong><span class="sub">${esc(o.name)}</span></span>
+    <span><strong>${esc(o.label)}</strong><span class="sub">${esc(o.name)}</span>${now[o.id] ? `<span class="sub">${now[o.id].origin ? "über die Schnittstelle" : "von Hand"}</span>` : ""}</span>
     <select class="input" aria-label="${esc(o.label)}: Stand"><option value="">–</option>${Object.entries(state.schema.test_states).map(([k, label]) => `<option value="${k}" ${now[o.id]?.state === k ? "selected" : ""}>${esc(label)}</option>`).join("")}</select>
     <input class="input" type="date" max="9999-12-31" value="${esc(now[o.id]?.date)}" aria-label="${esc(o.label)}: zuletzt durchgeführt am">
     <textarea class="input" rows="2" maxlength="${state.schema.max_result}" placeholder="Ergebnis in zwei Sätzen" aria-label="${esc(o.label)}: Ergebnis">${esc(now[o.id]?.result)}</textarea></div>`).join("")}</div>`;

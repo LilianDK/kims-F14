@@ -21,5 +21,9 @@ def client(tmp_path, monkeypatch):
         c.role, c.person = "admin", "Test"
         access.save_role("admin", 1, "Admin", "all", {access.EXPORT: "yes"}, "Test")
         main.app.dependency_overrides[portal.current_user] = lambda: portal.User(c.person, c.role)
+
+        async def person(_request):         # die Schnittstelle ruft die Anmeldung selbst auf
+            return portal.User(c.person, c.role)
+        monkeypatch.setattr(main, "current_user", person)
         yield c
     main.app.dependency_overrides.clear()

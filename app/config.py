@@ -20,6 +20,10 @@ LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 LLM_JSON_MODE = os.getenv("LLM_JSON_MODE", "true").strip().lower() != "false"
 LLM_CA_FILE = os.getenv("LLM_CA_FILE", "").strip()   # PEM-Datei der internen Zertifizierungsstelle
 
+# Schnittstelle für Testergebnisse aus der Evaluation: Schlüssel, mit dem sich das Programm anmeldet. Leer = nur angemeldete Personen mit dem Recht dazu.
+EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
+MIN_TOKEN = 32
+
 # Schwachstellenlisten, einmal am Tag. Ohne Internet: VULN_UPDATE=false oder Adressen eines internen Spiegels eintragen.
 VULN_UPDATE = os.getenv("VULN_UPDATE", "true").strip().lower() != "false"
 VULN_OSV_URL = os.getenv("VULN_OSV_URL", "https://storage.googleapis.com/osv-vulnerabilities").strip().rstrip("/")
