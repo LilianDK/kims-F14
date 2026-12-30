@@ -3,6 +3,12 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.13.2
+
+- Jedes Merkmal nach Art. 3 Nr. 1 KI-Verordnung hat einen eigenen Prompt, dazu kommt ein gemeinsamer Teil. Beides ist in der Verwaltung einzeln änderbar, mit früheren Versionen und Standard
+- Ein selbst geänderter früherer Prompt gilt im gemeinsamen Teil weiter
+- Ableitung: Auch Expertensysteme, die aus kodiertem Wissen Schlüsse ziehen, erfüllen das Merkmal. Der frühere Prompt ließ das offen
+
 ## 0.13.1
 
 - Paketgraph: Bibliotheken, Systempakete und Images stehen von links nach rechts nach Größe, die größte Gruppe zuerst, einzelne Pakete am Ende

@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 
@@ -13,6 +14,7 @@ import inventory
 import llm
 import main
 import portal
+import prompts
 import risks
 import store
 import vcio
@@ -276,7 +278,7 @@ def test_every_data_route_needs_login(client):
                          ("DELETE", "/api/systems/x"), ("POST", "/api/systems/x/review"), ("PUT", "/api/systems/x/chapters/A1"),
                          ("GET", "/api/systems/x/chapters/A1/versions"), ("POST", "/api/systems/x/datasets"), ("PUT", "/api/systems/x/datasets/y"), ("DELETE", "/api/systems/x/datasets/y"),
                          ("PUT", "/api/systems/x/sboms/y"), ("DELETE", "/api/systems/x/sboms/y"), ("GET", "/api/packages"), ("PUT", "/api/systems/x/assessment"), ("PUT", "/api/systems/x/risks"), ("POST", "/api/systems/x/criteria"), ("POST", "/api/systems/x/criteria/y/confirm"),
-                         ("GET", "/api/prompt"), ("PUT", "/api/prompt"),
+                         ("GET", "/api/prompt"), ("PUT", "/api/prompt/art3_1"),
                          ("GET", "/api/export"), ("GET", "/api/systems/x/export"),
                          ("GET", "/api/schema"), ("GET", "/api/release-notes")]:
         assert client.request(method, path).status_code == 401, path
@@ -386,7 +388,7 @@ def test_manual_change_becomes_human_control_and_is_not_overwritten(client, monk
     s = client.post(f"{url}/criteria/art3_1/confirm", json={"revision": s["revision"]}).json()
     assert s["criteria"]["origins"]["art3_1"]["origin"] == "mensch" and s["criteria"]["origins"]["art3_1"]["user"] == "Test"
     s = generate(client, s).json()
-    assert s["values"]["art3_2_reason"] == "Von mir" and "art3_2:" not in fake.body()["messages"][0]["content"]
+    assert s["values"]["art3_2_reason"] == "Von mir" and not any("- art3_2:" in fake.body(n)["messages"][0]["content"] for n in range(7, len(fake.requests)))
     s = generate(client, s, ["art3_2"]).json()      # ausdrücklich neu erzeugt: wieder KI-generiert
     assert s["values"]["art3_2_reason"] == "Grund art3_2" and s["criteria"]["origins"]["art3_2"]["origin"] == "ki"
 
@@ -429,19 +431,40 @@ def test_risk_level_falls_away_when_ai_finds_no_ai_system(client, monkeypatch):
     assert s["values"]["eu_ai"] == "nein" and s["values"]["risk"] == "" and "entfällt" in s["history"][0]["detail"]
 
 
-def test_prompt_is_for_admins_versioned_and_used(client, monkeypatch):
-    p = client.get("/api/prompt").json()
-    assert p["version"] == 0 and p["text"] == p["default"] and "art3_7" in p["fixed"]
-    p = client.put("/api/prompt", json={"version": 0, "text": "Mein Prompt"}).json()
-    assert p["version"] == 1 and p["user"] == "Test"
-    assert client.put("/api/prompt", json={"version": 0, "text": "Zu spät"}).status_code == 409
-    assert client.put("/api/prompt", json={"version": 1, "text": " "}).status_code == 400
+def test_every_criterion_has_its_own_prompt(client, monkeypatch):
+    check = client.get("/api/prompt").json()["checks"][0]
+    assert [p["key"] for p in check["parts"]] == criteria.IDS and len({p["text"] for p in check["parts"]}) == 7
+    assert all(p["version"] == 0 and p["text"] == p["default"] and p["key"] in p["fixed"] for p in check["parts"])
+    assert client.put("/api/prompt/art3", json={"version": 0, "text": "Mein Rahmen"}).status_code == 200
+    saved = client.put("/api/prompt/art3_2", json={"version": 0, "text": "Meine Autonomie"}).json()["checks"][0]["parts"][1]
+    assert saved["version"] == 1 and saved["user"] == "Test"
+    assert client.put("/api/prompt/art3_2", json={"version": 0, "text": "Zu spät"}).status_code == 409
+    assert client.put("/api/prompt/art3_2", json={"version": 1, "text": " "}).status_code == 400
+    assert client.put("/api/prompt/gibtsnicht", json={"version": 0, "text": "x"}).status_code == 404
     fake = FakeLLM(monkeypatch)
-    assert "Prompt Version 1" in generate(client, new(client, goal="Ziel")).json()["history"][0]["detail"]
-    assert fake.body()["messages"][0]["content"].startswith("Mein Prompt")
-    assert client.put("/api/prompt", json={"version": 1, "text": p["default"]}).json()["version"] == 2
+    detail = generate(client, new(client, goal="Ziel")).json()["history"][0]["detail"]
+    assert "Autonomer Betrieb (Prompt Version 1)" in detail and "Ziele (Prompt Version 0)" in detail and "gemeinsamer Teil Version 1" in detail
+    sent = [fake.body(n)["messages"][0]["content"] for n in range(len(fake.requests))]
+    assert len(sent) == 7 and all(s.startswith("Mein Rahmen") for s in sent)
+    assert sum("Meine Autonomie" in s for s in sent) == 1 and all(sum(f"- {i}:" in s for i in criteria.IDS) == 1 for s in sent)
+    assert client.put("/api/prompt/art3_2", json={"version": 1, "text": saved["default"]}).json()["checks"][0]["parts"][1]["version"] == 2
     client.role = "user"
-    assert client.get("/api/prompt").status_code == client.put("/api/prompt", json={"version": 2, "text": "x"}).status_code == 403
+    assert client.get("/api/prompt").status_code == client.put("/api/prompt/art3_2", json={"version": 2, "text": "x"}).status_code == 403
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_earlier_prompt_is_kept(client, own, monkeypatch):
+    old = "Mein alter Prompt" if own else "Mitgelieferter alter Prompt"
+    if not own:
+        monkeypatch.setattr(prompts, "OLD_DEFAULT", hashlib.sha256(old.encode()).hexdigest())
+    with store.writing() as db:
+        db.execute("DELETE FROM seeded WHERE key = 'prompt-je-merkmal'")
+        db.executemany("INSERT INTO prompts VALUES (?, ?, 'Lilian', '2026-12-30T10:00:00+00:00')", [(1, "Erster"), (2, old)])
+    inventory.init()
+    inventory.init()
+    common = client.get("/api/prompt").json()["checks"][0]["common"]
+    assert (common["text"], common["version"], common["user"]) == ((old, 2, "Lilian") if own else (criteria.COMMON_PROMPT, 3, "Update"))
+    assert [v["text"] for v in common["versions"]][-2:] == [old, "Erster"]
 
 
 def test_criteria_in_exports(client):

@@ -82,7 +82,7 @@ export const api = {
     filter: f.filter, optional: f.optional, options: f.options, object: f.object, ...(f.key ? { revision: f.revision, retired: f.retired } : { rights: f.rights }) }),
   removeField: (f) => request(`api/model/fields/${encodeURIComponent(f.key)}?revision=${f.revision}`, "DELETE"),
   prompt: () => request("api/prompt"),
-  savePrompt: (version, text) => request("api/prompt", "PUT", { version, text }),
+  savePrompt: (key, version, text) => request(`api/prompt/${encodeURIComponent(key)}`, "PUT", { version, text }),
   chapterVersions: (s, chapter) => request(`${system(s.id)}/chapters/${chapter}/versions`),
   pdfUrl: (s) => `${system(s.id)}/pdf`,
   exportUrl: (s) => `${system(s.id)}/export`,

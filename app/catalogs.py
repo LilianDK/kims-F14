@@ -21,12 +21,14 @@ def prompt_view() -> dict:
         return prompts.view(db)
 
 
-def save_prompt(version: int, text: str, user: str) -> dict:
+def save_prompt(key: str, version: int, text: str, user: str) -> dict:
     with store.writing() as db:
-        if prompts.current(db)["version"] != version:
+        if key not in prompts.DEFAULTS:
+            raise store.NotFound("Diesen Prompt gibt es nicht.")
+        if prompts.current(db, key)["version"] != version:
             raise store.Conflict("Jemand hat den Prompt inzwischen geändert. Bitte die Seite neu laden.")
         with store.checked():
-            prompts.save(db, version + 1, text, user, store.now())
+            prompts.save(db, key, version + 1, text, user, store.now())
         return prompts.view(db)
 
 
