@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.5.1
+
+- Kein Pink mehr: Die Risikomatrix ist blau abgestuft, KI-Modelle im Paketgraph sind bernsteinfarben
+
 ## 0.5.0
 
 - Risikomatrix: Zu jedem zutreffenden Risiko gibt es Wahrscheinlichkeit und Auswirkung von 1 bis 5, eine Maßnahme und die Bewertung danach. Die Matrix steht auf der Seite der Anwendung und für alle gemeinsam im Management-Report, umschaltbar vor und nach der Maßnahme
