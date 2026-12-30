@@ -7,7 +7,7 @@ Ist das Portal nicht erreichbar, wird niemand eingelassen.
 from dataclasses import dataclass
 
 import httpx
-from fastapi import Depends, HTTPException, Request
+from fastapi import HTTPException, Request
 
 import config
 

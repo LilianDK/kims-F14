@@ -31,7 +31,7 @@ def load(client, monkeypatch):
     def run(content=None, status=200):
         def answer(request):
             return httpx.Response(status, json=MAPPING if "Mappings" in str(request.url) else content or catalog())
-        monkeypatch.setattr(standardfeed, "_client", lambda: httpx.Client(transport=httpx.MockTransport(answer)))
+        monkeypatch.setattr(standardfeed, "client", lambda: httpx.Client(transport=httpx.MockTransport(answer)))
         standardfeed.update(force=True)
         return client.get("/api/standards").json()
     return run

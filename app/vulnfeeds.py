@@ -8,44 +8,35 @@ https://wid.cert-bund.de (CSAF 2.0)
 import codecs
 import csv
 import json
-import logging
 import tempfile
 import textwrap
-import threading
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from urllib.parse import quote
 
 import httpx
 
 import config
-import inventory
+import store
 import vulns
+from feed import Loop, ago, client, log, now, words
 
-log = logging.getLogger("uvicorn.error")
 EVERY, RETRY, FULL_EVERY = timedelta(hours=24), timedelta(hours=2), timedelta(days=30)
 CERT_BACK = timedelta(days=365)  # so weit reichen die Hinweise von CERT-Bund beim ersten Laden zurück
 MAX_SINGLE = 3000               # so viele geänderte Einträge werden einzeln geladen, sonst die ganze Liste
 MAX_BYTES = 4 * 1024 ** 3
 FIRST_YEAR = 2002
 state = {"running": False, "step": ""}
-_start, _wake, _stop = threading.Lock(), threading.Event(), threading.Event()
 
 
 class _Stopped(Exception):
     pass
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=httpx.Timeout(60, connect=20), follow_redirects=True, headers={"User-Agent": "KIMS"})
-
-
 def _get(client, url: str) -> bytes:
-    if _stop.is_set():
+    if loop.stopped.is_set():
         raise _Stopped
     r = client.get(url)
     r.raise_for_status()
@@ -58,7 +49,7 @@ def _stream(client, url: str, target) -> None:
         r.raise_for_status()
         for chunk in r.iter_bytes(1 << 20):
             size += len(chunk)
-            if _stop.is_set():
+            if loop.stopped.is_set():
                 raise _Stopped
             if size > MAX_BYTES:
                 raise ValueError("Die Liste ist unerwartet groß.")
@@ -106,7 +97,7 @@ def _osv_rows(d: dict, want: set[tuple[str, str]]) -> list[tuple]:
 
 def _osv(client, feed: str, want: set, old: dict | None) -> dict:
     base = f"{config.VULN_OSV_URL}/{quote(feed)}"
-    since = old["data_at"] if old and old["data_at"] and want <= vulns.covered(old) and old["full_at"] > (_now() - FULL_EVERY).isoformat() else ""
+    since = old["data_at"] if old and old["data_at"] and want <= vulns.covered(old) and old["full_at"] > ago(FULL_EVERY) else ""
     newest, changed = "", []
     with client.stream("GET", f"{base}/modified_id.csv") as r:        # Neueste zuerst, ab dem bekannten Stand reicht es
         r.raise_for_status()
@@ -124,7 +115,7 @@ def _osv(client, feed: str, want: set, old: dict | None) -> dict:
         _stream(client, f"{base}/all.zip", file)
         with zipfile.ZipFile(file) as z:
             for info in z.infolist():
-                if _stop.is_set():
+                if loop.stopped.is_set():
                     raise _Stopped
                 rows += _osv_rows(json.loads(z.read(info)), want)
     return {"rows": rows, "data_at": newest, "full": True, "gone": [], "covered": want}
@@ -135,7 +126,7 @@ def _entries(chunks):
     """Einträge aus der Liste "vulnerabilities" einzeln lesen, eine Jahresdatei hat ausgepackt über 700 MB."""
     unzip, text, decoder, buffer, inside = zlib.decompressobj(31), codecs.getincrementaldecoder("utf-8")(), json.JSONDecoder(), "", False
     for chunk in chunks:
-        if _stop.is_set():
+        if loop.stopped.is_set():
             raise _Stopped
         buffer += text.decode(unzip.decompress(chunk))
         if not inside:
@@ -195,12 +186,12 @@ def _nvd_rows(cve: dict, products: set[str], open_: set[str]) -> list[tuple]:
 def _nvd(client, want: set, old: dict | None, open_: set[str]) -> dict:
     products = {name for _, name in want}
     # Die Datei "modified" reicht acht Tage zurück. Nach längerer Pause oder bei neuen Produkten braucht es alle Jahre
-    recent = old and old["checked_at"] and want <= vulns.covered(old) and old["checked_at"] > (_now() - timedelta(days=6)).isoformat() and old["full_at"] > (_now() - FULL_EVERY).isoformat()
+    recent = old and old["checked_at"] and want <= vulns.covered(old) and old["checked_at"] > ago(timedelta(days=6)) and old["full_at"] > ago(FULL_EVERY)
     rows, gone = [], []
-    for part in ["modified"] if recent else [*range(FIRST_YEAR, _now().year + 1), "modified"]:
+    for part in ["modified"] if recent else [*range(FIRST_YEAR, now().year + 1), "modified"]:
         state["step"] = f"{vulns.LABELS[vulns.NVD]}, {part}"
         with client.stream("GET", f"{config.VULN_NVD_URL}/nvdcve-2.0-{part}.json.gz") as r:
-            if r.status_code == 404 and part == _now().year:
+            if r.status_code == 404 and part == now().year:
                 continue            # Anfang Januar gibt es die neue Jahresdatei noch nicht
             r.raise_for_status()
             for cve in _entries(r.iter_raw(1 << 18)):
@@ -210,7 +201,7 @@ def _nvd(client, want: set, old: dict | None, open_: set[str]) -> dict:
     if not recent:                  # "modified" steht am Schluss und gilt
         last = {(r[0], r[1], r[2]): r for r in rows}
         rows, gone = list(last.values()), []
-    return {"rows": rows, "data_at": _now().isoformat(timespec="seconds"), "full": not recent, "gone": gone, "covered": (vulns.covered(old) | want) if recent else want}
+    return {"rows": rows, "data_at": store.now(), "full": not recent, "gone": gone, "covered": (vulns.covered(old) | want) if recent else want}
 
 
 # ---------- CISA ----------
@@ -262,11 +253,11 @@ def _cert_row(d: dict) -> tuple:
 
 def _cert(client, old: dict | None) -> dict:
     index, first = _cert_index(client), not (old and old["data_at"])
-    since = _now() - CERT_BACK if first else datetime.fromisoformat(old["data_at"])
+    since = now() - CERT_BACK if first else datetime.fromisoformat(old["data_at"])
     urls = [url for at, url in index if at > since]
 
     def load(url, tries=3):
-        if _stop.is_set():
+        if loop.stopped.is_set():
             raise _Stopped
         try:
             r = client.get(url)
@@ -283,32 +274,20 @@ def _cert(client, old: dict | None) -> dict:
 
 
 # ---------- Ablauf ----------
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def _due(feed: dict | None, want: set, force: bool) -> bool:
     if force or not feed:
         return True
     if feed["error"]:
-        return feed["tried_at"] < (_now() - RETRY).isoformat()
-    return feed["checked_at"] < (_now() - EVERY).isoformat() or not want <= vulns.covered(feed)
-
-
-def _words(exc: Exception) -> str:
-    if isinstance(exc, httpx.HTTPStatusError):
-        return f"{exc.request.url.host} antwortet mit Fehler {exc.response.status_code}."
-    if isinstance(exc, httpx.HTTPError):
-        return "Keine Verbindung. Ist der Rechner online, und lässt die Firewall die Adresse zu?"
-    return "Die Liste ließ sich nicht lesen."
+        return feed["tried_at"] < ago(RETRY)
+    return feed["checked_at"] < ago(EVERY) or not want <= vulns.covered(feed)
 
 
 def update(force: bool = False) -> None:
     """Alle fälligen Listen laden. Fällt eine aus, bleiben ihre alten Daten stehen, und die anderen laufen weiter."""
-    if not _start.acquire(blocking=False):
+    if not loop.busy.acquire(blocking=False):
         return
     try:
-        with closing(inventory._connect()) as db:
+        with store.reading() as db:
             want, known = vulns.wanted(db), vulns.feeds(db)
         # NVD zum Schluss: Sie liefert Schweregrade nach, die in den anderen Listen fehlen
         for feed in sorted(want, key=lambda f: (f == vulns.NVD, f)):
@@ -316,57 +295,25 @@ def update(force: bool = False) -> None:
                 continue
             state.update(running=True, step=vulns.LABELS[feed])
             try:
-                with _client() as client:
+                with client() as http:
                     if feed == vulns.NVD:
-                        with closing(inventory._connect()) as db:
+                        with store.reading() as db:
                             open_ = {k for r in db.execute("SELECT record, data FROM vuln_records WHERE feed NOT IN (?, ?, ?)", (vulns.NVD, vulns.KEV, vulns.CERT))
                                      for d in [json.loads(r["data"])] if d["severity"] == "unknown" for k in vulns._names(r["record"], d)}
-                        new = _nvd(client, want[feed], known.get(feed), open_)
+                        new = _nvd(http, want[feed], known.get(feed), open_)
                     else:
-                        new = _kev(client) if feed == vulns.KEV else _cert(client, known.get(feed)) if feed == vulns.CERT else _osv(client, feed, want[feed], known.get(feed))
-                with inventory._lock, closing(inventory._connect()) as db, db:
-                    vulns.store(db, feed, new["rows"], new["covered"], new["data_at"], _now().isoformat(timespec="seconds"), full=new["full"], gone=new["gone"])
+                        new = _kev(http) if feed == vulns.KEV else _cert(http, known.get(feed)) if feed == vulns.CERT else _osv(http, feed, want[feed], known.get(feed))
+                with store.writing() as db:
+                    vulns.store(db, feed, new["rows"], new["covered"], new["data_at"], store.now(), full=new["full"], gone=new["gone"])
             except _Stopped:
                 return
             except Exception as exc:        # eine unerwartete Antwort darf die anderen Listen nicht aufhalten
                 log.warning("Schwachstellenliste %s: %s: %s", feed, type(exc).__name__, exc)
-                with inventory._lock, closing(inventory._connect()) as db, db:
-                    vulns.failed(db, feed, _words(exc), _now().isoformat(timespec="seconds"))
+                with store.writing() as db:
+                    vulns.failed(db, feed, words(exc), store.now())
     finally:
         state.update(running=False, step="")
-        _start.release()
+        loop.busy.release()
 
 
-def _loop() -> None:
-    while not _stop.is_set():
-        try:
-            force, _loop.force = _loop.force, False
-            update(force)
-        except Exception:
-            log.exception("Schwachstellenlisten")
-        _wake.wait(600)
-        _wake.clear()
-
-
-_loop.force = False
-
-
-def start() -> None:
-    _stop.clear()
-    threading.Thread(target=_loop, name="schwachstellen", daemon=True).start()
-
-
-def stop() -> None:
-    _stop.set()
-    _wake.set()
-
-
-def refresh() -> None:
-    """Sofort laden, zum Beispiel per Knopf"""
-    _loop.force = True
-    _wake.set()
-
-
-def look() -> None:
-    """Nach einer neuen SBOM nachsehen, ob eine Liste fehlt"""
-    _wake.set()
+loop = Loop("Schwachstellenlisten", 600, update)

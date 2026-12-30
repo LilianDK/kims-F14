@@ -51,7 +51,7 @@ def test_every_route_is_closed_for_a_role_without_rights(client, world):
               "/api/sources": {"values": {"name": "x"}}, "/api/standards/checks": {"items": [{"id": "x", "revision": 0}]}, "/api/sources/{source_id}": {"values": {"name": "x"}}, "/api/packages/export": {"packages": []}, "/api/interface/evaluation/{system}/tests": {"tests": [{"test": "x", "state": "x"}]}, "/api/vulnerabilities/export": {"ids": []}, "/api/vulnerabilities/manual": {"cve": "x", "kind": "pypi", "name": "x", "summary": "x"}, "/api/model/fields": {"label": "x", "type": "text"}, "/api/model/fields/{key}": {"label": "x", "type": "text"},
               "/api/access/roles/{role_id}": {"name": "x", "scope": "all", "rights": {}}, "/api/access/people": {"name": "guest", "role_id": "architect"}}
     checked = 0
-    for route in (r for r in main.app.routes if isinstance(r, APIRoute)):
+    for route in (r for part in (main.app, *(p.api for p in main.PARTS)) for r in part.routes if isinstance(r, APIRoute)):
         for method in route.methods:
             if (route.path in OPEN and method == "GET") or route.path in ("/api/local-role", "/") or (route.path == "/api/systems/{system_id}" and method == "GET"):
                 continue

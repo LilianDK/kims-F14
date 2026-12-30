@@ -1,7 +1,7 @@
 // Sicherheitslücken: Tabelle der Lücken in den Paketen, Stand der Listen und Erfassung von Hand
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
-import { edits, fieldOf, reads, state } from "./state.js";
+import { edits, fieldOf, nameOf, reads, state } from "./state.js";
 
 const MAX_ROWS = 200, OLD_AFTER = 3 * 24 * 3600 * 1000;        // ab drei Tagen gelten die Listen als veraltet
 const HIGH = ["critical", "high"];
@@ -10,7 +10,6 @@ let data = none, byPackage = new Map(), shownIds = [], changed = () => {}, timer
 
 export const mayVulns = () => reads("area.vulns") && reads("area.sbom");
 export const severity = (f) => `<span class="severity severity-${esc(f.severity)}">${esc(state.schema.severities[f.severity])}${f.score == null ? "" : ` ${String(f.score.toFixed(1)).replace(".", ",")}`}</span>`;
-const nameOf = (id) => state.systems.find((s) => s.id === id)?.values.name ?? "";
 export const systemsOf = (f) => [...new Set(f.hits.flatMap((h) => h.systems))];
 export const findingOf = (id) => data.findings.find((f) => f.id === id);
 /** Lücken eines Pakets, schwerste zuerst */

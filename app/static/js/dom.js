@@ -9,6 +9,9 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
 /** Fehlermeldung in einem Meldungsfeld anzeigen. */
 export const errorHtml = (text) => `<span class="status-err">${esc(text)}</span>`;
 
+/** Eintrag einer Auswahlliste, now ist der gewählte Wert */
+export const option = (value, label, now) => `<option value="${esc(value)}" ${value === now ? "selected" : ""}>${esc(label)}</option>`;
+
 export const moment = (iso) => new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
 /** Marke mit der Risikostufe, ohne den Zusatz in Klammern */

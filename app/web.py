@@ -1,0 +1,46 @@
+"""Gemeinsames der Schnittstellen: wer angemeldet ist, was die Person sieht und wie Dateien ausgeliefert werden"""
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Response
+
+import access
+import inventory
+from access import Access, current_access
+
+HERE = Path(__file__).parent
+# Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
+VERSION = (HERE / "VERSION").read_text(encoding="utf-8").strip()
+BUILD = os.getenv("APP_BUILD", "").strip()  # im Cluster der Image-Tag (sha-…)
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+LoggedIn = Annotated[Access, Depends(current_access)]
+
+
+def _admin(user: LoggedIn) -> Access:
+    if not user.is_admin:
+        raise HTTPException(403, "Das darf nur ein Admin.")
+    return user
+
+
+Admin = Annotated[Access, Depends(_admin)]
+
+
+def editable(user: Access, prefix: str, values: dict, but: tuple = ()) -> None:
+    """Jedes mitgeschickte Feld braucht das Recht, es zu bearbeiten. Unveränderte Werte sind keine Ausnahme, sonst ließen sich gesperrte erraten."""
+    user.need(*[f"{prefix}.{k}" for k in values if k not in but and f"{prefix}.{k}" in access.BY_ID])
+
+
+def visible(user: Access) -> list[dict]:
+    """Alle Anwendungen, die die Person sieht, je mit den Feldern, die sie lesen darf"""
+    return [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+
+
+def download(content: bytes, media_type: str, filename: str) -> Response:
+    return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def excel(content: bytes, name: str) -> Response:
+    return download(content, XLSX, f"{name}_{datetime.now():%Y%m%d_%H%M%S}.xlsx")

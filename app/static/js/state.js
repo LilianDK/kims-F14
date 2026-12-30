@@ -10,6 +10,8 @@ export const reads = (key) => !!state.user.rights[key];
 export const edits = (key) => ["edit", "yes"].includes(state.user.rights[key]);
 /** Die Einstufung setzt sich aus drei Feldern zusammen. Fehlt eines, wäre jede Aussage dazu falsch. */
 export const classified = () => ["eu_ai", "exclusion", "risk"].every((k) => reads(`field.${k}`));
+/** Name einer KI-Anwendung, leer bei fremden */
+export const nameOf = (id) => state.systems.find((s) => s.id === id)?.values.name ?? "";
 export const fieldOf = (key) => state.schema.fields.find((f) => f.key === key);
 
 export const excluded = (s) => !["", "keiner"].includes(s.values.exclusion);

@@ -2,13 +2,12 @@
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
 import { control, fitTextareas, plain, readFields } from "./fields.js";
-import { edits, empty, fieldOf, reads, shown, state } from "./state.js";
+import { edits, empty, fieldOf, nameOf, reads, shown, state } from "./state.js";
 
 const ROLES = { test: "Testdaten", validation: "Validierungsdaten", training: "Trainingsdaten" };
 let data = { sources: [], datasets: [] }, target = null;
 
 const fields = () => state.schema.source_fields, field = (key) => fields().find((f) => f.key === key);
-const nameOf = (id) => state.systems.find((s) => s.id === id)?.values.name ?? "";
 const mayLink = () => edits("source.systems"), mayCreate = () => edits("source.name"), mayEdit = () => mayLink() || fields().some((f) => f.editable);
 const text = (s, key) => (field(key) ? shown(field(key), s.values[key]) : "");
 const flag = (value) => (value === "ja" ? '<span class="flagged"><span aria-hidden="true">⚑</span> Ja</span>' : "");

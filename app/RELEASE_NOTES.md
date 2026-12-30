@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.12.1
+
+- Code aufgeräumt, ohne Änderung an Bedienung und Daten
+
 ## 0.12.0
 
 - Sicherheitshinweise von CERT-Bund (BSI): Bei jeder Lücke steht der passende deutsche Hinweis, auch in der Excel-Tabelle

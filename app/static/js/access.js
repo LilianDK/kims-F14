@@ -1,7 +1,7 @@
 // Rollen und Rechte in der Verwaltung, nur für Admins: Personen zuordnen und die Rechte je Rolle als Matrix pflegen
-import { $, errorHtml, esc, moment } from "./dom.js";
+import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { nameOf, state } from "./state.js";
 
 const ADMIN = "admin", EXPORT = "action.export";
 const WORDS = { "": "–", read: "lesen", edit: "bearbeiten", yes: "ja" };
@@ -14,7 +14,6 @@ export const discardAccess = () => changed.clear();
 const current = (role) => changed.get(role.id) ?? role;
 const groups = () => data.resources.reduce((all, r) => all.set(r.group, [...(all.get(r.group) ?? []), r]), new Map());
 const rightOf = (role, r) => (role.id === ADMIN && r.id !== EXPORT ? r.levels.at(-1) : current(role).rights[r.id] ?? "");
-const option = (value, label, now) => `<option value="${esc(value)}" ${value === now ? "selected" : ""}>${esc(label)}</option>`;
 
 function cell(role, r) {
   const now = rightOf(role, r);
@@ -42,7 +41,6 @@ function renderMatrix() {
   $("ac-save").hidden = $("ac-discard").hidden = !changed.size;
 }
 
-const nameOf = (id) => state.systems.find((s) => s.id === id)?.values.name ?? "";
 function renderPeople() {
   const opened = new Set([...$("ac-people").querySelectorAll("details[open]")].map((d) => d.closest("[data-person]").dataset.person));
   const roles = data.roles.filter((r) => r.id !== ADMIN);

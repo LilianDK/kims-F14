@@ -11,16 +11,17 @@ Rollen mit scope "own" sehen nur Anwendungen, denen die Person zugeordnet ist.
 import json
 import re
 import uuid
-from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 
+import catalogs
 import config
 import criteria
 import datasets
 import inventory
+import store
 import model
 import schema
 import sources
@@ -130,7 +131,7 @@ def _start() -> list[tuple[str, str, str, dict]]:
 
 
 def init() -> None:
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         db.executescript(TABLES)
         if not db.execute("SELECT 1 FROM roles").fetchone():
             for position, (role_id, name, scope, rights) in enumerate(_start()):
@@ -157,7 +158,7 @@ def grant(db, key: str, levels: dict[str, str], user: str) -> None:
     """Ein neues Recht je Rolle, zum Beispiel field.status. Rollen ohne Angabe bekommen keinen Zugriff."""
     db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key.removeprefix('field.')}",))
     if any(v not in LEVELS["rw"] for v in levels.values()):
-        raise inventory.Invalid("Unbekanntes Recht.")
+        raise store.Invalid("Unbekanntes Recht.")
     words = []
     for role in _roles(db):
         level = levels.get(role["id"], "")
@@ -180,7 +181,7 @@ def _clean(rights: dict, role_id: str) -> dict:
     """Nur bekannte Rechte mit gültiger Stufe. Beim Admin zählt nur der Export, alles andere steht fest."""
     unknown = rights.keys() - BY_ID.keys()
     if unknown or any(v not in BY_ID[k]["levels"] for k, v in rights.items()):
-        raise inventory.Invalid("Unbekanntes Recht.")
+        raise store.Invalid("Unbekanntes Recht.")
     if role_id == ADMIN:
         return {EXPORT: "yes"} if rights.get(EXPORT) else {}
     return {k: rights.get(k) or r["least"] for k, r in BY_ID.items() if rights.get(k) or r["least"]}
@@ -226,7 +227,7 @@ class Access:
     def enter(self, system_id: str) -> None:
         """Fremde Anwendungen sind für Rollen mit scope "own" nicht vorhanden, auch nicht über die direkte Adresse."""
         if not self.covers(system_id):
-            raise inventory.NotFound("Diese KI-Anwendung gibt es nicht.")
+            raise store.NotFound("Diese KI-Anwendung gibt es nicht.")
 
     def fields(self) -> list[str]:
         return [k for k in schema.LIMITS if self.reads(f"field.{k}")]
@@ -236,7 +237,7 @@ class Access:
 
 
 def _load(name: str, role_id: str | None) -> Access:
-    with closing(inventory._connect()) as db:
+    with store.reading() as db:
         if role_id is None:
             person = db.execute("SELECT role_id FROM people WHERE name = ?", (name,)).fetchone()
             role_id = person["role_id"] if person else DEFAULT_ROLE
@@ -253,7 +254,7 @@ def current_access(request: Request, user: Annotated[User, Depends(current_user)
 
 def remember(name: str) -> None:
     """Wer sich anmeldet, steht danach in der Verwaltung zur Auswahl."""
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         db.execute("INSERT OR IGNORE INTO people VALUES (?, ?)", (name, DEFAULT_ROLE))
 
 
@@ -275,7 +276,7 @@ def _history(a: Access, entry: dict) -> dict | None:
     elif action.startswith("SBOM "):
         needed = ["area.sbom"]
     else:
-        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"], inventory.STANDARDS_SAVED: ["area.standards"]}.get(action)
+        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"], catalogs.STANDARDS_SAVED: ["area.standards"]}.get(action)
     return entry if needed and all(a.reads(k) for k in needed) else None
 
 
@@ -348,7 +349,7 @@ def vulnerabilities(a: Access, found: dict) -> dict:
 
 # ---------- Verwaltung ----------
 def _log(db, user: str, detail: str) -> None:
-    db.execute("INSERT INTO access_log (at, user, detail) VALUES (?, ?, ?)", (inventory._now(), user, detail))
+    db.execute("INSERT INTO access_log (at, user, detail) VALUES (?, ?, ?)", (store.now(), user, detail))
 
 
 def _roles(db) -> list[dict]:
@@ -356,7 +357,7 @@ def _roles(db) -> list[dict]:
 
 
 def overview() -> dict:
-    with closing(inventory._connect()) as db:
+    with store.reading() as db:
         own: dict[str, list[str]] = {}
         for r in db.execute("SELECT system_id, name FROM members"):
             own.setdefault(r["name"], []).append(r["system_id"])
@@ -368,25 +369,25 @@ def overview() -> dict:
 def _role(db, role_id: str) -> dict:
     role = next((r for r in _roles(db) if r["id"] == role_id), None)
     if not role:
-        raise inventory.NotFound("Diese Rolle gibt es nicht.")
+        raise store.NotFound("Diese Rolle gibt es nicht.")
     return role
 
 
 def _name(db, name: str, but: str = "") -> str:
     name = name.strip()
     if not name or len(name) > 60:
-        raise inventory.Invalid("Bitte einen Namen mit höchstens 60 Zeichen eintragen.")
+        raise store.Invalid("Bitte einen Namen mit höchstens 60 Zeichen eintragen.")
     if any(r["name"].casefold() == name.casefold() and r["id"] != but for r in _roles(db)):
-        raise inventory.Conflict("Eine Rolle mit diesem Namen gibt es schon.")
+        raise store.Conflict("Eine Rolle mit diesem Namen gibt es schon.")
     return name
 
 
 def add_role(name: str, copy: str, user: str) -> dict:
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         name = _name(db, name)
         source = _role(db, copy) if copy else {"scope": "all", "rights": {}, "name": "ohne Rechte"}
         if copy == ADMIN:
-            raise inventory.Invalid("Die Rolle Admin lässt sich nicht kopieren.")
+            raise store.Invalid("Die Rolle Admin lässt sich nicht kopieren.")
         role_id = f"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'rolle'}-{uuid.uuid4().hex[:6]}"
         position = db.execute("SELECT MAX(position) + 1 FROM roles").fetchone()[0]
         db.execute("INSERT INTO roles VALUES (?, ?, ?, ?, 1, ?)", (role_id, name, source["scope"], json.dumps(_clean({k: v for k, v in source["rights"].items() if k in BY_ID}, role_id)), position))
@@ -395,15 +396,15 @@ def add_role(name: str, copy: str, user: str) -> dict:
 
 
 def save_role(role_id: str, revision: int, name: str, scope: str, rights: dict, user: str) -> dict:
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         before = _role(db, role_id)
         if before["revision"] != revision:
-            raise inventory.Conflict("Jemand hat diese Rolle inzwischen geändert. Bitte die Seite neu laden.")
+            raise store.Conflict("Jemand hat diese Rolle inzwischen geändert. Bitte die Seite neu laden.")
         name = _name(db, name, role_id)
         if role_id == ADMIN and (name != before["name"] or scope != "all"):
-            raise inventory.Invalid("Die Rolle Admin steht fest, nur der Export lässt sich ändern.")
+            raise store.Invalid("Die Rolle Admin steht fest, nur der Export lässt sich ändern.")
         if scope not in SCOPES:
-            raise inventory.Invalid("Unbekannter Geltungsbereich.")
+            raise store.Invalid("Unbekannter Geltungsbereich.")
         parked = {k: v for k, v in before["rights"].items() if k not in BY_ID}      # stillgelegte Felder behalten ihre Rechte
         rights = _clean({k: v for k, v in rights.items() if k not in parked}, role_id)
         changes = [f"{r['label']}: {WORDS[before['rights'].get(k, '')]} zu {WORDS[rights.get(k, '')]}" for k, r in BY_ID.items() if before["rights"].get(k, "") != rights.get(k, "")]
@@ -418,12 +419,12 @@ def save_role(role_id: str, revision: int, name: str, scope: str, rights: dict, 
 
 
 def delete_role(role_id: str, user: str) -> dict:
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         role = _role(db, role_id)
         if role_id in (ADMIN, DEFAULT_ROLE):
-            raise inventory.Invalid("Diese Rolle wird gebraucht und lässt sich nicht löschen.")
+            raise store.Invalid("Diese Rolle wird gebraucht und lässt sich nicht löschen.")
         if db.execute("SELECT 1 FROM people WHERE role_id = ?", (role_id,)).fetchone():
-            raise inventory.Conflict("Die Rolle ist noch Personen zugeordnet. Bitte diesen zuerst eine andere Rolle geben.")
+            raise store.Conflict("Die Rolle ist noch Personen zugeordnet. Bitte diesen zuerst eine andere Rolle geben.")
         db.execute("DELETE FROM roles WHERE id = ?", (role_id,))
         _log(db, user, f"Rolle „{role['name']}“ gelöscht")
     return overview()
@@ -432,13 +433,13 @@ def delete_role(role_id: str, user: str) -> dict:
 def save_person(name: str, role_id: str, systems: list[str], user: str) -> dict:
     name = name.strip()
     if not name or len(name) > 200:
-        raise inventory.Invalid("Bitte den Namen aus dem Portal eintragen.")
+        raise store.Invalid("Bitte den Namen aus dem Portal eintragen.")
     if role_id == ADMIN:
-        raise inventory.Invalid("Admin wird man nur im Portal.")
+        raise store.Invalid("Admin wird man nur im Portal.")
     titles = {s["id"]: s["values"]["name"] for s in inventory.list_all()}
     if set(systems) - titles.keys():
-        raise inventory.NotFound("Diese KI-Anwendung gibt es nicht.")
-    with inventory._lock, closing(inventory._connect()) as db, db:
+        raise store.NotFound("Diese KI-Anwendung gibt es nicht.")
+    with store.writing() as db:
         role = _role(db, role_id)
         db.execute("INSERT OR REPLACE INTO people VALUES (?, ?)", (name, role_id))
         db.execute("DELETE FROM members WHERE name = ?", (name,))
@@ -448,7 +449,7 @@ def save_person(name: str, role_id: str, systems: list[str], user: str) -> dict:
 
 
 def delete_person(name: str, user: str) -> dict:
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         db.execute("DELETE FROM people WHERE name = ?", (name,))
         db.execute("DELETE FROM members WHERE name = ?", (name,))
         _log(db, user, f"{name}: Zuordnung entfernt")
@@ -457,5 +458,5 @@ def delete_person(name: str, user: str) -> dict:
 
 def join(system_id: str, name: str) -> None:
     """Wer eine Anwendung anlegt, ist ihr zugeordnet."""
-    with inventory._lock, closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         db.execute("INSERT OR IGNORE INTO members VALUES (?, ?)", (system_id, name))

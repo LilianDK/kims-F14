@@ -234,73 +234,93 @@ def result(db) -> dict:
     return _cache[1]
 
 
+def _records(db, where: str, *values) -> dict[str, dict]:
+    return {r["record"]: json.loads(r["data"]) for r in db.execute(f"SELECT record, data FROM vuln_records WHERE {where}", values)}
+
+
+def _merge(found: dict, key: str, c: dict, fixed: str, source: str, severity: str, score: float | None, summary: str, published: str, manual_id: str = "") -> None:
+    """Fund zu einer Lücke hinzufügen. Mehrere Quellen ergeben einen Eintrag mit dem höchsten Schweregrad und dem frühesten Datum."""
+    f = found.setdefault(key, {"id": key, "severity": "unknown", "score": None, "summary": "", "published": "", "sources": [], "manual": [], "hits": {}})
+    if RANK[severity] < RANK[f["severity"]]:
+        f["severity"] = severity
+    if score is not None:
+        f["score"] = max(score, f["score"] or 0)
+    if not f["summary"] or f["summary"].endswith(" vulnerabilities"):      # Sammelmeldungen von Ubuntu sagen nur den Paketnamen
+        f["summary"] = summary or f["summary"]
+    f["published"] = min(filter(None, (f["published"], published)), default="")
+    for value, into in ((source, f["sources"]), (manual_id, f["manual"])):
+        if value and value not in into:
+            into.append(value)
+    hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": []})
+    hit["fixed"] = hit["fixed"] or fixed
+    if c["system_id"] not in hit["systems"]:
+        hit["systems"].append(c["system_id"])
+
+
+def _manual_hit(m: dict, c: dict) -> tuple[bool, str]:
+    """Trifft ein Handeintrag das Paket? Dazu die Version, ab der die Lücke behoben ist."""
+    if (m["kind"], m["name"].lower()) != (c["kind"], c["name"].lower()):
+        return False, ""
+    base = c["version"].removeprefix("v")
+    if not base:
+        return True, m["fixed"]
+    try:
+        return versions.affected(_scheme(c["kind"]), base, [["introduced", m["since"] or "0"], *([["fixed", m["fixed"]]] if m["fixed"] else [])])
+    except ValueError:
+        return True, m["fixed"]        # lieber einmal zu viel melden
+
+
+def _advised(db) -> dict[str, list]:
+    """Hinweise von CERT-Bund je CVE"""
+    result: dict[str, list] = {}
+    for a in advisories(db):
+        for cve in a["cves"]:
+            result.setdefault(cve, []).append({k: a[k] for k in ("id", "title", "severity", "url")})
+    return result
+
+
 def _match(db) -> dict:
     records: dict[tuple, list] = {}
     for r in db.execute("SELECT feed, record, area, name, data FROM vuln_records WHERE feed NOT IN (?, ?) AND area <> 'score'", (KEV, CERT)):
         records.setdefault((r["feed"], r["area"], r["name"]), []).append((r["record"], json.loads(r["data"])))
-    scores = {r["record"]: json.loads(r["data"]) for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ? AND area = 'score'", (NVD,))}
-    exploited = {r["record"]: json.loads(r["data"]) for r in db.execute("SELECT record, data FROM vuln_records WHERE feed = ?", (KEV,))}
-    advised: dict[str, list] = {}
-    for a in advisories(db):
-        for cve in a["cves"]:
-            advised.setdefault(cve, []).append({k: a[k] for k in ("id", "title", "severity", "url")})
+    scores, exploited, advised = _records(db, "feed = ? AND area = 'score'", NVD), _records(db, "feed = ?", KEV), _advised(db)
     loaded, manual = {k for k, f in feeds(db).items() if f["checked_at"]}, [dict(r) for r in db.execute("SELECT * FROM vuln_manual")]
     found: dict[str, dict] = {}
     unchecked: dict[str, Counter] = {}
     checked: Counter = Counter()
-
-    def add(key, c, fixed, source, severity, score, summary, published, manual_id=""):
-        f = found.setdefault(key, {"id": key, "severity": "unknown", "score": None, "summary": "", "published": "", "sources": [], "manual": [], "hits": {}})
-        if RANK[severity] < RANK[f["severity"]]:
-            f["severity"] = severity
-        if score is not None:
-            f["score"] = max(score, f["score"] or 0)
-        if not f["summary"] or f["summary"].endswith(" vulnerabilities"):      # Sammelmeldungen von Ubuntu sagen nur den Paketnamen
-            f["summary"] = summary or f["summary"]
-        f["published"] = min(filter(None, (f["published"], published)), default="")
-        for value, into in ((source, f["sources"]), (manual_id, f["manual"])):
-            if value and value not in into:
-                into.append(value)
-        hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": []})
-        hit["fixed"] = hit["fixed"] or fixed
-        if c["system_id"] not in hit["systems"]:
-            hit["systems"].append(c["system_id"])
-
     memo: dict[tuple, list | None] = {}
+
+    def hits(place) -> list | None:
+        """Treffer eines Pakets in seiner Liste, None bei unlesbarer Version. Dasselbe Paket steckt oft in vielen Anwendungen."""
+        if place not in memo:
+            feed, area, name, kind, version = place
+            try:
+                memo[place] = [(r, d, fixed) for r, d in records.get((feed, area, name), []) for hit, fixed in [_hit(kind, version, d)] if hit]
+            except ValueError:
+                memo[place] = None
+        return memo[place]
+
     for c in _components(db):
         places, reason = _places(c)
         reasons = unchecked.setdefault(c["system_id"], Counter())
         if reason:
             reasons[reason] += 1
         for place in places:
-            feed, area, name, kind, version = place
-            if feed not in loaded:
-                reasons[f"{LABELS[feed]}: noch nicht geladen"] += 1
-                continue
-            if place not in memo:
-                try:
-                    memo[place] = [(r, d, fixed) for r, d in records.get((feed, area, name), []) for hit, fixed in [_hit(kind, version, d)] if hit]
-                except ValueError:
-                    memo[place] = None
-            if memo[place] is None:
+            label = LABELS[place[0]]
+            if place[0] not in loaded:
+                reasons[f"{label}: noch nicht geladen"] += 1
+            elif hits(place) is None:
                 reasons["Version nicht lesbar"] += 1
-                continue
-            checked[c["system_id"]] += 1
-            for record, d, fixed in memo[place]:
-                for key in _names(record, d):
-                    known = scores.get(key, {}) if d["severity"] == "unknown" else {}
-                    add(key, c, fixed, LABELS[feed], known.get("severity", d["severity"]), known.get("score", d["score"]), d["summary"], d["published"])
+            else:
+                checked[c["system_id"]] += 1
+                for record, d, fixed in hits(place):
+                    for key in _names(record, d):
+                        known = scores.get(key, {}) if d["severity"] == "unknown" else {}
+                        _merge(found, key, c, fixed, label, known.get("severity", d["severity"]), known.get("score", d["score"]), d["summary"], d["published"])
         for m in manual:
-            if (m["kind"], m["name"].lower()) != (c["kind"], c["name"].lower()):
-                continue
-            base = c["version"].removeprefix("v")
-            try:
-                inside, fixed = versions.affected(_scheme(c["kind"]), base,
-                                                  [["introduced", m["since"] or "0"], *([["fixed", m["fixed"]]] if m["fixed"] else [])]) if base else (True, m["fixed"])
-            except ValueError:
-                inside, fixed = True, m["fixed"]        # lieber einmal zu viel melden
+            inside, fixed = _manual_hit(m, c)
             if inside:
-                add(m["cve"], c, fixed, "von Hand", m["severity"], None, m["summary"], m["at"][:10], m["id"])
+                _merge(found, m["cve"], c, fixed, "von Hand", m["severity"], None, m["summary"], m["at"][:10], m["id"])
     findings = [{**f, "hits": list(f["hits"].values()), "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
     for f in findings:
         if f["severity"] == "unknown" and f["cert"]:

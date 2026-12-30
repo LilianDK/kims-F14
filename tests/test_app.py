@@ -14,6 +14,7 @@ import llm
 import main
 import portal
 import risks
+import store
 import vcio
 
 APPS = ["docsi-F14", "emunutes-F14", "probe-ARC", "spotter-ARC", "leaper-ARC", "bloodhound-F14", "hornet-ARC", "firefly-ARC", "quackflow-F14", "KIMS-F14", "Microsoft Copilot Studio", "Microsoft Copilot Chat"]
@@ -138,7 +139,7 @@ def test_deleting_a_system_removes_its_datasets(client):
     s = new(client)
     client.post(f"/api/systems/{s['id']}/datasets", json={"role": "test", "values": {"name": "x"}})
     assert client.delete(f"/api/systems/{s['id']}").status_code == 200
-    with inventory._connect() as db:
+    with store.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM datasets").fetchone()[0] == 0
 
 
@@ -159,7 +160,7 @@ def test_data_profile_has_18_attributes_and_reads_old_entries(client):
     assert client.post(url, json={"role": "test", "values": {"modality": "Text"}}).status_code == 400
     sheet = load_workbook(io.BytesIO(client.get("/api/export").content))["Datensätze"]
     assert "10 dataset_collection.PII" in [c.value for c in sheet[1]] and "Wert 18" in [c.value for c in sheet[2]]
-    with inventory._connect() as db:      # Stand vor dem Datenprofil
+    with store.connect() as db:      # Stand vor dem Datenprofil
         db.execute("UPDATE datasets SET data = ?", (json.dumps({"name": "Alt", "version": "1", "location": "", "description": "Text"}),))
     old = client.get(f"/api/systems/{s['id']}").json()["datasets"][0]
     assert old["values"]["dataset_name"] == "Alt" and old["values"]["dataset_description.summary"] == "Text" and old["filled"] == 2
@@ -453,7 +454,7 @@ def test_criteria_in_exports(client):
 
 def test_last_change_covers_everything_about_an_application(client):
     s = new(client)
-    with inventory._connect() as db:
+    with store.connect() as db:
         db.execute("UPDATE audit SET at = '2020-01-01T00:00:00+00:00'")
     client.put(f"/api/systems/{s['id']}/chapters/A3", json={"version": 0, "text": "x"})
     changed = {x["id"]: x["changed_at"] for x in client.get("/api/systems").json()}
@@ -470,7 +471,7 @@ def test_bought_systems_do_not_count_as_own_gaps(client):
 
 def test_entries_from_before_a_new_field_still_work(client):
     s = client.post("/api/systems", json={"values": {"name": "Alt"}}).json()
-    with inventory._connect() as db:
+    with store.connect() as db:
         for row in db.execute("SELECT id, data FROM systems").fetchall():
             db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({k: v for k, v in json.loads(row["data"]).items() if k != "sourcing"}), row["id"]))
     inventory.init()

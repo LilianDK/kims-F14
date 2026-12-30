@@ -3,13 +3,13 @@ import gzip
 import io
 import json
 import zipfile
-from contextlib import closing
 
 import httpx
 import pytest
 from openpyxl import load_workbook
 
 import inventory
+import store
 import versions
 import vulnfeeds
 import vulns
@@ -102,9 +102,9 @@ SBOM = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [
 def net(client, monkeypatch):
     """Nur eine Anwendung hat eine SBOM, die Quellen sind nachgebaut."""
     fake = Net()
-    monkeypatch.setattr(vulnfeeds, "_client", lambda: httpx.Client(transport=httpx.MockTransport(fake)))
-    vulnfeeds._stop.clear()
-    with closing(inventory._connect()) as db, db:
+    monkeypatch.setattr(vulnfeeds, "client", lambda: httpx.Client(transport=httpx.MockTransport(fake)))
+    vulnfeeds.loop.stopped.clear()
+    with store.writing() as db:
         db.execute("DELETE FROM sboms")
     fake.system = client.get("/api/systems").json()[0]
     assert client.put(f"/api/systems/{fake.system['id']}/sboms/a.json", content=json.dumps(SBOM)).status_code == 200
@@ -172,11 +172,11 @@ def test_manual_entry_table_and_rights(client, net):
 
 
 def test_old_database_gets_distribution_for_delivered_sboms(client):
-    with closing(inventory._connect()) as db, db:
+    with store.writing() as db:
         db.execute("ALTER TABLE components DROP COLUMN distro")
         db.execute("ALTER TABLE components DROP COLUMN source")
     inventory.init()
-    with closing(inventory._connect()) as db:
+    with store.reading() as db:
         assert db.execute("SELECT COUNT(*) FROM components WHERE kind = 'deb' AND distro = ''").fetchone()[0] <= 1
         assert ("Debian:13", "openssl") in vulns.wanted(db)["Debian"]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

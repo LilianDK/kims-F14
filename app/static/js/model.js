@@ -1,5 +1,5 @@
 // Datenmodell in der Verwaltung: alle Objekte als Bild und Tabelle, eigene Felder und ihre Auswahlwerte pflegen
-import { $, errorHtml, esc, moment } from "./dom.js";
+import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { accessDirty, openAccess } from "./access.js";
 import { api } from "./api.js";
 import { renderList, setupList } from "./list.js";
@@ -9,7 +9,6 @@ const W = 188, H = 62, GAP_X = 58, GAP_Y = 22, PAD = 6;
 const LISTS = ["choice", "multi", "tests"];       // Arten mit pflegbaren Werten
 let data = null, selected = "system", editing = null;
 
-const option = (value, label, now) => `<option value="${esc(value)}" ${value === now ? "selected" : ""}>${esc(label)}</option>`;
 const objectOf = (id) => data.objects.find((o) => o.id === id);
 
 /** Kästen in Spalten und Zeilen, die KI-Anwendung reicht über alle Zeilen. So sind alle Linien waagerecht. */

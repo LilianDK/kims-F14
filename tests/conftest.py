@@ -6,6 +6,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "app"))
 
 import access  # noqa: E402
+import api_systems  # noqa: E402
 import config  # noqa: E402
 import main  # noqa: E402
 import portal  # noqa: E402
@@ -25,6 +26,6 @@ def client(tmp_path, monkeypatch):
 
         async def person(_request):         # die Schnittstelle ruft die Anmeldung selbst auf
             return portal.User(c.person, c.role)
-        monkeypatch.setattr(main, "current_user", person)
+        monkeypatch.setattr(api_systems, "current_user", person)
         yield c
     main.app.dependency_overrides.clear()
