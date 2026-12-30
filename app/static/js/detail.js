@@ -2,16 +2,19 @@
 import { $, errorHtml, esc, moment, riskTag } from "./dom.js";
 import { api } from "./api.js";
 import { initCriteria, renderCriteria, showResult } from "./criteria.js";
-import { fieldsHtml, fitTextareas, readFields } from "./fields.js";
+import { fitTextareas, readFields } from "./fields.js";
+import { initSections, sheetHtml } from "./sheet.js";
+import { forget, initAssist, takenDrafts } from "./assist.js";
+import { hideEmptyTabs, initTabs, showTab } from "./tabs.js";
 import { initDatasets, renderDatasets } from "./datasets.js";
 import { renderStandards } from "./standards.js";
 import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
-import { classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
+import { bought, classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
 
-let current = null, chapter = "A1", onChange = () => {};
+let current = null, chapter = "A1", editing = "", onChange = () => {};
 const dirty = { sheet: false, chapter: false, criteria: false };
 
 export const hasUnsaved = () => dirty.sheet || dirty.chapter || dirty.criteria || assessmentDirty() || risksDirty();
@@ -26,8 +29,7 @@ function renderHead() {
     : `Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`;
   $("review").hidden = s.reviewed || !edits("action.review");
   $("remove").hidden = !edits("action.delete");
-  $("sheet-save").hidden = !state.schema.fields.some((f) => f.editable);
-  document.querySelector(".sheet-foot .panel-foot").hidden = ["review", "remove", "sheet-save"].every((id) => $(id).hidden);
+  document.querySelector(".sheet-foot .panel-foot").hidden = $("review").hidden && $("remove").hidden;
   $("ds-panel").hidden = !state.schema.dataset_fields.length;
   $("doc-panel").hidden = !state.schema.chapters.length;
   $("detail-docsi").hidden = !s.values.docsi;
@@ -36,10 +38,31 @@ function renderHead() {
   $("detail-pdf").href = api.pdfUrl(s);
 }
 
+/** Factsheet neu zeichnen. Der offene Abschnitt bleibt offen, editing ist der Abschnitt im Bearbeiten */
 function renderSheet() {
-  $("sheet-fields").innerHTML = fieldsHtml(current.values, current);
+  const open = $("sheet-fields").querySelector("details.section[open]")?.dataset.section ?? "";
+  $("sheet-fields").innerHTML = sheetHtml(current, editing, open);
   fitTextareas($("sheet-fields"));
   dirty.sheet = false;
+}
+
+function edit(section) {
+  if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml("Bitte die Änderungen zuerst speichern oder abbrechen."); return; }
+  const before = editing || section;
+  editing = section;
+  forget();
+  $("sheet-msg").textContent = "";
+  renderSheet();
+  const box = $("sheet-fields").querySelector(`[data-section="${before}"]`);
+  box.open = true;
+  (section ? box.querySelector(".section-body input, .section-body select, .section-body textarea") : box.querySelector("summary"))?.focus();
+}
+
+/** Lücken bei Daten und Paketen bleiben am Reiter sichtbar, auch wenn er zu ist */
+function renderNotes() {
+  const gaps = bought(current) ? [] : [state.schema.dataset_fields.length && !current.test_datasets && "Testdatensatz fehlt", reads("area.sbom") && !current.packages && "SBOM fehlt"].filter(Boolean);
+  $("tab-data-note").textContent = gaps.join(", ");
+  $("tab-data-note").hidden = !gaps.length;
 }
 
 function renderChapters() {
@@ -85,6 +108,8 @@ function accept(system) {
   current = system;
   onChange(system);
   renderHead();
+  renderNotes();
+  hideEmptyTabs();
   renderChapters();
   renderAuto();
   renderDatasets(system);
@@ -113,8 +138,12 @@ export async function openDetail(id) {
   chapter = state.schema.chapters[0]?.id;
   $("sheet-msg").textContent = "";
   $("remove-confirm").hidden = true;
+  editing = "";
+  forget();
+  $("sheet-fields").innerHTML = "";        // sonst bliebe der Abschnitt der vorigen Anwendung offen
   $("detail").hidden = false;      // vor dem Füllen, sonst ist die Höhe der Textfelder 0
   accept(system);
+  showTab("sheet");
   renderSheet();
   renderChapter();
 }
@@ -128,8 +157,15 @@ export function initDetail(changed, removed) {
     e.preventDefault();
     run("criteria-msg", async () => { const saved = await api.update(current, readFields($("criteria-form"))); dirty.criteria = false; return saved; }, afterCheck);
   });
+  initTabs((pane) => fitTextareas(pane));
+  initSections($("sheet-fields"));
+  initAssist(() => current, (system) => { accept(system); renderSheet(); }, () => dirty.sheet);
   $("sheet").addEventListener("click", (e) => {
+    const section = e.target.dataset.editSection;
+    if (section) edit(section);
+    if ("cancelEdit" in e.target.dataset) { dirty.sheet = false; edit(""); }
     if (e.target.id !== "criteria-open") return;
+    showTab("docs");
     if (chapter !== "A1") $("chapters").querySelector('[data-chapter="A1"]').click();
     $("chapter-title").scrollIntoView();
     $("chapter-title").focus({ preventScroll: true });
@@ -138,10 +174,11 @@ export function initDetail(changed, removed) {
   initSboms(accept);
   initAssessment(accept);
   initRisks(accept);
-  $("sheet").addEventListener("input", () => { dirty.sheet = true; });
+  $("sheet").addEventListener("input", (e) => { if (!e.target.closest(".assist")) dirty.sheet = true; });      // Stichpunkte an die KI gehören nicht zum Factsheet
   $("sheet").addEventListener("submit", (e) => {
     e.preventDefault();
-    run("sheet-msg", () => api.update(current, readFields($("sheet"))), renderSheet);
+    if (!editing) return;
+    run("sheet-msg", () => api.update(current, readFields($("sheet")), takenDrafts()), () => { dirty.sheet = false; edit(""); });
   });
   $("review").addEventListener("click", () => {
     if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml("Bitte das Factsheet zuerst speichern."); return; }

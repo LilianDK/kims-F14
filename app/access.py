@@ -18,6 +18,7 @@ from fastapi import Depends, HTTPException, Request
 
 import catalogs
 import config
+import assist
 import criteria
 import datasets
 import inventory
@@ -264,7 +265,7 @@ def _history(a: Access, entry: dict) -> dict | None:
     action, detail = entry["action"], entry["detail"]
     if a.is_admin or action in ("Angelegt", "Factsheet geprüft"):
         return entry
-    if action == "Factsheet geändert":
+    if action in ("Factsheet geändert", inventory.AI_TAKEN, inventory.AI_CONFIRMED):
         labels = [x for x in detail.split(", ") if x in _LABELS and a.reads(f"field.{_LABELS[x]}")]
         return {**entry, "detail": ", ".join(labels)} if labels else None
     if action in ("Von KI erzeugt", "Von Hand bestätigt"):
@@ -297,6 +298,8 @@ def view(a: Access, s: dict) -> dict:
     full = states and all(f"{i}_reason" in keys for i in criteria.IDS)
     out["criteria"] = {"conclusion": s["criteria"]["conclusion"] if states else "", "report": s["criteria"]["report"] if full else "",
                        "origins": {i: o for i, o in s["criteria"]["origins"].items() if f"{i}_reason" in keys}}
+    who = ("origin", "stale", "model", "user", "at") if a.reads("area.history") else ("origin", "stale")
+    out["ai"] = {k: {x: o[x] for x in who} for k, o in s["ai"].items() if all(f in keys for f in assist.FIELDS[k])}
     if a.dataset_fields():
         out["test_datasets"] = s["test_datasets"]
     if a.reads("area.history"):

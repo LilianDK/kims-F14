@@ -14,14 +14,15 @@ RISK_LEVELS = [("verboten", "Verboten (Art. 5)"), ("hoch", "Hochrisiko"), ("begr
 YES_NO = [("nein", "Nein"), ("ja", "Ja")]
 
 
+MAX_WORDS = 150        # je Zweckfeld
 # Gruppen der Spalten in der Übersicht
 GROUPS = ["Allgemein", "Konzeption", "Entwicklung", "Umsetzung"]
 
 
-def _field(key, number, label, original, hint="", options=None, long=False, required=False, default="", column=None):
-    """column: (Gruppe, kurze Überschrift) für Felder, die in der Übersicht stehen"""
+def _field(key, number, label, original, hint="", options=None, long=False, required=False, default="", column=None, assist="", words=0):
+    """column: (Gruppe, kurze Überschrift) für Felder, die in der Übersicht stehen. assist: Art der KI-Hilfe (assist.KINDS). words: höchstens so viele Wörter, 0 = ohne Grenze"""
     return {"type": "choice" if options else "long" if long else "text", "group": column[0] if column else "", "short": column[1] if column else label, "column": bool(column),
-            "filter": False, "optional": False, "own": False, "key": key, "number": number, "label": label, "original": original, "hint": hint, "long": long, "required": required, "default": default,
+            "filter": False, "optional": False, "assist": assist, "words": words, "own": False, "key": key, "number": number, "label": label, "original": original, "hint": hint, "long": long, "required": required, "default": default,
             "options": [{"id": i, "label": text} for i, text in options] if options else None}
 
 
@@ -44,31 +45,33 @@ MAX_RESULT = 600       # Ergebnis eines Tests, gedacht für zwei Sätze
 NOT_SUPPLIED = "vom Anbieter nicht bereitgestellt"
 
 # Felder mit Nummer: Factsheet aus dem OSF-Wiki. Felder ohne Nummer: Ergänzungen für Zählweise, docsi und Quelle.
-# Feld 4 und 5 bestehen aus Auswahl und Begründung und teilen sich eine Nummer
+# Die Reihenfolge folgt SECTIONS. WIKI nennt die Nummer im Wiki, dort ist sie anders.
+# Sicherheitsbauteil und Risikostufe bestehen aus Auswahl und Begründung und teilen sich eine Nummer
+WIKI = {"name": 1, "domain": 6, "goal": 7, "capability": 8, "provider": 2, "version": 3, "misuse": 10, "safety": 4, "safety_reason": 4, "risk": 5, "risk_reason": 5, "stakeholder": 9, "states": 11, "certification": 12}
 CORE = [
     _field("name", 1, "Name der KI-Anwendung", "Name of the AI resource", required=True),
+    _field("domain", 4, "Zweck: Anwendungsbereich", "Intended purpose — application domain", "Wo, für wen und in welchem Zusammenhang?", long=True, assist="text", words=MAX_WORDS),
+    _field("goal", 5, "Zweck: Ziel", "Intended purpose — goal", "Was soll erreicht werden?", long=True, assist="text", words=MAX_WORDS),
+    _field("capability", 6, "Zweck: Fähigkeit", "Intended purpose — capability", "Was geht hinein, was kommt heraus?", long=True, assist="text", words=MAX_WORDS),
     _field("sourcing", None, "Herkunft", "", "Bei eingekauften Systemen ist der Hersteller Anbieter und die eigene Organisation in der Regel Betreiber (Art. 3 Nr. 4).", options=SOURCING, column=("Konzeption", "Herkunft")),
     _field("provider", 2, "Anbieter", "Provider name", "Wer entwickelt oder vertreibt die Anwendung (Art. 3 Nr. 3)?", long=True),
     _field("version", 3, "Version", "Version", column=("Entwicklung", "Version")),
-    _field("safety", 4, "Sicherheitsbauteil", "Safety component (yes/no)", "Art. 3 Nr. 14 der KI-Verordnung", options=YES_NO, column=("Konzeption", "Sicherheitsbauteil")),
-    _field("safety_reason", 4, "Begründung Sicherheitsbauteil", "Safety component (yes/no)", long=True),
+    _field("misuse", 7, "Vorhersehbare Fehlanwendung", "Foreseeable misuse", "Verwendung außerhalb des Zwecks, mit der zu rechnen ist (Art. 3 Nr. 13).", long=True, assist="list"),
     _field("eu_ai", None, "KI-System nach KI-Verordnung", "Regulation (EU) 2024/1689, Art. 3(1)",
            "Ergibt sich aus den Merkmalen nach Art. 3 Nr. 1.", options=YES_NO, column=("Konzeption", "KI-VO")),
-    _field("exclusion", None, "Bereichsausschluss (Art. 2)", "Regulation (EU) 2024/1689, Art. 2",
-           "Abs. 3 gilt nur bei ausschließlicher Verwendung für diese Zwecke. Abs. 4 verlangt angemessene Garantien für die Grundrechte. "
-           "Abs. 8 gilt nicht für Tests unter Realbedingungen. Abs. 12 gilt nicht bei Hochrisiko, Art. 5 und Art. 50.", options=EXCLUSIONS, column=("Konzeption", "Bereichsausschluss")),
-    _field("exclusion_reason", None, "Begründung Bereichsausschluss", "", long=True),
     _field("iso", None, "KI-System nach ISO/IEC 22989", "ISO/IEC 22989:2022, 3.1.4",
            "Technisches System, das für von Menschen gesetzte Ziele Ausgaben wie Inhalte, Vorhersagen, Empfehlungen oder Entscheidungen erzeugt. "
            "Anders als die KI-Verordnung verlangt die Definition keine Autonomie und kein Ableiten.", options=YES_NO, default="ja", column=("Konzeption", "ISO 22989")),
     _field("iso_reason", None, "Begründung ISO/IEC 22989", "", long=True),
-    _field("risk", 5, "Risikostufe", "EU AI Act risk level", "Nur für KI-Systeme im Anwendungsbereich der KI-Verordnung, sonst leer lassen.", options=RISK_LEVELS, column=("Konzeption", "Risikostufe")),
-    _field("risk_reason", 5, "Begründung Risikostufe", "EU AI Act risk level", long=True),
-    _field("domain", 6, "Zweck: Anwendungsbereich", "Intended purpose — application domain", long=True),
-    _field("goal", 7, "Zweck: Ziel", "Intended purpose — goal", long=True),
-    _field("capability", 8, "Zweck: Fähigkeit", "Intended purpose — capability", "Was geht hinein, was kommt heraus?", long=True),
-    _field("stakeholder", 9, "Beteiligte und Betroffene", "Stakeholder", long=True),
-    _field("misuse", 10, "Vorhersehbare Fehlanwendung", "Foreseeable misuse", long=True),
+    _field("exclusion", None, "Bereichsausschluss (Art. 2)", "Regulation (EU) 2024/1689, Art. 2",
+           "Abs. 3 gilt nur bei ausschließlicher Verwendung für diese Zwecke. Abs. 4 verlangt angemessene Garantien für die Grundrechte. "
+           "Abs. 8 gilt nicht für Tests unter Realbedingungen. Abs. 12 gilt nicht bei Hochrisiko, Art. 5 und Art. 50.", options=EXCLUSIONS, column=("Konzeption", "Bereichsausschluss")),
+    _field("exclusion_reason", None, "Begründung Bereichsausschluss", "", long=True),
+    _field("safety", 9, "Sicherheitsbauteil", "Safety component (yes/no)", "Art. 3 Nr. 14 der KI-Verordnung", options=YES_NO, column=("Konzeption", "Sicherheitsbauteil")),
+    _field("safety_reason", 9, "Begründung Sicherheitsbauteil", "Safety component (yes/no)", long=True),
+    _field("risk", 10, "Risikostufe", "EU AI Act risk level", "Nur für KI-Systeme im Anwendungsbereich der KI-Verordnung, sonst leer lassen.", options=RISK_LEVELS, assist="risk", column=("Konzeption", "Risikostufe")),
+    _field("risk_reason", 10, "Begründung Risikostufe", "EU AI Act risk level", long=True),
+    _field("stakeholder", 8, "Beteiligte und Betroffene", "Stakeholder", long=True),
     _field("states", 11, "Eingesetzt in EU-Staaten", "Deployed EU Member States (list)", "Zum Beispiel: Deutschland, Österreich"),
     _field("certification", 12, "Zertifizierung", "Certification information", long=True, column=("Umsetzung", "Zertifizierung")),
     _field("docsi", None, "Dokumentation in docsi", "",
@@ -86,6 +89,16 @@ COUNTINGS = [
     {"id": "iso", "label": "KI-Systeme nach ISO/IEC 22989", "where": {"iso": ["ja"]}},
 ]
 FIELDS, ALL_FIELDS, LIMITS = [], [], {}
+# Aufbau des Factsheets: fünf Abschnitte mit höchstens fünf Angaben. Eine Angabe kann aus mehreren Feldern bestehen, zum Beispiel Ergebnis und Begründung.
+# Felder, die hier fehlen, stehen unter „Weitere Angaben“, so geht keines verloren.
+SECTIONS = [
+    ("steckbrief", "Steckbrief", [["name"], ["department", "family"], ["sourcing", "provider"], ["version", "docsi", "source"], ["status"]]),
+    ("zweck", "Zweck", [["domain"], ["goal"], ["capability"], ["misuse"], ["stakeholder"]]),
+    ("einstufung", "Einstufung", [["eu_ai"], ["exclusion", "exclusion_reason"], ["safety", "safety_reason"], ["risk", "risk_reason"], ["iso", "iso_reason"]]),
+    ("schutz", "Daten und Schutz", [["pii"], ["security_class"], ["protection_c", "protection_i", "protection_a"], ["hosting"]]),
+    ("betrieb", "Betrieb", [["lifecycle"], ["tests"], ["go_live", "end_of_life"], ["states"], ["certification"]]),
+]
+_ORDER = [k for _, _, items in SECTIONS for keys in items for k in keys]
 
 
 def own_field(f: dict) -> dict:
@@ -99,9 +112,9 @@ def limit(f: dict) -> int:
 
 
 def load(own: list[dict]) -> None:
-    """Eigene Felder aus der Verwaltung einfügen, sie stehen im Factsheet gleich nach dem Namen. Stillgelegte fehlen überall, ihre Werte bleiben gespeichert."""
+    """Eigene Felder aus der Verwaltung einfügen, die Reihenfolge folgt den Abschnitten. Stillgelegte fehlen überall, ihre Werte bleiben gespeichert."""
     global FIELDS, ALL_FIELDS, LIMITS
-    FIELDS = [CORE[0], *(own_field(f) for f in own if not f["retired"]), *CORE[1:]]
+    FIELDS = sorted([*CORE, *(own_field(f) for f in own if not f["retired"])], key=lambda f: _ORDER.index(f["key"]) if f["key"] in _ORDER else len(_ORDER))
     ALL_FIELDS = FIELDS + CRITERIA_FIELDS
     LIMITS = {f["key"]: limit(f) for f in ALL_FIELDS} | {"docsi": 2000}
 
@@ -227,6 +240,25 @@ def clean_value(f: dict, value: str, limit_: int) -> str:
     if value and f["options"] is not None and f["type"] not in ("multi", "tests") and value not in {o["id"] for o in f["options"]}:
         raise ValueError(f"Ungültiger Wert für „{f['label']}“.")
     return _plain(f, value)
+
+
+def sections(readable) -> list[dict]:
+    """Abschnitte mit den Angaben, von denen die Person etwas lesen darf. readable: Kennungen der lesbaren Felder"""
+    found = [{"id": i, "title": title, "items": [kept for keys in items if (kept := [k for k in keys if k in readable])]} for i, title, items in SECTIONS]
+    rest = [[f["key"]] for f in FIELDS if f["key"] in readable and f["key"] not in _ORDER]
+    return [s for s in [*found, {"id": "weitere", "title": "Weitere Angaben", "items": rest}] if s["items"]]
+
+
+def words(text: str) -> int:
+    return len(text.split())
+
+
+def check_words(values: dict, before: dict) -> None:
+    """Grenze für Zweckfelder. Längere Texte von früher bleiben gültig, bis jemand sie ändert."""
+    for f in FIELDS:
+        text = values.get(f["key"], "")
+        if f["words"] and text != before.get(f["key"], "") and words(text) > f["words"]:
+            raise ValueError(f"„{f['label']}“ hat {words(text)} Wörter, möglich sind höchstens {f['words']}.")
 
 
 def clean(values: dict) -> dict:

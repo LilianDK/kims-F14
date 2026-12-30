@@ -1,16 +1,20 @@
 """Prompts für Prüfungen mit KI, in der Verwaltung änderbar. Jedes Speichern ergibt eine neue Version.
 
 Eine Prüfung hat einen gemeinsamen Teil und je Frage einen eigenen. Zusammen mit einem festen Antwortformat ergeben sie den Prompt für einen Aufruf.
-Eine weitere Prüfung (zum Beispiel Bereichsausschluss oder Risikostufe) kommt als Eintrag in CHECKS dazu.
+Eine weitere Prüfung (zum Beispiel Bereichsausschluss) kommt als Eintrag in CHECKS dazu.
 """
 import hashlib
 
+import assist
 import config
 import criteria
 
 MAX_PROMPT = 20_000
 CHECKS = [{"id": "art3", "title": "KI-System nach Art. 3 Nr. 1 KI-Verordnung", "common": criteria.COMMON_PROMPT, "format": criteria.format_rule,
-           "parts": [{"key": c["id"], "title": c["title"], "text": criteria.PROMPTS[c["id"]]} for c in criteria.CRITERIA]}]
+           "parts": [{"key": c["id"], "title": c["title"], "text": criteria.PROMPTS[c["id"]]} for c in criteria.CRITERIA]},
+          {"id": "assist", "title": "KI-Hilfe im Factsheet", "common": assist.COMMON_PROMPT, "format": lambda keys: assist.fixed(keys[0]),
+           "parts": [{"key": key, "title": title, "text": assist.PROMPTS[key]} for key, title in
+                     [("domain", "Zweck: Anwendungsbereich"), ("goal", "Zweck: Ziel"), ("capability", "Zweck: Fähigkeit"), ("misuse", "Vorhersehbare Fehlanwendung"), ("risk", "Risikostufe")]]}]
 DEFAULTS = {key: text for check in CHECKS for key, text in [(check["id"], check["common"]), *((p["key"], p["text"]) for p in check["parts"])]}
 OLD_DEFAULT = "93c3c94fc5ec57793a034f568a69f6403bd12f2ec02bb200d21513685c89190f"          # bis 0.13 gab es einen Prompt für alle Merkmale, das ist die Prüfsumme des mitgelieferten
 TABLE = """

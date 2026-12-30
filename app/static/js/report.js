@@ -45,6 +45,7 @@ function actions(all) {
     ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen", legal],
     ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion, legal],
     ["KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki"), true],
+    ["KI-Texte im Factsheet noch nicht bestätigt", (s) => Object.values(s.ai).some((o) => o.origin === "ki"), true],
     ["Factsheet noch nicht geprüft", (s) => !s.reviewed, true],
     ["Bewertung nach VDE SPEC 90012 unvollständig", (s) => s.vcio.done < s.vcio.total, vcio],
     ["Risikokatalog noch nicht vollständig geprüft", (s) => s.risks.done < s.risks.total, reads("area.risks")],

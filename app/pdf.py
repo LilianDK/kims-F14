@@ -9,6 +9,7 @@ from pathlib import Path
 from fpdf import FPDF
 from fpdf.fonts import FontFace
 
+import assist
 import criteria
 import export
 import risks
@@ -114,13 +115,17 @@ def _matrix(pdf: Sheet, checks: dict, pair: tuple[str, str], starts: list[int], 
     pdf.cell(80, 4, "senkrecht Wahrscheinlichkeit, waagerecht Auswirkung")
 
 
-def _factsheet(pdf: Sheet, user, values: dict) -> None:
+def _factsheet(pdf: Sheet, user, system: dict) -> None:
+    values = system["values"]
+
+    def row(f):
+        return [f["label"], "\n".join(filter(None, [schema.shown(f, values), assist.mark(system, f["key"])]))]
     fields = [f for f in schema.FIELDS if f["key"] in user.fields()]
-    groups = [*schema.GROUPS, *sorted({f["group"] for f in fields} - set(schema.GROUPS))]
-    for group in groups:
-        rows = [[f["label"], schema.shown(f, values)] for f in fields if f["group"] == group and f["type"] != "tests" and f["key"] != "name"]      # der Name steht oben
+    by_key = {f["key"]: f for f in fields}
+    for section in schema.sections(by_key):
+        rows = [row(by_key[k]) for keys in section["items"] for k in keys if by_key[k]["type"] != "tests" and k != "name"]      # der Name steht oben
         if rows:
-            pdf.head(group or "Zweck und Begründungen")
+            pdf.head(section["title"])
             pdf.grid(rows, (30, 70), header=False, first_bold=True)
     for f in (f for f in fields if f["type"] == "tests"):
         done, names = schema.tests(values[f["key"]]), {o["id"]: o["label"] for o in f["options"]}
@@ -212,7 +217,7 @@ def excerpt(system: dict, user, setup: dict, found: list[dict] | None, cleared: 
     state = export._review(system)
     draft = " Die Angaben hat noch niemand als geprüft gekennzeichnet." if not system["reviewed"] else ""
     pdf.text_(f"Stand: {state}, zuletzt geändert am {datetime.fromisoformat(system['changed_at']).astimezone():%d.%m.%Y}.{draft}", bold=bool(draft), after=1)
-    _factsheet(pdf, user, values)
+    _factsheet(pdf, user, system)
     _criteria(pdf, user, system)
     _datasets(pdf, user, system)
     _risks(pdf, user, system, setup)

@@ -1,6 +1,5 @@
-// Formular des Factsheets, für "Neue KI-Anwendung" und die Detailseite
+// Eingabefelder des Factsheets und des Datenkatalogs, zusammengesetzt werden sie in sheet.js
 import { esc } from "./dom.js";
-import { resultHtml } from "./criteria.js";
 import { empty, shown, state, testsOf } from "./state.js";
 
 /** Nur lesen: Text statt Eingabefeld */
@@ -34,14 +33,6 @@ export function control(f, value, id = "f") {
   if (f.type === "date") return `<input type="date" class="input auto" name="${esc(f.key)}" id="${id}-${esc(f.key)}" value="${esc(value)}" max="9999-12-31">`;
   return `<input ${common} ${f.type === "number" ? 'inputmode="decimal"' : ""} value="${esc(f.type === "number" ? shown(f, value) : value)}" placeholder="offen" ${f.required ? "required" : ""}>`;
 }
-
-/** system fehlt bei einer neuen Anwendung, dann erscheinen nur Felder, die sich ausfüllen lassen */
-export const fieldsHtml = (values = {}, system = null) => state.schema.fields.filter((f) => system || f.editable || f.key === "name" || f.key === "eu_ai").map((f) => {
-  if (f.key === "eu_ai") return resultHtml(f, values, system);
-  const edit = f.editable || !system, label = `${f.number ? `<span class="mono">${f.number}</span> ` : ""}${esc(f.label)}`;
-  return `<div class="field">${edit && !["multi", "tests"].includes(f.type) ? `<label for="f-${esc(f.key)}">${label}${f.required ? " (Pflicht)" : ""}</label>` : `<span class="label-text">${label}</span>`}
-    ${f.hint && edit ? `<p class="hint">${esc(f.hint)}</p>` : ""}${edit ? control(f, values[f.key] ?? f.default) : plain(f, values[f.key])}</div>`;
-}).join("");
 
 export const readFields = (form) => ({ ...Object.fromEntries(new FormData(form)),
   ...Object.fromEntries([...form.querySelectorAll("[data-multi]")].map((list) => [list.dataset.multi, [...list.querySelectorAll(":checked")].map((c) => c.value).join(",")])), ...Object.fromEntries([...form.querySelectorAll("[data-tests]")].map((list) => [list.dataset.tests,

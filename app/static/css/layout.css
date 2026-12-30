@@ -57,7 +57,7 @@
 
 /* ---------- Kleinere Bildschirme ---------- */
 /* Bei starkem Zoom ist wenig Höhe da: nichts darf stehen bleiben und Inhalte verdecken */
-@media (max-height: 520px), (max-width: 640px) { .topbar, .sheet-foot { position: static; } html { scroll-padding: 0; } }
+@media (max-height: 520px), (max-width: 640px) { .topbar, #sheet-fields .panel-foot { position: static; } html { scroll-padding: 0; } }
 @media (max-width: 640px) {
   :root { --page-padding-x: var(--space-4); --page-padding-y: var(--space-5); --panel-padding-x: var(--space-4); }
 }

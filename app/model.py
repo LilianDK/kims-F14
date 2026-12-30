@@ -185,7 +185,7 @@ def entities(own: list[dict]) -> dict:
 
     def note(f):
         parts = ["Pflicht"] if f["required"] else []
-        parts.append("in der Verwaltung definiert" if f["key"] in added else f"Factsheet Nr. {f['number']}" if f["number"] else "Ergänzung von KIMS")
+        parts.append("in der Verwaltung definiert" if f["key"] in added else f"Nr. {schema.WIKI[f['key']]} im OSF-Wiki" if f["number"] else "Ergänzung von KIMS")
         if f["options"]:
             parts.append("Werte: " + ", ".join(o["label"] for o in f["options"] if not o.get("retired")))
         return ". ".join(parts)
@@ -202,7 +202,7 @@ def entities(own: list[dict]) -> dict:
         ("person", "Person", 1, 3, "Kommt aus dem Portal. Die Zuordnung zu Anwendungen zählt für Rollen, die nur zugeordnete sehen.",
          [("Name", "Text", "wie im Portal"), ("Rolle", "Verweis"), ("Zugeordnete Anwendungen", "Verweise")]),
         ("audit", "Eintrag im Verlauf", 1, 4, "Wer hat wann was geändert. Bleibt auch nach dem Löschen der Anwendung.", [*_WHO, ("Aktion", "Text"), ("Einzelheit", "Text")]),
-        ("prompt", "Prompt", 0, 1, "Anweisung für die KI bei der Prüfung der Merkmale.", [("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
+        ("prompt", "Prompt", 0, 1, "Anweisungen für die KI, für Prüfungen und für die Hilfe beim Ausfüllen. Je Merkmal und Feld eigene Versionen.", [("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
         ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
         ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",
          [("Nr.", "Kennung", "vergibt KIMS"), ("Art", "Auswahl", ", ".join(datasets.ROLES.values())), ("Gehört zu Testdatensatz", "Verweis"), *profile]),
