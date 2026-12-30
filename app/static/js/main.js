@@ -8,6 +8,7 @@ import { initNotes } from "./notes.js";
 import { initList, renderList } from "./list.js";
 import { discard, hasUnsaved, initDetail, openDetail } from "./detail.js";
 import { initPackages, openPackages } from "./packages.js";
+import { initSources, loadSources, openSources } from "./sources.js";
 import { initReport, openReport } from "./report.js";
 import { discardAccess, accessDirty, initAccess } from "./access.js";
 import { discardPrompt, initAdmin, openAdmin, promptDirty } from "./admin.js";
@@ -20,9 +21,9 @@ function upsert(system) {
 
 const ADMIN = ["admin.prompt", "admin.catalog"];
 const mayAdmin = () => state.user.admin || ADMIN.some(reads);
-const ALLOWED = { pakete: () => reads("area.sbom"), report: () => reads("area.report"), verwaltung: mayAdmin };
+const ALLOWED = { daten: () => reads("source.name"), pakete: () => reads("area.sbom"), report: () => reads("area.report"), verwaltung: mayAdmin };
 const unsaved = () => hasUnsaved() || promptDirty() || accessDirty();
-const VIEWS = { pakete: "packages", report: "report", verwaltung: "admin" };   // Adresse und Abschnitt der Seite
+const VIEWS = { daten: "sources", pakete: "packages", report: "report", verwaltung: "admin" };   // Adresse und Abschnitt der Seite
 const current = (id, on) => { if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current"); };
 /** Titel des Fensters und Fokus auf die Überschrift, damit auch ein Screenreader den Seitenwechsel meldet */
 function announce(focus) {
@@ -54,7 +55,7 @@ async function route() {
   if (!id) { renderList(); announce(true); return; }
   try {
     if (ALLOWED[id] && !ALLOWED[id]()) throw new Error(`Diese Ansicht darf die Rolle „${state.user.role}“ nicht sehen.`);
-    await (id === "pakete" ? openPackages() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : openDetail(id));
+    await (id === "daten" ? openSources() : id === "pakete" ? openPackages() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : loadSources().then(() => openDetail(id)));
     scrollTo(0, 0);
     announce(true);
   } catch (err) {
@@ -116,6 +117,7 @@ async function start() {
   $("notes-open").hidden = $("nav").hidden = false;
   initList();
   initPackages();
+  initSources();
   initReport();
   initAdmin();
   initAccess();

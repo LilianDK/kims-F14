@@ -23,6 +23,7 @@ import datasets
 import inventory
 import model
 import schema
+import sources
 from portal import User, current_user
 
 ADMIN, DEFAULT_ROLE = "admin", "guest"
@@ -47,6 +48,9 @@ def _resources() -> list[dict]:
         add("Merkmale nach Art. 3 Nr. 1 KI-VO", f"field.{f['key']}", f["label"])
     for f in datasets.FIELDS:
         add("Datensätze", f"dataset.{f['key']}", f["label"], hint="Bearbeiten erlaubt auch Anlegen und Löschen von Datensätzen." if f["key"] == "dataset_name" else "")
+    for f in sources.FIELDS:
+        add("Datenkatalog", f"source.{f['key']}", f["label"], hint="Lesen öffnet den Datenkatalog. Bearbeiten erlaubt auch Anlegen und Löschen von Einträgen." if f["key"] == "name" else "")
+    add("Datenkatalog", f"source.{sources.SYSTEMS}", "Genutzt von KI-Anwendungen")
     add("Ansichten", "area.risks", "Risiken der Anwendung")
     add("Ansichten", "area.vcio", "Bewertung nach VDE SPEC 90012")
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
@@ -133,8 +137,17 @@ def init() -> None:
         for key in [f["key"] for f in model.all_fields(db)]:
             if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key}",)).rowcount:
                 grant(db, f"field.{key}", {r["id"]: "edit" if START_EDIT.get(key) == r["id"] else r["rights"].get(f"field.{LIKE}", "") for r in _roles(db)}, "Start")
+        for key in ["name", *[f["key"] for f in model.all_fields(db, "source")], sources.SYSTEMS]:
+            if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:source.{key}",)).rowcount:
+                grant(db, f"source.{key}", _source_start(key, _roles(db)), "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.vulns')").rowcount:      # neue Ansicht: wer Pakete sieht, sieht auch ihre Lücken
             grant(db, "area.vulns", {r["id"]: "edit" if r["id"] == "risk-manager" else r["rights"].get("area.sbom", "") for r in _roles(db)}, "Start")
+
+
+def _source_start(key: str, roles: list[dict]) -> dict[str, str]:
+    """Startrechte im Datenkatalog: Wer Datensätze liest, liest auch ihn, den Ablageort nur Developer. Pflegen dürfen Developer und Business Owner."""
+    likes = {r["id"]: r["rights"].get("dataset.location" if key == "dk_location" else "dataset.dataset_name", "") for r in roles}
+    return {i: "edit" if level and i == "business-owner" else level for i, level in likes.items()}
 
 
 def grant(db, key: str, levels: dict[str, str], user: str) -> None:
@@ -149,14 +162,14 @@ def grant(db, key: str, levels: dict[str, str], user: str) -> None:
             rights = {**role["rights"], key: level}
             db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps({k: v for k, v in rights.items() if v}), role["id"]))
             words.append(f"{role['name']} {WORDS[level]}")
-    _log(db, user, f"{'Neues Feld' if key.startswith('field.') else 'Neue Ansicht'} „{BY_ID[key]['label'] if key in BY_ID else key.removeprefix('field.')}“: {', '.join(words)}")
+    _log(db, user, f"{'Neues Feld' if key.startswith(('field.', 'source.')) else 'Neue Ansicht'} „{BY_ID[key]['label'] if key in BY_ID else key.removeprefix('field.')}“: {', '.join(words)}")
 
 
 def revoke(db, key: str) -> None:
     """Rechte eines gelöschten Feldes entfernen, sonst gälten sie für ein späteres mit gleicher Kennung."""
-    db.execute("DELETE FROM seeded WHERE key = ?", (f"right:{key}",))
+    db.execute("DELETE FROM seeded WHERE key = ?", (f"right:{key.removeprefix('field.')}",))
     for role in _roles(db):
-        if role["rights"].pop(f"field.{key}", None):
+        if role["rights"].pop(key, None):
             db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps(role["rights"]), role["id"]))
 
 
@@ -291,6 +304,20 @@ def view(a: Access, s: dict) -> dict:
         out["datasets"] = [_dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
         out["documentation"] = {c: d for c, d in s["documentation"].items() if a.reads(f"chapter.{c}")}
     return out
+
+
+def source_list(a: Access, found: list[dict]) -> list[dict]:
+    """Datenkatalog. Rollen mit scope "own" sehen Einträge, die eine ihrer Anwendungen nutzt, und davon nur die eigenen Anwendungen."""
+    result, linked = [], a.reads(f"source.{sources.SYSTEMS}")
+    labels = {f["label"] for f in sources.FIELDS if a.reads(f"source.{f['key']}")}
+    for s in found:
+        mine = [i for i in s["systems"] if a.covers(i)]
+        if a.scope != "all" and not mine:
+            continue
+        history = [{**h, "detail": ", ".join(x for x in h["detail"].split(", ") if x in labels)} for h in s["history"]] if a.reads("area.history") else []
+        result.append({**{k: s[k] for k in ("id", "number", "revision", "changed_at")}, "values": {f["key"]: s["values"][f["key"]] for f in sources.FIELDS if a.reads(f"source.{f['key']}")},
+                       "systems": mine if linked else [], "history": [h for h in history if h["detail"] or not h["action"] == "Geändert"]})
+    return result
 
 
 def packages(a: Access, found: list[dict]) -> list[dict]:

@@ -64,10 +64,14 @@ def clean(values: dict) -> dict:
     for key, limit in LIMITS.items():
         if len(result[key]) > limit:
             raise ValueError(f"Eine Angabe ist zu lang (höchstens {limit} Zeichen).")
-    # Adressen mit Passwort oder zeitlich begrenzter Freigabe (S3) wären ein Zugang zu den Daten
-    if re.search(r"://[^/\s]*:[^/\s]*@|X-Amz-Signature=|X-Amz-Credential=|AWSAccessKeyId=", result["location"], re.IGNORECASE):
-        raise ValueError("Der Ablageort enthält Zugangsdaten. Bitte nur die Adresse ohne Passwort oder Signatur eintragen.")
+    check_location(result["location"])
     return result
+
+
+def check_location(location: str) -> None:
+    """Adressen mit Passwort oder zeitlich begrenzter Freigabe (S3) wären ein Zugang zu den Daten"""
+    if re.search(r"://[^/\s]*:[^/\s]*@|X-Amz-Signature=|X-Amz-Credential=|AWSAccessKeyId=", location, re.IGNORECASE):
+        raise ValueError("Der Ablageort enthält Zugangsdaten. Bitte nur die Adresse ohne Passwort oder Signatur eintragen.")
 
 
 def view(row) -> dict:

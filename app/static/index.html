@@ -27,6 +27,7 @@
   </div>
   <nav id="nav" class="nav" aria-label="Ansichten" hidden>
     <a id="nav-list" href="#" aria-current="page">KI-Anwendungen</a>
+    <a id="nav-sources" data-can="source.name" href="#daten">Datenkatalog</a>
     <a id="nav-packages" data-can="area.sbom" href="#pakete">Pakete</a>
     <a id="nav-report" data-can="area.report" href="#report">Management-Report</a>
     <a id="nav-admin" href="#verwaltung" hidden>Verwaltung</a>
@@ -96,6 +97,20 @@
   </form>
 </dialog>
 
+<dialog id="dk-dialog" class="notes-dialog" aria-labelledby="dk-title">
+  <div class="notes-head">
+    <h2 id="dk-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <form id="dk-form" class="dialog-form">
+    <p class="hint">Nur Angaben, keine Daten und keine Zugangsdaten eintragen. Pflicht ist nur der Name.</p>
+    <div id="dk-fields"></div>
+    <div id="dk-form-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button id="dk-remove" class="ghost" type="button">Löschen</button><span class="spacer"></span>
+      <button class="ghost" type="button" data-close>Schließen</button><button id="dk-save" class="primary" type="submit">Speichern</button></div>
+  </form>
+</dialog>
+
 <dialog id="ar-dialog" class="notes-dialog" aria-labelledby="ar-title">
   <div class="notes-head">
     <h2 id="ar-title"></h2>
@@ -120,11 +135,13 @@
   </div>
   <form id="m-form" class="dialog-form">
     <div class="field"><label for="m-label">Bezeichnung (Pflicht)</label><input class="input" id="m-label" maxlength="60" required></div>
+    <div class="field"><label for="m-for">Gehört zu</label><select class="input" id="m-for"></select></div>
     <div class="field"><label for="m-type">Art</label><select class="input" id="m-type"></select><p id="m-type-note" class="hint">Die Art lässt sich später nicht mehr ändern.</p></div>
+    <p id="m-shared" class="notice" hidden>Die Werte kommen vom gleichen Feld der KI-Anwendung und werden dort gepflegt.</p>
     <fieldset id="m-options" class="field"><legend>Werte</legend><p class="hint">Kürzel oder Wert, dazu auf Wunsch der lange Name. Stillgelegte Werte bleiben, wo sie eingetragen sind, und lassen sich nicht mehr neu wählen.</p>
       <div id="m-option-rows"></div><button id="m-option-add" class="secondary" type="button">+ Wert</button></fieldset>
     <div class="field"><label for="m-hint">Erklärung im Formular</label><textarea class="input" id="m-hint" rows="2" maxlength="500"></textarea></div>
-    <div class="field"><label for="m-group">Gruppe in der Übersicht</label><select class="input" id="m-group"></select>
+    <div class="field"><label for="m-group">Gruppe</label><select class="input" id="m-group"></select>
       <div class="checks"><label><input type="checkbox" id="m-column"> Als Spalte in der Übersicht</label><label id="m-filter-label"><input type="checkbox" id="m-filter"> Als Filter in der Übersicht</label>
         <label><input type="checkbox" id="m-optional"> Darf leer bleiben (zählt nicht als offen)</label></div></div>
     <fieldset id="m-rights" class="field"><legend>Wer darf das Feld sehen und bearbeiten?</legend><p class="hint">Vorschlag wie bei der Risikostufe. Später änderbar unter „Rollen und Rechte“.</p><div id="m-right-rows"></div></fieldset>
@@ -205,6 +222,30 @@
   </div>
 </div>
 
+<div id="sources" hidden>
+  <div class="page-head">
+    <h1 tabindex="-1">Datenkatalog</h1>
+    <p class="lead">Alle Daten, die KI-Anwendungen nutzen, über alle Anwendungen hinweg. Hier stehen nur Angaben und Ablageorte, nie die Daten selbst.</p>
+  </div>
+  <div class="panel">
+    <div class="results-head">
+      <div class="count" role="status"><strong id="dk-count">0</strong> Einträge</div><span class="spacer"></span>
+      <a class="button" href="api/sources/export" data-can="action.export" download>Excel exportieren</a>
+      <button id="dk-add" class="primary" type="button">+ Neuer Eintrag</button>
+    </div>
+    <div class="filters">
+      <input id="dk-search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Datenkatalog durchsuchen">
+      <select id="dk-app" class="input" aria-label="Nach KI-Anwendung filtern"></select>
+      <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Katalog und Datensätze</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option></select>
+      <span id="dk-filters"></span>
+    </div>
+    <div id="dk-msg" class="msg" role="status"></div>
+    <div id="dk-table" class="table-wrap" tabindex="0" role="region" aria-label="Datenkatalog"><table class="source-table"><thead id="dk-head"></thead><tbody id="dk-rows"></tbody></table></div>
+    <p id="dk-empty" class="hint"></p>
+    <p class="hint">DK sind Einträge des Katalogs. DS sind Test-, Validierungs- und Trainingsdatensätze, sie werden bei der jeweiligen KI-Anwendung gepflegt.</p>
+  </div>
+</div>
+
 <div id="packages" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Pakete</h1>
@@ -266,7 +307,7 @@
   </div>
   <section id="model-panel" class="panel" hidden>
     <div class="results-head"><h2>Datenmodell</h2><span class="spacer"></span><button id="m-add" class="primary" type="button">+ Neues Feld</button></div>
-    <p class="hint">Alle Objekte in KIMS und wie sie zusammenhängen. Neue Felder der KI-Anwendung legst du hier an, sie erscheinen dann im Factsheet, in der Übersicht, in den Rechten und im Export.</p>
+    <p class="hint">Alle Objekte in KIMS und wie sie zusammenhängen. Neue Felder der KI-Anwendung und des Datenkatalogs legst du hier an, sie erscheinen dann im Formular, in den Rechten und im Export, bei KI-Anwendungen auch in der Übersicht.</p>
     <p class="label-text">Auswahlwerte pflegen</p>
     <div id="m-lists" class="choice-lists"></div>
     <div id="m-msg" class="msg" role="status"></div>
@@ -355,6 +396,10 @@
         <div class="results-head"><h2>Datensätze</h2><span class="spacer"></span>
           <button id="ds-add" data-can-edit="dataset.dataset_name" class="secondary" type="button">+ Testdatensatz</button></div>
         <div id="datasets"></div>
+      </section>
+      <section class="panel" data-can="source.systems">
+        <div class="results-head"><h2>Genutzte Daten</h2><span class="spacer"></span><a href="#daten">Zum Datenkatalog</a></div>
+        <div id="used-sources" class="ds"></div>
       </section>
       <section class="panel" data-can="area.sbom">
         <div class="results-head"><h2>SBOM</h2><span class="spacer"></span><a href="#pakete">Zur Paketansicht</a>

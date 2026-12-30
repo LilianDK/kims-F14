@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { initCriteria, renderCriteria, showResult } from "./criteria.js";
 import { fieldsHtml, fitTextareas, readFields } from "./fields.js";
 import { initDatasets, renderDatasets } from "./datasets.js";
+import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
@@ -86,6 +87,7 @@ function accept(system) {
   renderChapters();
   renderAuto();
   renderDatasets(system);
+  if (reads("source.name") && reads("source.systems")) renderUsed(system);
   if (reads("area.sbom")) renderSboms(system);
   if (reads("area.vcio")) renderAssessment(system);
   if (reads("area.risks")) renderRisks(system);

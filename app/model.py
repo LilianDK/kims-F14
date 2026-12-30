@@ -12,6 +12,7 @@ import criteria
 import datasets
 import risks
 import schema
+import sources
 import vulns
 
 TABLE = """
@@ -31,8 +32,8 @@ def _values(*labels: str, names: tuple = ()) -> list[dict]:
     return [{"id": f"w{n}", "label": label, "name": names[n - 1] if names else "", "retired": False} for n, label in enumerate(labels, start=1)]
 
 
-def _start(key: str, label: str, type_: str, group: str, hint: str = "", options: list | None = None, filter_: bool = False, optional: bool = False) -> dict:
-    return {"key": key, "label": label, "type": type_, "hint": hint, "group": group, "column": True, "filter": filter_, "optional": optional, "retired": False,
+def _start(key: str, label: str, type_: str, group: str, hint: str = "", options: list | None = None, filter_: bool = False, optional: bool = False, object_: str = "system") -> dict:
+    return {"object": object_, "key": key, "label": label, "type": type_, "hint": hint, "group": group, "column": True, "filter": filter_, "optional": optional, "retired": False,
             "options": options or []}
 
 
@@ -55,24 +56,57 @@ START = [
             "Abnahme durch die späteren Anwender:innen", "Einsatz mit einer kleinen Gruppe im echten Betrieb"))),
     _start("go_live", "Go-live", "date", "Umsetzung", "Geplanter oder tatsächlicher Start", optional=True),
     _start("end_of_life", "End of Life", "date", "Umsetzung", "Geplantes oder tatsächliches Ende", optional=True),
+    *(_start(*args, object_="source", **more) for args, more in [
+        (("dk_description", "Beschreibung", "long", "Inhalt", "Was enthält der Datenbestand?"), {}),
+        (("dk_usage", "Verwendung", "multi", "Inhalt"), {"options": _values("Betriebsdaten", "Testdaten", "Validierungsdaten", "Trainingsdaten"), "filter_": True}),
+        (("dk_version", "Version oder Stand", "text", "Inhalt"), {}),
+        (("dk_origin", "Herkunft", "long", "Herkunft", "Aus welchem System oder von wem stammen die Daten?"), {}),
+        (("dk_location", "Ablageort", "text", "Herkunft", "Adresse oder Pfad, zum Beispiel s3://bucket/pfad. Keine Zugangsdaten eintragen."), {}),
+        (("dk_department", "Verantwortliche Abteilung", "multi", "Herkunft"), {"filter_": True}),
+        (("dk_owner", "Verantwortliche Person", "text", "Herkunft"), {}),
+        (("dk_pii", "PII enthalten", "flag", "Schutz", "Sind personenbezogene Daten enthalten?"), {"filter_": True}),
+        (("dk_security", "Informationssicherheitsklasse", "choice", "Schutz"), {"filter_": True}),
+        (("dk_legal", "Rechtsgrundlage", "long", "Schutz", "Bei personenbezogenen Daten, zum Beispiel Einwilligung oder Vertrag"), {}),
+        (("dk_rights", "Nutzungsrechte und Lizenz", "long", "Schutz", "Darf die Organisation die Daten für KI nutzen, und wofür?"), {}),
+        (("dk_retention", "Aufbewahrung und Löschung", "text", "Schutz", "Zum Beispiel: Löschung nach 24 Monaten"), {}),
+        (("dk_quality", "Datenqualität", "long", "Qualität", "Vollständigkeit, Aktualität, bekannte Fehler und Verzerrungen"), {}),
+    ]),
 ]
+OBJECTS = {"system": "KI-Anwendung", "source": "Datenkatalog"}        # Objekte, die eigene Felder haben können
+GROUPS = {"system": schema.GROUPS, "source": sources.GROUPS}
+# Diese Felder haben keine eigenen Werte, sondern die eines Feldes der KI-Anwendung. So heißt eine Abteilung überall gleich.
+SHARED = {"dk_department": "department", "dk_security": "security_class"}
+
+
+META = ("key", "revision", "id", "shared")       # steht nicht in den gespeicherten Angaben eines Feldes
 
 
 # ---------- Speichern ----------
-def all_fields(db) -> list[dict]:
+def all_fields(db, object_: str = "system") -> list[dict]:
+    found = every_field(db)
+    return [f for f in found if f["object"] == object_]
+
+
+def every_field(db) -> list[dict]:
+    fields = _stored(db)
+    options = {f["key"]: f["options"] for f in fields}
+    return [{**f, "options": options.get(SHARED[f["key"]], []), "shared": SHARED[f["key"]]} if f["key"] in SHARED else f for f in fields]
+
+
+def _stored(db) -> list[dict]:
     numbers = {r["key"]: r["number"] for r in db.execute("SELECT MAX(number) AS number, key FROM field_ids GROUP BY key")}
-    return [{"key": r["key"], "revision": r["revision"], **json.loads(r["data"]), "id": field_id(FIXED_IDS.get(f"system.{r['key']}") or numbers.get(r["key"], 0))}
-            for r in db.execute("SELECT * FROM model_fields ORDER BY position")]
+    fields = [{"key": r["key"], "revision": r["revision"], "object": "system", **json.loads(r["data"])} for r in db.execute("SELECT * FROM model_fields ORDER BY position")]
+    return [{**f, "id": field_id(FIXED_IDS.get(f"{f['object']}.{f['key']}") or numbers.get(f["key"], 0))} for f in fields]
 
 
 def insert(db, field: dict) -> None:
-    data = {k: v for k, v in field.items() if k not in ("key", "revision", "id")}
+    data = {k: v for k, v in field.items() if k not in META}
     db.execute("INSERT INTO model_fields VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM model_fields), 1, ?)", (field["key"], json.dumps(data, ensure_ascii=False)))
-    _number(db, field["key"])
+    _number(db, field["key"], field["object"])
 
 
-def _number(db, key: str) -> None:
-    if f"system.{key}" not in FIXED_IDS:
+def _number(db, key: str, object_: str) -> None:
+    if f"{object_}.{key}" not in FIXED_IDS:
         db.execute("INSERT INTO field_ids VALUES ((SELECT MAX(?, COALESCE((SELECT seq + 1 FROM sqlite_sequence WHERE name = 'field_ids'), 0))), ?)", (OWN_FROM, key))
 
 
@@ -85,9 +119,9 @@ def start(db) -> None:
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"field:{field['key']}",)).rowcount:
             insert(db, field)
     numbered = {r["key"] for r in db.execute("SELECT key FROM field_ids")}
-    for field in all_fields(db):        # Felder von vor der Einführung der IDs
+    for field in _stored(db):        # Felder von vor der Einführung der IDs
         if field["key"] not in numbered:
-            _number(db, field["key"])
+            _number(db, field["key"], field["object"])
 
 
 def new_key(label: str, taken: set[str]) -> str:
@@ -123,10 +157,10 @@ def clean(sent: dict, others: set[str]) -> dict:
         raise ValueError("Ein Feld mit dieser Bezeichnung gibt es schon.")
     if len(hint) > MAX_HINT:
         raise ValueError(f"Die Erklärung ist zu lang (höchstens {MAX_HINT} Zeichen).")
-    if sent["type"] not in TYPES or sent["group"] not in schema.GROUPS:
+    if sent["object"] not in OBJECTS or sent["type"] not in TYPES or sent["group"] not in GROUPS[sent["object"]] or (sent["type"] == "tests" and sent["object"] != "system"):
         raise ValueError("Unbekannte Art oder Gruppe.")
     choice = sent["type"] in ("choice", "multi", "flag")
-    return {"label": label, "type": sent["type"], "hint": hint, "group": sent["group"], "column": sent["column"], "filter": sent["filter"] and choice,
+    return {"object": sent["object"], "label": label, "type": sent["type"], "hint": hint, "group": sent["group"], "column": sent["column"], "filter": sent["filter"] and choice,
             "optional": sent["optional"], "retired": sent["retired"], "options": _options(sent["options"]) if sent["type"] in schema.LISTS else []}
 
 
@@ -144,7 +178,7 @@ _WHO = [("Von", "Person"), ("Am", "Zeitpunkt")]
 
 def entities(own: list[dict]) -> dict:
     """Alle Objekte mit Attributen und Beziehungen. Spalte und Zeile geben den Platz im Bild an."""
-    added = {f["key"] for f in own}
+    added = {f["key"] for f in own} | {f["key"] for f in sources.FIELDS if f["own"]}
 
     def note(f):
         parts = ["Pflicht"] if f["required"] else []
@@ -169,6 +203,8 @@ def entities(own: list[dict]) -> dict:
         ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
         ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",
          [("Nr.", "Kennung", "vergibt KIMS"), ("Art", "Auswahl", ", ".join(datasets.ROLES.values())), ("Gehört zu Testdatensatz", "Verweis"), *profile]),
+        ("source", "Eintrag im Datenkatalog", 3, 4, "Datenbestand, den eine oder mehrere KI-Anwendungen nutzen. Hier stehen nur Angaben, keine Daten. Auch hier kannst du Felder ergänzen.",
+         [("Nr.", "Kennung", "vergibt KIMS"), *[(f["label"], _kind(f), note(f), f["key"] if f["key"] in added else "") for f in sources.FIELDS], ("Genutzt von", "Verweise", "KI-Anwendungen"), *_WHO]),
         ("sbom", "SBOM", 3, 1, "Hochgeladene Stückliste, eine Anwendung kann mehrere haben.", [("Name", "Text"), ("Format", "Text"), ("Erstellt", "Zeitpunkt"), ("Hinweis", "Text"), *_WHO]),
         ("check", "Risikoprüfung", 3, 2, "Ob ein Risiko zutrifft und wie es bewertet ist.",
          [("Trifft zu", "Auswahl", ", ".join(risks.STATES.values())), ("Begründung", "Text"), ("Wahrscheinlichkeit", "1 bis 5"), ("Auswirkung", "1 bis 5"), ("Maßnahme", "Text"),
@@ -183,15 +219,15 @@ def entities(own: list[dict]) -> dict:
     ]
     # von, nach, Anzahl bei von, Anzahl bei nach
     relations = [("choice", "system", "0..1", "n"), ("criterion", "system", "7", "1"), ("chapter", "system", "n", "1"), ("person", "system", "n", "n"), ("audit", "system", "n", "1"),
-                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
+                 ("prompt", "criterion", "1", "n"), ("role", "person", "1", "n"), ("system", "dataset", "1", "n"), ("system", "source", "n", "n"), ("system", "sbom", "1", "n"), ("system", "check", "1", "n"),
                  ("system", "assessment", "1", "1"), ("sbom", "component", "1", "n"), ("component", "vulnerability", "n", "n"), ("check", "risk", "n", "1")]
-    keys = {"system": {f["label"]: f["key"] for f in schema.FIELDS}, "dataset": {f["label"]: f["key"] for f in datasets.FIELDS}}
-    own_ids = {f["key"]: f["id"] for f in own}
+    keys = {"system": {f["label"]: f["key"] for f in schema.FIELDS}, "dataset": {f["label"]: f["key"] for f in datasets.FIELDS}, "source": {f["label"]: f["key"] for f in sources.FIELDS}}
+    own_ids = {f["key"]: f["id"] for f in (*own, *sources.FIELDS) if "id" in f}
 
     def numbered(object_id, attributes):
         for a in attributes:
             key = keys.get(object_id, {}).get(a["label"], a["label"])
-            a["id"] = own_ids[key] if object_id == "system" and key in own_ids else field_id(FIXED_IDS[f"{object_id}.{key}"])
+            a["id"] = own_ids[key] if object_id in OBJECTS and key in own_ids else field_id(FIXED_IDS[f"{object_id}.{key}"])
         return attributes
     return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
             "relations": [{"from": a, "to": b, "from_count": x, "to_count": y} for a, b, x, y in relations]}

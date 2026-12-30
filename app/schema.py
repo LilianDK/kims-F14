@@ -88,15 +88,22 @@ COUNTINGS = [
 FIELDS, ALL_FIELDS, LIMITS = [], [], {}
 
 
+def own_field(f: dict) -> dict:
+    """Feld aus der Verwaltung in der Form der festen Felder"""
+    return {**_field(f["key"], None, f["label"], "", f["hint"], long=f["type"] == "long"), **{k: f[k] for k in ("type", "group", "column", "filter", "optional")},
+            "options": f["options"] if f["type"] in LISTS else [{"id": i, "label": label} for i, label in YES_NO] if f["type"] == "flag" else None, "short": f["label"], "own": True, "id": f.get("id", "")}
+
+
+def limit(f: dict) -> int:
+    return 200_000 if f["type"] in ("multi", "tests") else 10000 if f["long"] else 200
+
+
 def load(own: list[dict]) -> None:
     """Eigene Felder aus der Verwaltung einfügen, sie stehen im Factsheet gleich nach dem Namen. Stillgelegte fehlen überall, ihre Werte bleiben gespeichert."""
     global FIELDS, ALL_FIELDS, LIMITS
-    added = [{**_field(f["key"], None, f["label"], "", f["hint"], long=f["type"] == "long"), **{k: f[k] for k in ("type", "group", "column", "filter", "optional")},
-              "options": f["options"] if f["type"] in LISTS else [{"id": i, "label": label} for i, label in YES_NO] if f["type"] == "flag" else None, "short": f["label"], "own": True, "id": f.get("id", "")}
-             for f in own if not f["retired"]]
-    FIELDS = [CORE[0], *added, *CORE[1:]]
+    FIELDS = [CORE[0], *(own_field(f) for f in own if not f["retired"]), *CORE[1:]]
     ALL_FIELDS = FIELDS + CRITERIA_FIELDS
-    LIMITS = {f["key"]: 200_000 if f["type"] in ("multi", "tests") else 10000 if f["long"] else 200 for f in ALL_FIELDS} | {"docsi": 2000}
+    LIMITS = {f["key"]: limit(f) for f in ALL_FIELDS} | {"docsi": 2000}
 
 
 load([])
@@ -211,6 +218,17 @@ def _plain(field: dict, value: str) -> str:
     return value
 
 
+def clean_value(f: dict, value: str, limit_: int) -> str:
+    value = value.strip()
+    if f["required"] and not value:
+        raise ValueError(f"Bitte „{f['label']}“ ausfüllen.")
+    if len(value) > limit_:
+        raise ValueError(f"„{f['label']}“ ist zu lang (höchstens {limit_} Zeichen).")
+    if value and f["options"] is not None and f["type"] not in ("multi", "tests") and value not in {o["id"] for o in f["options"]}:
+        raise ValueError(f"Ungültiger Wert für „{f['label']}“.")
+    return _plain(f, value)
+
+
 def clean(values: dict) -> dict:
     """Vollständiger Datensatz: jedes Feld als Text, Unbekanntes und Ungültiges führt zu ValueError.
     eu_ai wird immer aus den Merkmalen berechnet, ein mitgeschickter Wert zählt nicht."""
@@ -219,17 +237,11 @@ def clean(values: dict) -> dict:
         raise ValueError(f"Unbekannte Felder: {', '.join(sorted(unknown))}")
     result = {}
     for f in ALL_FIELDS:
-        value = values.get(f["key"], "").strip()
-        if f["required"] and not value:
-            raise ValueError(f"Bitte „{f['label']}“ ausfüllen.")
-        if len(value) > LIMITS[f["key"]]:
-            raise ValueError(f"„{f['label']}“ ist zu lang (höchstens {LIMITS[f['key']]} Zeichen).")
+        value = values.get(f["key"], "")
+        result[f["key"]] = clean_value(f, value, LIMITS[f["key"]])
         # Nur Webadressen oder Pfade auf derselben Domain, sonst ließe sich über den Link Code ausführen (javascript:)
-        if f["key"] == "docsi" and value and not re.match(r"https?://[^\s/]|/(?![/\\])", value):
+        if f["key"] == "docsi" and value.strip() and not re.match(r"https?://[^\s/]|/(?![/\\])", value.strip()):
             raise ValueError(f"„{f['label']}“ muss mit https://, http:// oder / beginnen.")
-        if value and f["options"] is not None and f["type"] not in ("multi", "tests") and value not in {o["id"] for o in f["options"]}:
-            raise ValueError(f"Ungültiger Wert für „{f['label']}“.")
-        result[f["key"]] = _plain(f, value)
     if result.get("go_live") and result.get("end_of_life") and result["end_of_life"] < result["go_live"]:
         raise ValueError("Das End of Life liegt vor dem Go-live.")
     result["eu_ai"] = criteria.result(result)

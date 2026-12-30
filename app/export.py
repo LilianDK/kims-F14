@@ -14,6 +14,7 @@ import model
 import risks
 import sbom
 import schema
+import sources as catalog
 import vcio
 import vulns
 from datasets import FIELDS as DATASET_FIELDS, ROLES
@@ -66,7 +67,8 @@ def _readable(user) -> tuple[list[dict], dict[str, str]]:
 
 def _fields(user) -> list[list[str]]:
     """Alle Felder der beiden Blätter mit ihrer eindeutigen ID, soweit die Rolle sie lesen darf"""
-    allowed = {"system": {f["label"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")}, "dataset": {f["label"] for f in DATASET_FIELDS if user.reads(f"dataset.{f['key']}")}}
+    allowed = {"system": {f["label"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")}, "dataset": {f["label"] for f in DATASET_FIELDS if user.reads(f"dataset.{f['key']}")},
+               "source": {f["label"] for f in catalog.FIELDS if user.reads(f"source.{f['key']}")}}
     return [["ID", "Objekt", "Feld", "Art", "Angaben"], *[[a["id"], o["title"], a["label"], a["type"], a["note"]]
             for o in model.entities([f for f in schema.FIELDS if "id" in f])["objects"] if o["id"] in allowed for a in o["attributes"] if a["label"] in allowed[o["id"]]]]
 
@@ -124,6 +126,22 @@ def _about(s: dict) -> list[str]:
 
 
 ABOUT = ["Nr.", "KI-Anwendung", "Version der Anwendung", "Anwendungsgruppe", "Abteilungen"]
+
+
+def sources(found: dict, systems: list[dict], user) -> bytes:
+    """Datenkatalog: Einträge und die Datensätze der einzelnen Anwendungen"""
+    wb, names = Workbook(), {s["id"]: f"{s['number']} {s['values']['name']}" for s in systems}
+    fields, labels = [f for f in catalog.FIELDS if user.reads(f"source.{f['key']}")], _readable(user)[1]
+    linked = user.reads(f"source.{catalog.SYSTEMS}")
+    rows = [[s["number"], *[schema.shown(f, s["values"]) for f in fields], *(["\n".join(names[i] for i in s["systems"] if i in names) or OPEN] if linked else [])] for s in found["sources"]]
+    _sheet(wb.active, "Datenkatalog", [["Nr.", *[f["label"] for f in fields], *["KI-Anwendungen"] * linked], *rows], {c for c, f in enumerate(fields, start=2) if f["long"]} | {len(fields) + 2})
+    if labels:
+        rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
+        _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
+    _sheet(wb.create_sheet(), "Felder", _fields(user), {4, 5})
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
 
 
 def vulnerabilities(view: dict, systems: list[dict]) -> bytes:

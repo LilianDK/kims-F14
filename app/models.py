@@ -38,6 +38,16 @@ class DatasetUpdate(Revision):
     values: dict[str, str]
 
 
+class NewSource(Strict):
+    """Eintrag im Datenkatalog"""
+    values: dict[str, str]
+    systems: list[str] | None = None        # KI-Anwendungen, die ihn nutzen. Ohne Angabe bleibt die Zuordnung, wie sie ist
+
+
+class SourceUpdate(NewSource):
+    revision: int
+
+
 class PackageChoice(Strict):
     """Auswahl im Paketgraph: Art und Name je Paket, apps = nur diese Anwendungen"""
     packages: list[tuple[str, str]]
@@ -117,7 +127,8 @@ class Option(Strict):
 
 
 class NewField(Strict):
-    """Feld im Datenmodell"""
+    """Feld im Datenmodell. object: KI-Anwendung (system) oder Datenkatalog (source), steht nach dem Anlegen fest"""
+    object: str = "system"
     label: str
     type: str
     hint: str = ""

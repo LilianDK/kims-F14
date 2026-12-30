@@ -48,17 +48,17 @@ def test_every_route_is_closed_for_a_role_without_rights(client, world):
     bodies = {"/api/systems/{system_id}": {"values": {"goal": "x"}}, "/api/systems/{system_id}/chapters/{chapter}": {"version": 1, "text": "x"}, "/api/prompt": {"version": 0, "text": "x"},
               "/api/systems/{system_id}/datasets": {"role": "test", "values": {"dataset_name": "x"}}, "/api/systems/{system_id}/datasets/{dataset_id}": {"values": {"dataset_name": "x"}},
               "/api/systems/{system_id}/assessment": {"ratings": {}}, "/api/systems/{system_id}/risks": {"checks": {}}, "/api/access/roles": {"name": "x"}, "/api/risks": {"title": "x", "category": "x", "text": "x"}, "/api/risks/{risk_id}": {"title": "x", "category": "x", "text": "x"}, "/api/risk-levels": {"starts": [2, 3, 4]},
-              "/api/packages/export": {"packages": []}, "/api/interface/evaluation/{system}/tests": {"tests": [{"test": "x", "state": "x"}]}, "/api/vulnerabilities/export": {"ids": []}, "/api/vulnerabilities/manual": {"cve": "x", "kind": "pypi", "name": "x", "summary": "x"}, "/api/model/fields": {"label": "x", "type": "text"}, "/api/model/fields/{key}": {"label": "x", "type": "text"},
+              "/api/sources": {"values": {"name": "x"}}, "/api/sources/{source_id}": {"values": {"name": "x"}}, "/api/packages/export": {"packages": []}, "/api/interface/evaluation/{system}/tests": {"tests": [{"test": "x", "state": "x"}]}, "/api/vulnerabilities/export": {"ids": []}, "/api/vulnerabilities/manual": {"cve": "x", "kind": "pypi", "name": "x", "summary": "x"}, "/api/model/fields": {"label": "x", "type": "text"}, "/api/model/fields/{key}": {"label": "x", "type": "text"},
               "/api/access/roles/{role_id}": {"name": "x", "scope": "all", "rights": {}}, "/api/access/people": {"name": "guest", "role_id": "architect"}}
     checked = 0
     for route in (r for r in main.app.routes if isinstance(r, APIRoute)):
         for method in route.methods:
             if (route.path in OPEN and method == "GET") or route.path in ("/api/local-role", "/") or (route.path == "/api/systems/{system_id}" and method == "GET"):
                 continue
-            path = route.path.format(system_id=world[0], chapter="A1", dataset_id="x", sbom_id="x", name="x", criterion="art3_1", role_id="guest", risk_id="AR-01", key="status", entry_id="x", system="KI-001")
+            path = route.path.format(system_id=world[0], chapter="A1", dataset_id="x", sbom_id="x", name="x", criterion="art3_1", role_id="guest", risk_id="AR-01", key="status", entry_id="x", system="KI-001", source_id="x")
             if "{" in path or not path.startswith("/api"):
                 continue
-            body = {"values": {"name": "x"}} if route.path == "/api/systems" else {**bodies.get(route.path, {}), **({"revision": 1} if route.path not in ("/api/interface/evaluation/{system}/tests", "/api/access/roles", "/api/access/people", "/api/prompt", "/api/risks", "/api/model/fields", "/api/packages/export", "/api/vulnerabilities/export", "/api/vulnerabilities/manual") and "chapters" not in route.path and not (route.path.endswith("/datasets")) else {})}
+            body = {"values": {"name": "x"}} if route.path == "/api/systems" else {**bodies.get(route.path, {}), **({"revision": 1} if route.path not in ("/api/sources", "/api/interface/evaluation/{system}/tests", "/api/access/roles", "/api/access/people", "/api/prompt", "/api/risks", "/api/model/fields", "/api/packages/export", "/api/vulnerabilities/export", "/api/vulnerabilities/manual") and "chapters" not in route.path and not (route.path.endswith("/datasets")) else {})}
             path += "?revision=1" if (method, route.path) == ("DELETE", "/api/model/fields/{key}") else ""
             r = client.request(method, path, json=body if method in ("POST", "PUT") else None)
             assert r.status_code == 403, (method, route.path, r.status_code, r.text[:200])

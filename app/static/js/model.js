@@ -33,7 +33,7 @@ const relationText = (o) => data.relations.filter((r) => [r.from, r.to].includes
   .map((r) => (r.from === o.id ? `${r.from_count} zu ${r.to_count} ${objectOf(r.to).title}` : `${r.to_count} zu ${r.from_count} ${objectOf(r.from).title}`)).join(", ");
 
 function renderObject() {
-  const o = objectOf(selected), retired = selected === "system" ? data.fields.filter((f) => f.retired) : [];
+  const o = objectOf(selected), retired = data.fields.filter((f) => f.retired && f.object === selected);
   $("m-object").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><p class="hint">Beziehungen: ${esc(relationText(o))}</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Angaben</th></tr></thead><tbody>
     ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${esc(a.label)} bearbeiten">Bearbeiten</button>` : ""}</td></tr>`).join("")}
@@ -41,9 +41,9 @@ function renderObject() {
 }
 
 function render() {
-  $("m-lists").innerHTML = data.fields.filter((f) => LISTS.includes(f.type) && !f.retired).map((f) => {
+  $("m-lists").innerHTML = data.fields.filter((f) => LISTS.includes(f.type) && !f.retired && !f.shared).map((f) => {
     const count = f.options.filter((o) => !o.retired).length;
-    return `<button type="button" class="secondary" data-edit="${esc(f.key)}">${esc(f.label)} (${count})</button>`;
+    return `<button type="button" class="secondary" data-edit="${esc(f.key)}">${esc(f.label)}${f.object === "system" ? "" : `, ${esc(data.own_objects[f.object])}`} (${count})</button>`;
   }).join("");
   renderPicture();
   renderObject();
@@ -71,20 +71,30 @@ const readOptions = () => [...$("m-option-rows").children].map((row) => {
 function showType() {
   const type = $("m-type").value;
   const list = LISTS.includes(type);
-  $("m-options").hidden = !list;
+  $("m-options").hidden = !list || !!editing?.shared;
+  $("m-shared").hidden = !editing?.shared;
   $("m-filter-label").hidden = !["choice", "multi", "flag"].includes(type);
   if (list && !$("m-option-rows").children.length) addOption();
 }
 
+/** Gruppen und Arten hängen davon ab, zu welchem Objekt das Feld gehört */
+function showObject() {
+  const object = $("m-for").value;
+  $("m-group").innerHTML = data.groups[object].map((g) => option(g, g, editing?.group)).join("");
+  $("m-type").innerHTML = Object.entries(data.types).filter(([k]) => k !== "tests" || object === "system").map(([k, label]) => option(k, label, editing?.type ?? "text")).join("");
+  $("m-column").closest("label").hidden = object !== "system";
+}
+
 function openField(field) {
   editing = field;
-  $("m-title").textContent = field ? field.label : "Neues Feld der KI-Anwendung";
+  $("m-title").textContent = field ? field.label : "Neues Feld";
+  $("m-for").innerHTML = Object.entries(data.own_objects).map(([k, label]) => option(k, label, field?.object ?? selected)).join("");
+  $("m-for").disabled = !!field;
+  showObject();
   $("m-label").value = field?.label ?? "";
-  $("m-type").innerHTML = Object.entries(data.types).map(([k, label]) => option(k, label, field?.type ?? "text")).join("");
   $("m-type").disabled = !!field;
   $("m-type-note").hidden = !!field;
   $("m-hint").value = field?.hint ?? "";
-  $("m-group").innerHTML = data.groups.map((g) => option(g, g, field?.group)).join("");
   $("m-column").checked = field?.column ?? true;
   $("m-filter").checked = field?.filter ?? false;
   $("m-optional").checked = field?.optional ?? false;
@@ -117,7 +127,7 @@ async function done(action, message) {
   }
 }
 
-const read = (retired) => ({ key: editing?.key, revision: editing?.revision, retired, label: $("m-label").value, type: $("m-type").value, hint: $("m-hint").value, group: $("m-group").value,
+const read = (retired) => ({ key: editing?.key, revision: editing?.revision, retired, object: $("m-for").value, label: $("m-label").value, type: $("m-type").value, hint: $("m-hint").value, group: $("m-group").value,
   column: $("m-column").checked, filter: $("m-filter").checked, optional: $("m-optional").checked, options: LISTS.includes($("m-type").value) ? readOptions() : [],
   rights: Object.fromEntries([...$("m-right-rows").querySelectorAll("select")].map((s) => [s.dataset.role, s.value])) });
 
@@ -132,6 +142,7 @@ export function initModel() {
   $("model-panel").addEventListener("click", (e) => { const key = e.target.closest("[data-edit]")?.dataset.edit; if (key) openField(data.fields.find((f) => f.key === key)); });
   $("m-add").addEventListener("click", () => openField(null));
   $("m-type").addEventListener("change", showType);
+  $("m-for").addEventListener("change", () => { showObject(); showType(); });
   $("m-option-add").addEventListener("click", () => { addOption(); $("m-option-rows").lastElementChild.querySelector("input").focus(); });
   $("m-option-rows").addEventListener("click", (e) => { if (e.target.closest("[data-remove-option]")) { e.target.closest(".option-row").remove(); $("m-option-add").focus(); } });
   $("m-dialog").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => $("m-dialog").close()));

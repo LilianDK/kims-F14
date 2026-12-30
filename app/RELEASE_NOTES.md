@@ -3,6 +3,12 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.10.0
+
+- Datenkatalog über alle KI-Anwendungen: Verwendung, Herkunft, Verantwortung, PII, Informationssicherheitsklasse, Rechtsgrundlage, Nutzungsrechte und Qualität. Ein Eintrag kann zu mehreren Anwendungen gehören, die Datensätze der Anwendungen stehen mit in der Liste
+- Jede KI-Anwendung zeigt ihre genutzten Daten und einen Hinweis, wenn PII oder Sicherheitsklasse nicht zum Factsheet passen
+- Felder und Auswahlwerte des Datenkatalogs lassen sich in der Verwaltung unter „Datenmodell“ ergänzen, die Rechte gelten je Feld
+
 ## 0.9.0
 
 - Jede KI-Anwendung lässt sich als PDF-Auszug laden: Factsheet, Tests, Tatbestände mit Begründung, Datensätze, Risikomatrix und Sicherheitslücken. Der Auszug enthält nur, was die eigene Rolle sehen darf

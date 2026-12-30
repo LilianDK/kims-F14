@@ -6,6 +6,7 @@ Aufbau:
   inventory.py  Speichern in SQLite, mit Versionen und Protokoll
   seed/         Anwendungen, die beim ersten Start angelegt werden
   datasets.py   Test-, Validierungs- und Trainingsdatensätze der KI-Systeme
+  sources.py    Datenkatalog über alle KI-Anwendungen
   sbom.py       SBOMs lesen und Pakete über alle KI-Anwendungen vergleichen
   versions.py   Versionen je Paketart vergleichen
   vulns.py      Abgleich der SBOMs mit bekannten Sicherheitslücken
@@ -46,12 +47,13 @@ import pdf
 import risks
 import sbom
 import schema
+import sources
 import vcio
 import vulnfeeds
 import vulns
 from access import Access, current_access
 from portal import current_user
-from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SystemUpdate, TestResults
+from models import Assessment, ChapterText, DatasetUpdate, FieldUpdate, FindingChoice, Generate, NewDataset, NewField, NewRisk, NewRole, NewSource, NewSystem, NewVulnerability, PackageChoice, Person, Revision, RiskChecks, RiskLevels, RiskUpdate, RoleChoice, RoleUpdate, SourceUpdate, SystemUpdate, TestResults
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -158,7 +160,7 @@ def get_schema(user: LoggedIn):
         return [{**x, "editable": user.edits(f"{prefix}.{x[key]}")} for x in items if user.reads(f"{prefix}.{x[key]}")]
     may = user.reads("area.risks") or user.reads("admin.catalog")
     setup = inventory.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
-    return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": schema.LIMITS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
+    return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": {**sources.LIMITS, **schema.LIMITS}, "source_fields": allowed(sources.FIELDS, "source"), "source_groups": sources.GROUPS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
@@ -287,7 +289,7 @@ def delete_person(name: str, user: Admin):
 # ---------- Datenmodell ----------
 def _model() -> dict:
     own = inventory.own_fields()
-    return {**model.entities(own), "fields": own, "types": model.TYPES, "groups": schema.GROUPS, "like": access.LIKE,
+    return {**model.entities([f for f in own if f["object"] == "system"]), "fields": own, "types": model.TYPES, "groups": model.GROUPS, "own_objects": model.OBJECTS, "like": access.LIKE,
             "roles": [{"id": r["id"], "name": r["name"], "start": r["rights"].get(f"field.{access.LIKE}", "")} for r in access.overview()["roles"] if r["id"] != access.ADMIN],
             "log": inventory.catalog_log("Feld ")}
 
@@ -299,7 +301,7 @@ def get_model(_user: Admin):
 
 @app.post("/api/model/fields", status_code=201)
 def add_field(body: NewField, user: Admin):
-    inventory.save_field("", 0, {**body.model_dump(), "retired": False}, user.name, lambda db, key: access.grant(db, f"field.{key}", body.rights, user.name))
+    inventory.save_field("", 0, {**body.model_dump(), "retired": False}, user.name, lambda db, key: access.grant(db, f"{'field' if body.object == 'system' else body.object}.{key}", body.rights, user.name))
     access.refresh()
     return _model()
 
@@ -394,6 +396,74 @@ def delete_dataset(system_id: str, dataset_id: str, user: LoggedIn):
     user.enter(system_id)
     user.need("dataset.dataset_name")
     return access.view(user, inventory.delete_dataset(system_id, dataset_id, user.name))
+
+
+# ---------- Datenkatalog ----------
+def _sources(user: Access) -> dict:
+    user.need_read("source.name")
+    keys = user.dataset_fields()
+    datasets_ = [{"system": s["id"], **d} for s in inventory.list_all() if user.covers(s["id"]) for d in access.view(user, inventory.get(s["id"]))["datasets"]] if "dataset_name" in keys else []
+    return {"sources": access.source_list(user, inventory.all_sources()), "datasets": datasets_}
+
+
+def _linked(user: Access, sent: list[str] | None, source_id: str = "") -> list[str] | None:
+    """Zuordnung zu Anwendungen. Wer nur eigene Anwendungen sieht, ändert auch nur deren Zuordnung und braucht mindestens eine davon."""
+    if sent is None and source_id:
+        return None
+    if sent:
+        user.need(f"source.{sources.SYSTEMS}")
+    if not all(user.covers(i) for i in sent or []):
+        raise HTTPException(404, "Diese KI-Anwendung gibt es nicht.")
+    if user.scope != "all" and not sent:
+        raise HTTPException(400, "Bitte mindestens eine eigene KI-Anwendung auswählen, sonst wäre der Eintrag für dich nicht mehr sichtbar.")
+    kept = [i for s in inventory.all_sources() if s["id"] == source_id for i in s["systems"] if not user.covers(i)]
+    return [*(sent or []), *kept]
+
+
+def _enter_source(user: Access, source_id: str) -> None:
+    if source_id not in {s["id"] for s in access.source_list(user, inventory.all_sources())}:
+        raise HTTPException(404, "Diesen Eintrag im Datenkatalog gibt es nicht.")
+
+
+@app.get("/api/sources")
+def list_sources(user: LoggedIn):
+    return _sources(user)
+
+
+@app.post("/api/sources", status_code=201)
+def add_source(body: NewSource, user: LoggedIn):
+    user.need("source.name")
+    _editable(user, "source", body.values)
+    return {"id": inventory.save_source("", 0, body.values, _linked(user, body.systems), user.name), **_sources(user)}
+
+
+@app.put("/api/sources/{source_id}")
+def put_source(source_id: str, body: SourceUpdate, user: LoggedIn):
+    if not body.values and body.systems is None or not user.reads("source.name"):
+        user.need("source.name")
+    _editable(user, "source", body.values)
+    if body.systems is not None:
+        user.need(f"source.{sources.SYSTEMS}")
+    _enter_source(user, source_id)
+    return {"id": inventory.save_source(source_id, body.revision, body.values, _linked(user, body.systems, source_id), user.name), **_sources(user)}
+
+
+@app.delete("/api/sources/{source_id}")
+def delete_source(source_id: str, user: LoggedIn):
+    user.need("source.name")
+    _enter_source(user, source_id)
+    if any(not user.covers(i) for s in inventory.all_sources() if s["id"] == source_id for i in s["systems"]):
+        raise HTTPException(409, "Auch andere KI-Anwendungen nutzen diesen Eintrag. Bitte nur die eigene Zuordnung entfernen.")
+    inventory.delete_source(source_id, user.name)
+    return _sources(user)
+
+
+@app.get("/api/sources/export")
+def export_sources(user: LoggedIn):
+    user.need(access.EXPORT)
+    found = _sources(user)
+    systems = [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+    return _download(export.sources(found, systems, user), XLSX, f"datenkatalog_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
 
 
 # ---------- SBOMs und Pakete ----------

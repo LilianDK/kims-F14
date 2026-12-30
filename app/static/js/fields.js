@@ -21,16 +21,17 @@ function checkboxes(f, value) {
   return `<div class="checks" data-multi="${esc(f.key)}" role="group" aria-label="${esc(f.label)}">${list.map((o) => `<label><input type="checkbox" value="${esc(o.id)}" ${now.includes(o.id) ? "checked" : ""}> ${esc(o.label)}${o.name ? ` (${esc(o.name)})` : ""}</label>`).join("") || '<span class="open">Noch keine Werte angelegt.</span>'}</div>`;
 }
 
-function control(f, value) {
+/** id: Anfang der Kennung, damit zwei Formulare auf einer Seite nicht dieselben Kennungen haben */
+export function control(f, value, id = "f") {
   if (f.type === "multi") return checkboxes(f, value);
   if (f.type === "tests") return testRows(f, value);
-  const common = `class="input" name="${esc(f.key)}" id="f-${esc(f.key)}" maxlength="${state.schema.limits[f.key]}"`;
+  const common = `class="input" name="${esc(f.key)}" id="${id}-${esc(f.key)}" maxlength="${state.schema.limits[f.key]}"`;
   if (f.options) {
-    return `<select class="input" name="${esc(f.key)}" id="f-${esc(f.key)}"><option value="">${empty(f)}</option>
+    return `<select class="input" name="${esc(f.key)}" id="${id}-${esc(f.key)}"><option value="">${empty(f)}</option>
       ${f.options.filter((o) => !o.retired || o.id === value).map((o) => `<option value="${esc(o.id)}" ${o.id === value ? "selected" : ""}>${esc(o.label)}${f.own && o.name ? ` (${esc(o.name)})` : ""}</option>`).join("")}</select>`;
   }
   if (f.long) return `<textarea ${common} rows="3" placeholder="offen">${esc(value)}</textarea>`;
-  if (f.type === "date") return `<input type="date" class="input auto" name="${esc(f.key)}" id="f-${esc(f.key)}" value="${esc(value)}" max="9999-12-31">`;
+  if (f.type === "date") return `<input type="date" class="input auto" name="${esc(f.key)}" id="${id}-${esc(f.key)}" value="${esc(value)}" max="9999-12-31">`;
   return `<input ${common} ${f.type === "number" ? 'inputmode="decimal"' : ""} value="${esc(f.type === "number" ? shown(f, value) : value)}" placeholder="offen" ${f.required ? "required" : ""}>`;
 }
 

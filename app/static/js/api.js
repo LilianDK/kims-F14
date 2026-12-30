@@ -40,6 +40,9 @@ export const api = {
   addDataset: (s, role, testId, values) => request(`${system(s.id)}/datasets`, "POST", { role, test_id: testId, values }),
   updateDataset: (s, d, values) => request(`${system(s.id)}/datasets/${d.id}`, "PUT", { revision: d.revision, values }),
   removeDataset: (s, d) => request(`${system(s.id)}/datasets/${d.id}`, "DELETE"),
+  sources: () => request("api/sources"),
+  saveSource: (s, values, systems) => request(s ? `api/sources/${encodeURIComponent(s.id)}` : "api/sources", s ? "PUT" : "POST", { values, systems, ...(s ? { revision: s.revision } : {}) }),
+  removeSource: (s) => request(`api/sources/${encodeURIComponent(s.id)}`, "DELETE"),
   packages: () => request("api/packages"),
   /** Excel-Tabelle zur Auswahl im Paketgraph. apps begrenzt auf einzelne Anwendungen */
   exportPackages: (packages, apps) => download("api/packages/export", { packages, apps }),
@@ -70,7 +73,7 @@ export const api = {
   saveRiskLevels: (revision, starts) => request("api/risk-levels", "PUT", { revision, starts }),
   model: () => request("api/model"),
   saveField: (f) => request(f.key ? `api/model/fields/${encodeURIComponent(f.key)}` : "api/model/fields", f.key ? "PUT" : "POST", { label: f.label, type: f.type, hint: f.hint, group: f.group, column: f.column,
-    filter: f.filter, optional: f.optional, options: f.options, ...(f.key ? { revision: f.revision, retired: f.retired } : { rights: f.rights }) }),
+    filter: f.filter, optional: f.optional, options: f.options, object: f.object, ...(f.key ? { revision: f.revision, retired: f.retired } : { rights: f.rights }) }),
   removeField: (f) => request(`api/model/fields/${encodeURIComponent(f.key)}?revision=${f.revision}`, "DELETE"),
   prompt: () => request("api/prompt"),
   savePrompt: (version, text) => request("api/prompt", "PUT", { version, text }),
