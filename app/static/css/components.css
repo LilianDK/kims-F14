@@ -164,9 +164,11 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .graph-info li { display: flex; justify-content: space-between; gap: var(--space-2); }
 .graph-info li button { min-height: 26px; overflow-wrap: anywhere; }
 .graph-info summary { padding: var(--space-1) 0; cursor: pointer; }
-.edge { stroke: var(--graph-edge); stroke-width: 1; }
+.edge { fill: none; stroke: var(--graph-edge); stroke-width: 1; }
+.band { fill: var(--surface-2); stroke: var(--line); }
+.band-label { font: var(--weight-bold) 14px var(--font-sans); fill: var(--muted); paint-order: stroke; stroke: var(--surface-2); stroke-width: 5px; }
 .node { cursor: pointer; outline: none; }
-.node text { font: 13px var(--font-sans); fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.node text { font: 13px var(--font-sans); fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--surface-2); stroke-width: 4px; stroke-linejoin: round; }
 .node .shape { fill: var(--control-line); stroke: var(--surface); stroke-width: 2; }
 .node.app .shape { fill: var(--primary); }
 .node.app text { fill: var(--on-primary); stroke: none; font-weight: var(--weight-bold); }

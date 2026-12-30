@@ -1,32 +1,41 @@
-// Paketgraph: KI-Anwendungen stehen auf einem Ring, Pakete dort, wo ihre Anwendungen sie hinziehen
+// Paketgraph in Schichten: oben die KI-Anwendungen, darunter Modelle, Bibliotheken, Systempakete und Basis-Images
 import { $, esc } from "./dom.js";
 import { state } from "./state.js";
 import { versionList } from "./packages.js";
 
-const RX = 560, RY = 400;             // Ring der Anwendungen
+// Schichten von oben nach unten. Eine Paketart ohne Schicht landet bei den Bibliotheken.
+const LAYERS = [
+  { label: "KI-Anwendungen", kinds: [] },
+  { label: "KI-Modelle", kinds: ["model"] },
+  { label: "Bibliotheken", kinds: ["pypi", "npm", "golang", "cargo", "other"] },
+  { label: "Systempakete", kinds: ["deb", "apk", "rpm"] },
+  { label: "Images und Betriebssystem", kinds: ["container", "os"] },
+];
+const LIBRARIES = 2, WIDTH = 1500, LABEL = 28, GAP_X = 14, GAP_Y = 10, BAND = 56;   // Breite einer Reihe, Platz für den Namen der Schicht, Abstände
 const GROUP_FROM = 3;                 // so viele Pakete mit gleicher Art und gleichen Anwendungen werden ein Knoten
 const SINGLE_UP_TO = 40;              // bei so wenigen Treffern steht jedes Paket für sich
 const MAX_LIST = 300;
 const keyOf = (p) => `p:${p.kind}/${p.name}`;
 const short = (text) => (text.length > 26 ? `${text.slice(0, 25)}…` : text);
 const kindOf = (p) => state.schema.package_kinds[p.kind];
+const layerOf = (p) => { const i = LAYERS.findIndex((l) => l.kinds.includes(p.kind)); return i < 0 ? LIBRARIES : i; };
 const appsOf = (p) => [...new Set(Object.values(p.versions).flat())];
 
-let all = [], found = [], byKey = new Map(), nodes = [], edges = [], selected = "", picked = "", active = "", zoom = 1, box = [0, 0, 1, 1], ringKey = "", ring = new Map();
+let all = [], found = [], byKey = new Map(), nodes = [], edges = [], selected = "", picked = "", active = "", zoom = 1, box = [0, 0, 1, 1], orderKey = "", order = [], bands = [];
 
-/** Reihenfolge auf dem Ring: Anwendungen mit vielen gemeinsamen Paketen nebeneinander. */
+/** Reihenfolge in der obersten Schicht: Anwendungen mit vielen gemeinsamen Paketen nebeneinander. */
 function placeApps() {
   const ids = state.systems.filter((s) => s.packages).map((s) => s.id), key = ids.join() + all.length;
-  if (key === ringKey) return;
-  ringKey = key;
+  if (key === orderKey) return;
+  orderKey = key;
   const shared = new Map(), pair = (a, b) => (a < b ? a + b : b + a);
   for (const p of all) { const a = appsOf(p); for (const x of a) for (const y of a) if (x < y) shared.set(pair(x, y), (shared.get(pair(x, y)) ?? 0) + 1); }
-  const rest = [...ids], order = rest.splice(0, 1);
+  const rest = [...ids];
+  order = rest.splice(0, 1);
   while (rest.length) {
     const near = (x) => shared.get(pair(order.at(-1), x)) ?? 0;
     order.push(...rest.splice(rest.indexOf(rest.reduce((a, b) => (near(b) > near(a) ? b : a))), 1));
   }
-  ring = new Map(order.map((id, i) => { const angle = (i / order.length) * 2 * Math.PI - Math.PI / 2; return [id, { x: Math.cos(angle) * RX, y: Math.sin(angle) * RY }]; }));
 }
 
 /** Pakete mit gleicher Art und gleichen Anwendungen zusammenfassen. Modelle und das ausgewählte Paket bleiben einzeln. */
@@ -38,12 +47,12 @@ function buildNodes() {
     (groups.get(key) ?? groups.set(key, []).get(key)).push(p);
   }
   const used = new Set(found.flatMap(appsOf));
-  nodes = [...ring].map(([id, at]) => ({ key: `a:${id}`, type: "app", id, ...at, label: state.systems.find((s) => s.id === id).values.name, used: used.has(id) }));
+  nodes = order.map((id) => ({ key: `a:${id}`, type: "app", id, layer: 0, label: state.systems.find((s) => s.id === id).values.name, used: used.has(id) }));
   for (const [key, list] of groups) {
     const single = list.length < GROUP_FROM ? list.map((p) => [keyOf(p), [p]]) : [[key, list]];
     for (const [k, members] of single) {
       const p = members[0], many = members.length > 1;
-      nodes.push({ key: k, type: many ? "group" : p.kind === "model" ? "model" : "package", members, apps: appsOf(p), label: many ? kindOf(p) : short(p.name),
+      nodes.push({ key: k, type: many ? "group" : p.kind === "model" ? "model" : "package", members, apps: appsOf(p), layer: layerOf(p), label: many ? kindOf(p) : short(p.name),
         r: many ? Math.min(34, 15 + Math.sqrt(members.length)) : p.kind === "model" ? 10 : 7 });
     }
   }
@@ -52,29 +61,43 @@ function buildNodes() {
   edges = nodes.filter((n) => n.apps).flatMap((n) => n.apps.map((id) => [n, at.get(`a:${id}`)]).filter(([, app]) => app));
 }
 
-/** Jedes Paket in die Mitte seiner Anwendungen, dann auseinanderschieben, bis sich nichts überdeckt. Ohne Zufall, also immer gleich. */
+/** Knoten einer Reihe nebeneinander, möglichst nah an ihrem Ziel n.tx und ohne Überdeckung. */
+function placeRow(row, y) {
+  row.sort((a, b) => a.tx - b.tx);
+  let right = -Infinity;
+  for (const n of row) { n.x = Math.max(n.tx, right + n.w / 2); right = n.x + n.w / 2 + GAP_X; n.y = y; }
+  right = WIDTH;
+  for (const n of row.toReversed()) { n.x = Math.min(n.x, right - n.w / 2); right = n.x - n.w / 2 - GAP_X; }
+  const over = Math.max(0, row[0].w / 2 - row[0].x);   // links übergelaufen: die Reihe ist breiter als der Platz
+  if (over) { let left = 0; for (const n of row) { n.x = Math.max(n.x, left + n.w / 2); left = n.x + n.w / 2 + GAP_X; } }
+}
+
+/** Schicht für Schicht. In ihrer Schicht stehen Pakete unter der Mitte ihrer Anwendungen, was nicht in eine Reihe passt, kommt in die nächste. */
 function layout() {
-  const free = nodes.filter((n) => n.apps);
-  free.forEach((n, i) => {
-    const points = n.apps.map((id) => ring.get(id)).filter(Boolean), out = points.length === 1 ? 1.32 : 0.92;
-    n.tx = out * points.reduce((sum, p) => sum + p.x, 0) / points.length;
-    n.ty = out * points.reduce((sum, p) => sum + p.y, 0) / points.length;
-    n.x = n.tx + Math.cos(i * 2.4) * (4 + i / 4);
-    n.y = n.ty + Math.sin(i * 2.4) * (4 + i / 4);
-  });
-  for (let round = 0; round < 400; round++) {
-    if (round < 280) for (const n of free) { n.x += (n.tx - n.x) * 0.04; n.y += (n.ty - n.y) * 0.04; }
-    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-      const a = nodes[i], b = nodes[j], dx = b.x - a.x, dy = b.y - a.y;
-      const ox = (a.w + b.w) / 2 + 6 - Math.abs(dx), oy = (a.h + b.h) / 2 + 6 - Math.abs(dy);
-      if (ox <= 0 || oy <= 0 || !(a.apps || b.apps)) continue;
-      const share = a.apps && b.apps ? 0.5 : 1, move = Math.min(ox, oy) * share, axis = ox < oy ? "x" : "y", sign = (axis === "x" ? dx : dy) < 0 ? -1 : 1;
-      if (a.apps) a[axis] -= move * sign;
-      if (b.apps) b[axis] += move * sign;
+  const at = new Map(), total = (list) => list.reduce((sum, n) => sum + n.w + GAP_X, 0);
+  let y = 0;
+  bands = [];
+  LAYERS.forEach((layer, index) => {
+    const own = nodes.filter((n) => n.layer === index);
+    if (!own.length) return;
+    if (index) for (const n of own) n.tx = n.apps.reduce((sum, id) => sum + (at.get(id) ?? WIDTH / 2), 0) / n.apps.length;
+    else own.forEach((n, i) => { n.tx = ((i + 0.5) / own.length) * WIDTH; });
+    own.sort((a, b) => a.tx - b.tx);
+    const count = Math.ceil(total(own) / (WIDTH * 0.92)), rows = Array.from({ length: count }, () => []), top = y;
+    // Reihum verteilt bleibt jedes Paket nah an seinem Ziel. Die Anwendungen behalten ihre Reihenfolge.
+    own.forEach((n, i) => rows[index ? i % count : Math.floor((i * count) / own.length)].push(n));
+    y += LABEL;
+    for (const row of rows) {
+      const high = Math.max(...row.map((n) => n.h));
+      placeRow(row, y + high / 2);
+      y += high + GAP_Y;
     }
-  }
-  const x1 = Math.min(...nodes.map((n) => n.x - n.w / 2)) - 12, y1 = Math.min(...nodes.map((n) => n.y - n.h / 2)) - 12;
-  box = [x1, y1, Math.max(...nodes.map((n) => n.x + n.w / 2)) + 12 - x1, Math.max(...nodes.map((n) => n.y + n.h / 2)) + 12 - y1];
+    if (!index) for (const n of own) at.set(n.id, n.x);
+    bands.push({ label: layer.label, y: top, h: y - top });
+    y += BAND;
+  });
+  const right = Math.max(WIDTH, ...nodes.map((n) => n.x + n.w / 2));
+  box = [-20, -4, right + 40, y - BAND + 8];
 }
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -133,7 +156,8 @@ function draw() {
   if (!nodes.some((n) => n.key === selected)) selected = "";
   if (!nodes.some((n) => n.key === active)) active = selected || nodes[0]?.key || "";
   const f = (v) => v.toFixed(1);
-  $("g-svg").innerHTML = `<g aria-hidden="true">${edges.map(([a, b]) => `<line class="edge" x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}"/>`).join("")}</g>`
+  $("g-svg").innerHTML = `<g aria-hidden="true">${bands.map((l) => `<rect class="band" x="-14" y="${f(l.y)}" width="${f(box[2] - 12)}" height="${f(l.h)}" rx="8"/>`).join("")}${edges.map(([n, app]) => { const middle = (n.y + app.y) / 2;
+      return `<path class="edge" d="M${f(app.x)} ${f(app.y)}C${f(app.x)} ${f(middle)} ${f(n.x)} ${f(middle)} ${f(n.x)} ${f(n.y)}"/>`; }).join("")}${bands.map((l) => `<text class="band-label" x="-4" y="${f(l.y + 19)}">${esc(l.label)}</text>`).join("")}</g>`
     + nodes.map((n) => `<g class="node ${n.type}${n.type === "app" && !n.used ? " off" : ""}" data-key="${esc(n.key)}" role="button" aria-label="${esc(nameOf(n))}" transform="translate(${f(n.x)} ${f(n.y)})"><title>${esc(nameOf(n))}</title>${shape(n)}</g>`).join("");
   size();
   mark();

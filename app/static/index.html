@@ -14,7 +14,10 @@
   <link rel="stylesheet" href="css/wind.css">
 </head>
 <body>
-<div class="scene" aria-hidden="true"><div class="branches"><i></i><i></i><i></i><i></i></div><canvas id="season" hidden></canvas></div>
+<div class="scene" aria-hidden="true"><div class="branches"><i></i><i></i><i></i><i></i></div></div>
+<canvas id="season" aria-hidden="true" hidden></canvas>
+<canvas id="cover" aria-hidden="true" hidden></canvas>
+<button id="cover-clear" class="primary" type="button" hidden>Alles wegwischen (Esc)</button>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="topbar">
   <div class="brand">
@@ -183,7 +186,7 @@
           <div class="switch" role="group" aria-label="Größe des Graphen"><button id="g-out" class="ghost" type="button" aria-label="Verkleinern">−</button><button id="g-in" class="ghost" type="button" aria-label="Vergrößern">+</button><button id="g-fit" class="ghost" type="button">Einpassen</button></div>
         </div>
         <p id="g-help" class="visually-hidden">Pfeiltasten wechseln zum nächsten Knoten, Eingabetaste wählt aus, Escape hebt die Auswahl auf. Die Tabelle zeigt dieselben Pakete.</p>
-        <div id="g-wrap" class="graph-wrap"><svg id="g-svg" role="group" aria-label="Netz aus KI-Anwendungen und Paketen" aria-describedby="g-help"></svg></div>
+        <div id="g-wrap" class="graph-wrap"><svg id="g-svg" role="group" aria-label="Schichten aus KI-Anwendungen, Modellen, Bibliotheken, Systempaketen und Images" aria-describedby="g-help"></svg></div>
       </div>
       <aside id="g-info" class="graph-info" aria-label="Auswahl" tabindex="0"></aside>
     </div>
@@ -216,8 +219,11 @@
   </section>
   <section class="panel">
     <h2>Jahreszeiten</h2>
-    <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee im Hintergrund und bleiben kurz auf den Fenstern liegen.</p>
+    <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee und stapeln sich auf den Fenstern. Mit der Maus oder dem Finger wischst du sie weg. Nach 15 Minuten ohne Eingabe ist alles zugedeckt.</p>
     <ul id="season-list" class="season-list"></ul>
+    <p class="hint">Der Hintergrund wechselt am 1. März, Juni, September und Dezember. Vorschau:
+      <span id="year-list" role="group" aria-label="Hintergrund ansehen"></span></p>
+    <button id="season-rush" class="secondary" type="button" hidden>15 Minuten Pause vorspulen</button>
     <div id="season-msg" class="msg" role="status"></div>
   </section>
   <form id="prompt-form" class="panel" data-can="admin.prompt">

@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.6.0
+
+- Hintergrund nach Jahreszeit: Blüten im Frühling, grüne Blätter im Sommer, Herbstlaub im Herbst, kahle Äste im Winter
+- Schnee, Laub und Blüten bleiben auf den Boxen liegen und lassen sich mit der Maus oder dem Finger wegwischen. Nach 15 Minuten ohne Eingabe ist in den Wochen mit Schnee, Laub oder Blüten die ganze Seite bedeckt, die Escape-Taste räumt alles auf einmal weg. In der Verwaltung gibt es eine Vorschau
+- Paketgraph in Schichten: KI-Anwendungen, KI-Modelle, Bibliotheken, Systempakete, Images und Betriebssystem
+- Übersicht ohne die Spalten Anwendungsbereich und Ziel. Beides steht weiter im Factsheet
+
 ## 0.5.1
 
 - Kein Pink mehr: Die Risikomatrix ist blau abgestuft, KI-Modelle im Paketgraph sind bernsteinfarben

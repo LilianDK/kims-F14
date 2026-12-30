@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Zeichnet das Hintergrundmuster aus Kirschzweigen: app/static/img/pattern-light-0.svg bis -3.svg, ebenso dark.
+"""Zeichnet das Hintergrundmuster aus Kirschzweigen nach app/static/img, für hell und dunkel und jede Jahreszeit.
 
-Ebene 0 ist der feste Hauptast. Ebene 1 bis 3 tragen die Seitenäste und Blüten und wiegen sich in wind.css gegeneinander.
+pattern-light-0.svg ist der feste Hauptast. pattern-light-spring-1.svg bis -3.svg tragen die Seitenäste und wiegen sich in wind.css
+gegeneinander. Daran hängen im Frühling Blüten, im Sommer und Herbst Blätter, im Winter nichts. Die Äste sind immer dieselben.
 
 Aufruf: python tools/sakura.py      Die Kachel ist 960 x 960 groß und fügt sich nahtlos an (Größe auch in theme.css).
 Ein Hauptast läuft schräg durch und trifft am Rand wieder auf sich selbst. Daran hängen Seitenäste mit offenen Blüten, seitlichen
@@ -17,6 +18,11 @@ IMG = Path(__file__).resolve().parent.parent / "app" / "static" / "img"
 # Bewusst Ton in Ton mit --bg in theme.css, damit das Muster hinter dem Inhalt zurücktritt
 COLORS = {"light": dict(a="#f4f8fc", a2="#ebf1f8", b="#eff4fa", b2="#e6edf6", line="#c3d1e4", thread="#cad7e7", dot="#bfcee1", calyx="#c8d5e6", branch="#cfdbea"),
           "dark": dict(a="#14305c", a2="#122b53", b="#122c55", b2="#10274c", line="#234a86", thread="#22467f", dot="#2a5190", calyx="#0f2446", branch="#11284c")}
+# Blätter in zwei Tönen mit Rippe, ebenfalls nah an --bg
+LEAVES = {"light": {"summer": dict(a="#cfe0dc", b="#c6d9d6", line="#b1c9c6"), "autumn": dict(a="#e6d9c9", b="#ecd3bb", line="#d3bda4")},
+          "dark": {"summer": dict(a="#133a50", b="#11334a", line="#1f5064"), "autumn": dict(a="#3b3442", b="#47373a", line="#5f4a47")}}
+LEAF = "M0 0C-2-4-9-8-10-16C-10.500-22-6-28 0-36C6-28 10.500-22 10-16C9-8 2-4 0 0Z"
+RIBS = "M0 2L0-32M0-8L-6-14M0-8L6-14M0-15L-7-21M0-15L7-21M0-22L-4-27M0-22L4-27"
 
 PETAL = "M0 0C-6-4-16-12-15-22C-14.500-27-10-31-5-30.500C-3-30.300-1-29.500 0-28C1.200-29.800 4-31 7-30.400C12-29.500 15.500-25 15-20C14-11 6-4 0 0Z"
 RIM = "M-15-22C-14.500-27-10-31-5-30.500C-3-30.300-1-29.500 0-28C1.200-29.800 4-31 7-30.400C12-29.500 15.500-25 15-20C12.500-22 10-26.500 6-25C3-24 1-26-2-25C-7-23.500-9-25.500-11-21.500C-12-19.500-14-20-15-22Z"
@@ -45,6 +51,14 @@ def symbols() -> str:
     bud = ('<path d="M0 0C-10-4-12-16-7-24C-4-28 1-30 3-28C-1-20-2-8 0 0Z" class="b l"/><path d="M0 0C10-3 13-15 8-24C5-29 0-31-4-27C-6-18-5-7 0 0Z" class="a l"/>'
            f'<path d="{CALYX}" class="c"/>')
     return f'<g id="f">{flower}</g><g id="s">{side}</g><g id="k">{bud}</g>'
+
+
+def leaves(look: dict) -> str:
+    """Blätter an den Stellen der Blüten: f drei, s zwei, k eins"""
+    def one(tone, turn, scale):
+        return (f'<g transform="rotate({turn}) scale({scale})"><path d="{LEAF}" fill="{look[tone]}" stroke="{look["line"]}" stroke-width=".6"/>'
+                f'<path d="{RIBS}" fill="none" stroke="{look["line"]}" stroke-width=".7"/></g>')
+    return f'<g id="f">{one("b", 130, .85)}{one("a", 10, 1)}{one("b", -105, .9)}</g><g id="s">{one("b", -38, .9)}{one("a", 28, .95)}</g><g id="k">{one("a", 0, .75)}</g>'
 
 
 def curve(points: list, steps: int = 14) -> list:
@@ -121,17 +135,18 @@ def around(x0, y0, x1, y1):
             if x1 + dx > 0 and x0 + dx < SIZE and y1 + dy > 0 and y0 + dy < SIZE]
 
 
-def pattern(c: dict) -> list[str]:
+def pattern(c: dict, symbols: str) -> list[str]:
+    """Alle Ebenen. Ohne symbols bleiben die Zweige kahl"""
     rnd = random.Random(SEED)
     branches, blooms = plan(rnd)
     layers = [[] for _ in range(LAYERS)]
     for line, start, end, layer in branches:
         shape, xs, ys = branch(line, start, end, rnd), [p[0] for p in line], [p[1] for p in line]
         layers[layer] += [f'<g transform="translate({dx} {dy})">{shape}</g>' for dx, dy in around(min(xs) - 10, min(ys) - 10, max(xs) + 10, max(ys) + 10)]
-    for kind, x, y, scale, turn, _, layer in sorted(blooms, key=lambda b: "ksf".index(b[0])):
+    for kind, x, y, scale, turn, _, layer in sorted(blooms if symbols else [], key=lambda b: "ksf".index(b[0])):
         r = 34 * scale
         layers[layer] += [f'<use href="#{kind}" transform="translate({x + dx:.1f} {y + dy:.1f}) rotate({turn:.0f}) scale({scale:.2f})"/>' for dx, dy in around(x - r, y - r, x + r, y + r)]
-    return [colored(c, f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">{f"<defs>{symbols()}</defs>" if n else ""}{"".join(parts)}</svg>\n') for n, parts in enumerate(layers)]
+    return [colored(c, f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">{f"<defs>{symbols}</defs>" if n and symbols else ""}{"".join(parts)}</svg>\n') for n, parts in enumerate(layers)]
 
 
 def colored(c: dict, svg: str) -> str:
@@ -144,5 +159,8 @@ def colored(c: dict, svg: str) -> str:
 
 if __name__ == "__main__":
     for name, colors in COLORS.items():
-        for n, svg in enumerate(pattern(colors)):
-            (IMG / f"pattern-{name}-{n}.svg").write_text(svg, encoding="utf-8")
+        for season, hung in {"spring": symbols(), "summer": leaves(LEAVES[name]["summer"]), "autumn": leaves(LEAVES[name]["autumn"]), "winter": ""}.items():
+            trunk, *moving = pattern(colors, hung)
+            (IMG / f"pattern-{name}-0.svg").write_text(trunk, encoding="utf-8")
+            for n, svg in enumerate(moving, start=1):
+                (IMG / f"pattern-{name}-{season}-{n}.svg").write_text(svg, encoding="utf-8")

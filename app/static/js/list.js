@@ -11,7 +11,7 @@ const field = (key, label) => ({ needs: [`field.${key}`], label, cell: (s) => li
 // Spalten nach dem Lebenszyklus geordnet. Was hier fehlt, steht im Factsheet und im Excel-Export. `needs` nennt die Rechte dafür
 const column = (needs, label, cell, sort) => ({ needs, label, cell, sort });
 const LIFECYCLE = [
-  { title: "Konzeption", columns: [field("sourcing", "Herkunft"), field("domain", "Anwendungsbereich"), field("goal", "Ziel"),
+  { title: "Konzeption", columns: [field("sourcing", "Herkunft"),
     field("eu_ai", "KI-VO"), field("iso", "ISO 22989"),
     column(["field.exclusion"], "Bereichsausschluss", (s) => (s.values.eu_ai === "nein" && !s.values.exclusion ? "entfällt" : field("exclusion").cell(s))),
     column(["field.eu_ai", "field.exclusion", "field.risk"], "Risikostufe", (s) => riskTag(resultOf(s), resultLabel(s))), field("safety", "Sicherheitsbauteil")] },

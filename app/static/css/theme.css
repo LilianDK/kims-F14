@@ -71,9 +71,6 @@
 
   --bg: #dde6f2;              /* Seitenhintergrund */
   --pattern-0: url("../img/pattern-light-0.svg");
-  --pattern-1: url("../img/pattern-light-1.svg");
-  --pattern-2: url("../img/pattern-light-2.svg");
-  --pattern-3: url("../img/pattern-light-3.svg");
   --pattern-strength: 0.65;   /* Muster: 1 = kräftig, 0 = unsichtbar */
   --petal: #ffffff; --petal-line: #a9bcd8; --snow: #ffffff; --snow-line: #b4c4da;   /* Jahreszeiten */
   --panel: rgba(255, 255, 255, 0.97); /* Boxen; letzter Wert = Deckkraft */
@@ -121,9 +118,6 @@
 
   --bg: #0a1a36;
   --pattern-0: url("../img/pattern-dark-0.svg");
-  --pattern-1: url("../img/pattern-dark-1.svg");
-  --pattern-2: url("../img/pattern-dark-2.svg");
-  --pattern-3: url("../img/pattern-dark-3.svg");
   --pattern-strength: 0.65;
   --petal: #7da3e4; --petal-line: #4a72b8; --snow: #dfeaff; --snow-line: transparent;
   --panel: rgba(12, 30, 62, 0.97);
