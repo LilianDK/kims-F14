@@ -16,7 +16,7 @@ const LAYERS = [
   { label: "Systempakete", kinds: ["deb", "apk", "rpm"] },
   { label: "Images und Betriebssystem", kinds: ["container", "os"] },
 ];
-const APPS = 2, LIBRARIES = 4, WIDTH = 1500, LABEL = 28, GAP_X = 14, GAP_Y = 10, BAND = 56;   // Breite einer Reihe, Platz für den Namen der Schicht, Abstände
+const APPS = 2, LIBRARIES = 4, WIDTH = 1500, LABEL = 28, GAP_X = 14, GAP_Y = 10, BAND = 56, MAX_GAP = 70;   // Breite einer Reihe, Platz für den Namen der Schicht, Abstände
 const GROUP_FROM = 3;                 // so viele Pakete mit gleicher Art und gleichen Anwendungen werden ein Knoten
 const SINGLE_UP_TO = 40;              // bei so wenigen Treffern steht jedes Paket für sich
 const MAX_LIST = 300;
@@ -112,29 +112,43 @@ function placeRow(row, y) {
   if (over) { let left = 0; for (const n of row) { n.x = Math.max(n.x, left + n.w / 2); left = n.x + n.w / 2 + GAP_X; } }
 }
 
-/** Schicht für Schicht. In ihrer Schicht stehen Pakete unter der Mitte ihrer Anwendungen, was nicht in eine Reihe passt, kommt in die nächste. */
-const n0 = (list) => list[0];
+const sizeOf = (n) => n.members?.length ?? 0;
+/** Größte Gruppe zuerst, einzelne Pakete am Ende, bei gleicher Größe nach dem Alphabet */
+const bySize = (a, b) => sizeOf(b) - sizeOf(a) || a.label.localeCompare(b.label, "de") || a.key.localeCompare(b.key);
+
+/** Der Reihe nach auf etwa gleich breite Zeilen verteilen, gelesen wird von links nach rechts und dann die nächste Zeile. */
+function fillRows(list, width) {
+  const all = list.reduce((sum, n) => sum + n.w + GAP_X, 0), count = Math.ceil(all / width), rows = Array.from({ length: count }, () => []);
+  let used = 0;
+  for (const n of list) { rows[Math.min(count - 1, Math.floor(((used + n.w / 2) / all) * count))].push(n); used += n.w + GAP_X; }
+  return rows.filter((row) => row.length);
+}
+
+/** Zeile mit gleichen Abständen in die Mitte setzen */
+function spread(row) {
+  const wide = row.reduce((sum, n) => sum + n.w, 0), gap = Math.min(MAX_GAP, Math.max(GAP_X, (WIDTH - wide) / row.length));
+  let x = (WIDTH - wide - gap * (row.length - 1)) / 2;
+  for (const n of row) { n.tx = x + n.w / 2; x += n.w + gap; }
+}
+
+/** Schicht für Schicht. Abteilungen, Gruppen und Anwendungen behalten ihre Reihenfolge, darunter ordnet die Größe. */
 function layout() {
-  const at = new Map(), total = (list) => list.reduce((sum, n) => sum + n.w + GAP_X, 0);
   let y = 0;
   bands = [];
   LAYERS.forEach((layer, index) => {
     const own = nodes.filter((n) => n.layer === index);
     if (!own.length) return;
-    if (index > APPS) for (const n of own) n.tx = n.apps.reduce((sum, id) => sum + (at.get(id) ?? WIDTH / 2), 0) / n.apps.length;
+    const below = index > APPS, top = y;
+    if (below) own.sort(bySize);
     else own.forEach((n, i) => { n.tx = ((i + 0.5) / own.length) * WIDTH; });
-    own.sort((a, b) => a.tx - b.tx);
-    const count = Math.ceil(total(own) / (WIDTH * 0.92)), rows = Array.from({ length: count }, () => []), top = y;
-    // Reihum verteilt bleibt jedes Paket nah an seinem Ziel. Die Anwendungen behalten ihre Reihenfolge.
-    own.forEach((n, i) => rows[index > APPS ? i % count : Math.floor((i * count) / own.length)].push(n));
+    const rows = fillRows(own, WIDTH * 0.92);
+    if (below) rows.forEach(spread);
     y += LABEL;
     for (const row of rows) {
       const high = Math.max(...row.map((n) => n.h));
       placeRow(row, y + high / 2);
       y += high + GAP_Y;
     }
-    if (n0(own).type === "app") for (const n of own) at.set(n.id, n.x);
-    if (n0(own).type === "family") for (const n of own) for (const id of n.own) at.set(id, n.x);
     bands.push({ label: layer.label, y: top, h: y - top });
     y += BAND;
   });

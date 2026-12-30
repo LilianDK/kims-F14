@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.13.1
+
+- Paketgraph: Bibliotheken, Systempakete und Images stehen von links nach rechts nach Größe, die größte Gruppe zuerst, einzelne Pakete am Ende
+
 ## 0.13.0
 
 - Sicherheitslücken lassen sich als „nicht betroffen“ kennzeichnen, mit Begründung, je Paketversion und Anwendung. Solche Funde zählen nicht mehr mit, bleiben aber sichtbar, auch in Excel und PDF
