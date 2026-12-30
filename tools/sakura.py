@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Zeichnet das Hintergrundmuster aus Kirschzweigen: app/static/img/pattern-light.svg und pattern-dark.svg.
+"""Zeichnet das Hintergrundmuster aus Kirschzweigen: app/static/img/pattern-light-0.svg bis -3.svg, ebenso dark.
+
+Ebene 0 ist der feste Hauptast. Ebene 1 bis 3 tragen die Seitenäste und Blüten und wiegen sich in wind.css gegeneinander.
 
 Aufruf: python tools/sakura.py      Die Kachel ist 960 x 960 groß und fügt sich nahtlos an (Größe auch in theme.css).
 Ein Hauptast läuft schräg durch und trifft am Rand wieder auf sich selbst. Daran hängen Seitenäste mit offenen Blüten, seitlichen
@@ -9,7 +11,7 @@ import math
 import random
 from pathlib import Path
 
-SIZE, SEED = 960, 21
+SIZE, SEED, LAYERS = 960, 21, 4
 IMG = Path(__file__).resolve().parent.parent / "app" / "static" / "img"
 # Blütenblätter in zwei Tönen, jeweils mit Rand, dazu Kontur, Staubfäden, Staubbeutel, Kelch und Ast
 # Bewusst Ton in Ton mit --bg in theme.css, damit das Muster hinter dem Inhalt zurücktritt
@@ -72,24 +74,24 @@ def plan(rnd: random.Random) -> tuple[list, list]:
     def room(x, y, need):
         return all(math.hypot((x - bx + SIZE / 2) % SIZE - SIZE / 2, (y - by + SIZE / 2) % SIZE - SIZE / 2) > need + size for bx, by, size in ((b[1], b[2], b[5]) for b in blooms))
 
-    def bloom(kind, x, y, scale, turn, need):
+    def bloom(kind, x, y, scale, turn, need, layer):
         reach = {"f": 29, "s": 24, "k": 13}[kind] * scale
         if not room(x, y, need * reach):
             return False
-        blooms.append((kind, x, y, scale, turn, reach))
+        blooms.append((kind, x, y, scale, turn, reach, layer))
         return True
 
     # Hauptast: Anfang und Ende sind auf der Kachel derselbe Punkt, am Übergang läuft er in gleicher Richtung weiter
     main = [(0, 430), (120, 372), (215, 250), (330, 205), (425, 60), (560, -20), (640, -165), (770, -245), (850, -400), (960, -530)]
     line = curve([(-110, 560), *main, (1080, -588)])[14:-14]
-    branches.append((line, 7.5, 7.5))
-    for n in range(6, len(line), 22):           # Blütengruppen auf dem Ast
-        x, y = line[n]
-        bloom("f", x + rnd.uniform(-10, 10), y + rnd.uniform(-10, 10), rnd.uniform(1.25, 1.6), rnd.uniform(0, 72), .8)
+    branches.append((line, 7.5, 7.5, 0))
+    for i, n in enumerate(range(6, len(line), 22)):         # Blütengruppen auf dem Ast
+        (x, y), layer = line[n], 1 + i % (LAYERS - 1)
+        bloom("f", x + rnd.uniform(-10, 10), y + rnd.uniform(-10, 10), rnd.uniform(1.25, 1.6), rnd.uniform(0, 72), .8, layer)
         turn = rnd.uniform(0, 6.3)
-        bloom("f", x + math.cos(turn) * 62, y + math.sin(turn) * 62, rnd.uniform(1.05, 1.35), rnd.uniform(0, 72), .55)
+        bloom("f", x + math.cos(turn) * 62, y + math.sin(turn) * 62, rnd.uniform(1.05, 1.35), rnd.uniform(0, 72), .55, layer)
     for i, n in enumerate(range(4, len(line) - 4, 11)):     # Seitenäste, abwechselnd nach beiden Seiten
-        (x, y), (x1, y1) = line[n], line[n + 1]
+        (x, y), (x1, y1), layer = line[n], line[n + 1], 1 + i % (LAYERS - 1)
         ahead, side = math.atan2(y1 - y, x1 - x), 1 if i % 2 else -1
         angle, length = ahead + side * rnd.uniform(.75, 1.25), rnd.uniform(190, 360)
         points = [(x, y)]
@@ -99,17 +101,17 @@ def plan(rnd: random.Random) -> tuple[list, list]:
         if not room(*points[-1], 34):
             continue
         shoot = curve(points, 7)
-        branches.append((shoot, 4.6, 1.9))
-        bloom("f", *points[-1], rnd.uniform(1.15, 1.5), rnd.uniform(0, 72), .6)
+        branches.append((shoot, 4.6, 1.9, layer))
+        bloom("f", *points[-1], rnd.uniform(1.15, 1.5), rnd.uniform(0, 72), .6, layer)
         for part in (9, 14, 19, 24):            # Zweige daran, am Ende Blüte oder Knospe
             (sx, sy), (tx, ty) = shoot[part], shoot[part + 1]
             for s in (-1, 1):
                 a, reach = math.atan2(ty - sy, tx - sx) + s * rnd.uniform(.6, 1.15), rnd.uniform(38, 74)
                 ex, ey = sx + math.cos(a) * reach, sy + math.sin(a) * reach
                 kind = rnd.choice("kksssf")
-                if bloom(kind, ex, ey, rnd.uniform(1.0, 1.25), rnd.uniform(0, 72) if kind == "f" else math.degrees(a) + 90 + rnd.uniform(-20, 20), .85):
+                if bloom(kind, ex, ey, rnd.uniform(1.0, 1.25), rnd.uniform(0, 72) if kind == "f" else math.degrees(a) + 90 + rnd.uniform(-20, 20), .85, layer):
                     mid = ((sx + ex) / 2 + math.sin(a) * 6 * s, (sy + ey) / 2 - math.cos(a) * 6 * s)
-                    branches.append((curve([(sx, sy), mid, (ex, ey)], 5), 1.9, 1.3))
+                    branches.append((curve([(sx, sy), mid, (ex, ey)], 5), 1.9, 1.3, layer))
     return branches, blooms
 
 
@@ -119,17 +121,20 @@ def around(x0, y0, x1, y1):
             if x1 + dx > 0 and x0 + dx < SIZE and y1 + dy > 0 and y0 + dy < SIZE]
 
 
-def pattern(c: dict) -> str:
+def pattern(c: dict) -> list[str]:
     rnd = random.Random(SEED)
     branches, blooms = plan(rnd)
-    parts = []
-    for line, start, end in branches:
+    layers = [[] for _ in range(LAYERS)]
+    for line, start, end, layer in branches:
         shape, xs, ys = branch(line, start, end, rnd), [p[0] for p in line], [p[1] for p in line]
-        parts += [f'<g transform="translate({dx} {dy})">{shape}</g>' for dx, dy in around(min(xs) - 10, min(ys) - 10, max(xs) + 10, max(ys) + 10)]
-    for kind, x, y, scale, turn, _ in sorted(blooms, key=lambda b: "ksf".index(b[0])):
+        layers[layer] += [f'<g transform="translate({dx} {dy})">{shape}</g>' for dx, dy in around(min(xs) - 10, min(ys) - 10, max(xs) + 10, max(ys) + 10)]
+    for kind, x, y, scale, turn, _, layer in sorted(blooms, key=lambda b: "ksf".index(b[0])):
         r = 34 * scale
-        parts += [f'<use href="#{kind}" transform="translate({x + dx:.1f} {y + dy:.1f}) rotate({turn:.0f}) scale({scale:.2f})"/>' for dx, dy in around(x - r, y - r, x + r, y + r)]
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}"><defs>{symbols()}</defs>{"".join(parts)}</svg>\n')
+        layers[layer] += [f'<use href="#{kind}" transform="translate({x + dx:.1f} {y + dy:.1f}) rotate({turn:.0f}) scale({scale:.2f})"/>' for dx, dy in around(x - r, y - r, x + r, y + r)]
+    return [colored(c, f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">{f"<defs>{symbols()}</defs>" if n else ""}{"".join(parts)}</svg>\n') for n, parts in enumerate(layers)]
+
+
+def colored(c: dict, svg: str) -> str:
     looks = {"a l": f'fill="{c["a"]}" stroke="{c["line"]}" stroke-width=".6"', "b l": f'fill="{c["b"]}" stroke="{c["line"]}" stroke-width=".6"', "a2": f'fill="{c["a2"]}"',
              "b2": f'fill="{c["b2"]}"', "t": f'fill="none" stroke="{c["thread"]}" stroke-width=".7"', "d": f'fill="{c["dot"]}"', "c": f'fill="{c["calyx"]}"', "w": f'fill="{c["branch"]}"'}
     for name, look in looks.items():        # Attribute statt <style>, das verbieten die Sicherheitsregeln der App (CSP)
@@ -139,4 +144,5 @@ def pattern(c: dict) -> str:
 
 if __name__ == "__main__":
     for name, colors in COLORS.items():
-        (IMG / f"pattern-{name}.svg").write_text(pattern(colors), encoding="utf-8")
+        for n, svg in enumerate(pattern(colors)):
+            (IMG / f"pattern-{name}-{n}.svg").write_text(svg, encoding="utf-8")

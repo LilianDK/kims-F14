@@ -100,6 +100,8 @@ python -m pytest -q
 tools/sbom.sh              # nach Änderungen an app/requirements.txt
 ```
 
+Das Hintergrundmuster zeichnet `tools/sakura.py`, den Wind steuert `app/static/css/wind.css`. Zeiträume und Formen der Jahreszeiten stehen in `SEASONS` in `app/static/js/seasons.js`.
+
 Bei jeder Änderung `app/VERSION` hochzählen und `app/RELEASE_NOTES.md` ergänzen. Das Aussehen steht in `app/static/css/theme.css`, das Datenmodell in `app/schema.py`.
 
 ## Lizenz

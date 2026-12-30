@@ -17,8 +17,7 @@ body {
   font-family: var(--font-sans);
   line-height: var(--line-height);
   color: var(--text);
-  background: linear-gradient(var(--veil), var(--veil)), var(--pattern) repeat, var(--bg);
-  background-size: var(--pattern-size);
+  background: var(--bg);
 }
 
 h1 { margin: 0 0 var(--space-2); font-size: min(var(--text-h1), 8.5vw); font-weight: var(--weight-heavy); color: var(--heading); letter-spacing: -0.01em; }

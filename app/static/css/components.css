@@ -305,3 +305,5 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
 .inline-form .input { width: 220px; }
 @media (max-width: 640px) { .top-actions { flex-wrap: wrap; justify-content: flex-end; } }
+.nav a, .brand-name, .top-actions button, .local-role { white-space: nowrap; }
+@media (min-width: 641px) and (max-width: 1200px) { .topbar { flex-wrap: wrap; height: auto; padding-top: var(--space-2); } .nav { order: 3; width: 100%; margin-left: 0; height: 36px; } .top-actions { margin-left: auto; } }

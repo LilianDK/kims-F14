@@ -11,8 +11,10 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/wind.css">
 </head>
 <body>
+<div class="scene" aria-hidden="true"><div class="branches"><i></i><i></i><i></i><i></i></div><canvas id="season" hidden></canvas></div>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="topbar">
   <div class="brand">
@@ -30,6 +32,7 @@
     <label id="local-role" class="local-role" hidden>Ansicht als <select id="local-role-select" class="input"></select></label>
     <span id="user-name"></span>
     <a id="portal-link" href="/">Portal</a>
+    <button id="motion-toggle" class="ghost" type="button"></button>
     <button id="theme-toggle" class="ghost" type="button" title="Farbmodus wechseln"></button>
   </div>
 </header>
@@ -188,6 +191,12 @@
     <form id="ac-role-form" class="inline-form"><label for="ac-role">Neue Rolle</label><input id="ac-role" class="input" maxlength="60" required>
       <label for="ac-copy">Rechte übernehmen von</label><select id="ac-copy" class="input"></select><button class="secondary" type="submit">Rolle anlegen</button></form>
     <details><summary>Protokoll der Änderungen</summary><ol id="ac-log" class="history"></ol></details>
+  </section>
+  <section class="panel">
+    <h2>Jahreszeiten</h2>
+    <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee im Hintergrund und bleiben kurz auf den Fenstern liegen.</p>
+    <ul id="season-list" class="season-list"></ul>
+    <div id="season-msg" class="msg" role="status"></div>
   </section>
   <form id="prompt-form" class="panel" data-can="admin.prompt">
     <h2><label for="prompt-text">Prompt</label></h2>

@@ -1,6 +1,7 @@
 // Einstieg: Anmeldung prüfen, Liste und Detailseite verdrahten. Die Adresse #<Kennung> öffnet eine Anwendung.
 import { $, errorHtml, esc } from "./dom.js";
 import { api } from "./api.js";
+import { initPreview, initSeasons } from "./seasons.js";
 import { edits, reads, state } from "./state.js";
 import { initTheme } from "./theme.js";
 import { initNotes } from "./notes.js";
@@ -118,6 +119,7 @@ async function start() {
   initReport();
   initAdmin();
   initAccess();
+  initPreview();
   $("nav-admin").hidden = !mayAdmin();
   initDetail(upsert, (id) => { state.systems = state.systems.filter((s) => s.id !== id); location.hash = ""; });
   initNew();
@@ -131,5 +133,6 @@ async function start() {
 }
 
 initTheme();
+initSeasons();
 initNotes();
 start().catch((err) => { $("page-msg").innerHTML = errorHtml(`Die Anwendung ist nicht erreichbar: ${err.message}`); });

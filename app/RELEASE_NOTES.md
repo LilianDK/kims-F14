@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.4.0
+
+- Die Kirschzweige im Hintergrund wiegen sich leicht im Wind
+- Jahreszeiten: Blütenblätter vom 1. bis 7. Mai, Laub in der ersten Herbstwoche, Schnee in der dritten Adventswoche. Sie fallen hinter den Fenstern herab und bleiben kurz auf den Kanten liegen
+- Knopf oben rechts hält jede Bewegung im Hintergrund an, die Wahl bleibt gespeichert. Bei reduzierter Bewegung im System steht alles still
+- Vorschau der Jahreszeiten in der Verwaltung
+
 ## 0.3.0
 
 - Rollen und Rechte bis auf Feldebene: Ein Admin legt in der Verwaltung je Rolle fest, welche Felder, Ansichten und Aktionen sie lesen, bearbeiten oder auslösen darf
