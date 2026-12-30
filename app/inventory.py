@@ -57,6 +57,7 @@ def init() -> None:
             model.start(db)
         fields.load(db)
     _add_new_fields()
+    _renew_sboms()
     _seed()
 
 
@@ -69,6 +70,19 @@ def _add_new_fields() -> None:
     known = {e["values"]["name"]: e["values"] for e in json.loads(SEED.read_text(encoding="utf-8"))}
     with store.writing() as db:
         fields.fill(db, schema.LIMITS, known)
+
+
+def _renew_sboms() -> None:
+    """Mitgelieferte SBOMs mit einem Update erneuern. Was jemand selbst hochgeladen oder gelöscht hat, bleibt so."""
+    keys = {e["values"]["name"]: e["key"] for e in json.loads(SEED.read_text(encoding="utf-8"))}
+    with store.writing() as db:
+        rows = db.execute("SELECT s.system_id, s.name, s.note, y.data FROM sboms s JOIN systems y ON y.id = s.system_id WHERE s.user = 'Vorbelegung'").fetchall()
+        for row in rows:
+            if key := keys.get(json.loads(row["data"])["name"]):
+                for new in json.loads((SEED_SBOMS / f"{key}.json").read_text(encoding="utf-8")):
+                    if new["name"] == row["name"] and new["note"] != row["note"]:
+                        sbom.replace(db, row["system_id"], uuid.uuid4().hex, new["name"], new, new["note"], "Vorbelegung", store.now())
+                        store.log(db, row["system_id"], "Vorbelegung", "SBOM erneuert", f"{new['name']}, {len(new['components'])} Einträge")
 
 
 def _seed() -> None:

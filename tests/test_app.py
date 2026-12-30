@@ -531,3 +531,19 @@ def test_risk_levels_have_configurable_thresholds(client):
         assert client.put("/api/risk-levels", json={"revision": 0, "starts": bad}).status_code == 400
     assert client.put("/api/risk-levels", json={"revision": 0, "starts": [4, 8, 16]}).json()["starts"] == {"revision": 1, "from": [4, 8, 16]}
     assert client.put("/api/risk-levels", json={"revision": 0, "starts": [5, 8, 16]}).status_code == 409
+
+
+def test_update_renews_delivered_sboms_but_keeps_own_uploads(client):
+    system = next(s for s in client.get("/api/systems").json() if s["values"]["name"] == "quackflow-F14")
+    own = json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "components": [{"type": "library", "name": "eigenes", "version": "1", "purl": "pkg:pypi/eigenes@1"}]}).encode()
+    client.put(f"/api/systems/{system['id']}/sboms/extractor.cdx.json", content=own)
+    with store.writing() as db:
+        old = db.execute("SELECT id FROM sboms WHERE system_id = ? AND name = 'app.cdx.json'", (system["id"],)).fetchone()["id"]
+        db.execute("UPDATE sboms SET note = 'alter Stand' WHERE id = ?", (old,))
+        db.execute("DELETE FROM components WHERE sbom_id = ? AND name <> 'starlette'", (old,))
+    inventory.init()
+    now = client.get(f"/api/systems/{system['id']}").json()
+    sizes = {b["name"]: b["components"] for b in now["sboms"]}
+    assert sizes["app.cdx.json"] > 20 and sizes["extractor.cdx.json"] == 1
+    inventory.init()        # beim nächsten Start ändert sich nichts mehr
+    assert [h["action"] for h in client.get(f"/api/systems/{system['id']}").json()["history"]].count("SBOM erneuert") == 1

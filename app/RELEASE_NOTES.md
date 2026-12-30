@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.12.3
+
+- Neue Paketlisten von docsi-F14, emunutes-F14, quackflow-F14 und firefly-ARC nach dem Beheben der Sicherheitslücken
+- Mitgelieferte Paketlisten werden bei einem Update erneuert. Selbst hochgeladene bleiben, wie sie sind
+
 ## 0.12.2
 
 - Hinweise von CERT-Bund mit dem echten Dienst getestet: Nachladen ist schneller, abgebrochene Abrufe werden wiederholt, und Hinweise vom selben Tag gehen nicht verloren
