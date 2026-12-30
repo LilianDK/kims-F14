@@ -173,6 +173,9 @@ def vulnerabilities(view: dict, systems: list[dict]) -> bytes:
              h["name"], sbom.KINDS[h["kind"]], h["version"], h["fixed"] or "keine Behebung bekannt", *_about(by_id[i]), f["summary"], f["published"], ", ".join(f["sources"]), ", ".join(a["id"] for a in f["cert"])]
             for f in view["findings"] for h in f["hits"] for i in h["systems"] if i in by_id]
     _sheet(wb.active, "Sicherheitslücken", [["Lücke", "Schwere", "CVSS", "Wird ausgenutzt (CISA)", "Paket", "Art", "Eingesetzte Version", "Behoben ab", *ABOUT, "Beschreibung", "Veröffentlicht", "Quelle", "CERT-Bund"], *rows], {5, 14})
+    _sheet(wb.create_sheet(), "Nicht betroffen", [["Lücke", "Schwere", "Wird ausgenutzt (CISA)", "Paket", "Art", "Geprüfte Version", *ABOUT, "Begründung", "Gekennzeichnet von", "Am"],
+                                                  *[[m["vuln"], vulns.SEVERITIES[m["severity"]], "ja" if m["exploited"] else "nein", m["name"], sbom.KINDS[m["kind"]], m["version"], *_about(by_id[m["system_id"]]),
+                                                     m["reason"], m["user"], m["at"][:16].replace("T", " ")] for m in view["cleared"] if m["system_id"] in by_id]], {4, 7 + len(ABOUT)})
     unknown = [[*_about(s), f"SBOM {schema.missing(s['values'])}", "alle"] if not s["packages"] else [*_about(s), reason, str(count)]
                for s in systems for reason, count in (view["unchecked"].get(s["id"], {}) if s["packages"] else {"": 0}).items()]
     _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund", "Einträge"], *unknown], {6})

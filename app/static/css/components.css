@@ -454,3 +454,8 @@ span.right { display: inline-block; border-color: transparent; background: trans
 @media (max-width: 760px) { .requirement { grid-template-columns: minmax(0, 1fr); } }
 .cert-table { width: 100%; }
 .cert-table tbody tr, .cert-table td { cursor: default; }
+.hit-list { display: grid; gap: var(--space-1); max-height: 240px; margin-top: var(--space-2); overflow-y: auto; }
+.hit-list label { min-height: 24px; margin: 0; font-weight: var(--weight-normal); overflow-wrap: anywhere; }
+.hit-set { margin: var(--space-3) 0; padding: 0; border: 0; }
+.hit-set legend { padding: 0; font-weight: 600; }
+#v-cert { margin-top: var(--space-4); }

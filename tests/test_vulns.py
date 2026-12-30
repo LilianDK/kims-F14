@@ -9,6 +9,7 @@ import httpx
 import pytest
 from openpyxl import load_workbook
 
+import catalogs
 import inventory
 import store
 import versions
@@ -228,3 +229,49 @@ OWN_SBOM = Path(__file__).parent.parent / "sbom" / "app.cdx.json"
 def test_own_sbom_matches_version_and_package_urls():
     own = json.loads(OWN_SBOM.read_text(encoding="utf-8"))
     assert [c["purl"] for c in own["components"] if not c["purl"].endswith(f"@{c['version']}")] == []
+
+
+def test_cleared_findings_are_counted_apart_and_only_for_that_version(client, net):
+    vulnfeeds.update()
+    _, found = view(client)
+    f = found["CVE-2026-2"]
+    hit = {"kind": f["hits"][0]["kind"], "name": "libssl3", "version": "3.5.9-1", "system": net.system["id"]}
+    mark = {"vuln": f["id"], "reason": "Fehlalarm, Korrektur übernommen", "hits": [hit]}
+    assert client.post("/api/vulnerabilities/cleared", json={**mark, "reason": " "}).status_code == 400
+    assert client.post("/api/vulnerabilities/cleared", json={**mark, "hits": []}).status_code == 400
+    assert client.post("/api/vulnerabilities/cleared", json={**mark, "hits": [{**hit, "version": "9"}]}).status_code == 409
+    data = client.post("/api/vulnerabilities/cleared", json=mark).json()
+    assert "CVE-2026-2" not in {x["id"] for x in data["findings"]} and [(c["vuln"], c["version"], c["reason"], c["user"]) for c in data["cleared"]] == [("CVE-2026-2", "3.5.9-1", "Fehlalarm, Korrektur übernommen", "Test")]
+    assert client.post("/api/vulnerabilities/cleared", json=mark).status_code == 409        # schon gekennzeichnet
+    book = load_workbook(io.BytesIO(client.post("/api/vulnerabilities/export", json={"ids": []}).content))
+    assert book["Nicht betroffen"]["A2"].value == "CVE-2026-2"
+    assert client.get(f"/api/systems/{net.system['id']}/pdf").status_code == 200
+    # Eine andere Version desselben Pakets ist wieder offen
+    with store.writing() as db:
+        db.execute("UPDATE components SET version = '3.5.8-1' WHERE name = 'libssl3'")
+    vulns._cache = (None, None)
+    data, found = view(client)
+    assert "CVE-2026-2" in found and data["cleared"] == []
+    with store.writing() as db:
+        db.execute("UPDATE components SET version = '3.5.9-1' WHERE name = 'libssl3'")
+    vulns._cache = (None, None)
+    data, _ = view(client)
+    back = client.delete(f"/api/vulnerabilities/cleared/{data['cleared'][0]['id']}").json()
+    assert "CVE-2026-2" in {x["id"] for x in back["findings"]} and back["cleared"] == []
+    actions = [h["action"] for h in client.get(f"/api/systems/{net.system['id']}").json()["history"]]
+    assert catalogs.CLEARED in actions and catalogs.REOPENED in actions
+
+
+def test_cleared_findings_follow_the_scope(client, net):
+    vulnfeeds.update()
+    _, found = view(client)
+    h = found["CVE-2026-2"]["hits"][0]
+    client.post("/api/vulnerabilities/cleared", json={"vuln": "CVE-2026-2", "reason": "geheimgrund", "hits": [{"kind": h["kind"], "name": h["name"], "version": h["version"], "system": net.system["id"]}]})
+    mark = view(client)[0]["cleared"][0]["id"]
+    other = next(s["id"] for s in client.get("/api/systems").json() if s["id"] != net.system["id"])
+    client.put("/api/access/people", json={"name": "dev", "role_id": "developer", "systems": [other]})
+    client.role, client.person = "user", "dev"
+    assert "geheimgrund" not in client.get("/api/vulnerabilities").text
+    assert client.delete(f"/api/vulnerabilities/cleared/{mark}").status_code in (403, 404)
+    client.role, client.person = "admin", "Test"
+    assert view(client)[0]["cleared"][0]["id"] == mark

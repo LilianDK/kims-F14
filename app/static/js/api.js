@@ -54,6 +54,8 @@ export const api = {
   refreshVulnerabilities: () => request("api/vulnerabilities/refresh", "POST"),
   addVulnerability: (entry) => request("api/vulnerabilities/manual", "POST", entry),
   removeVulnerability: (id) => request(`api/vulnerabilities/manual/${encodeURIComponent(id)}`, "DELETE"),
+  clearFindings: (mark) => request("api/vulnerabilities/cleared", "POST", mark),
+  reopenFinding: (id) => request(`api/vulnerabilities/cleared/${encodeURIComponent(id)}`, "DELETE"),
   exportVulnerabilities: (ids) => download("api/vulnerabilities/export", { ids }),
   async addSbom(s, file) {
     const r = await fetch(`${system(s.id)}/sboms/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: file });

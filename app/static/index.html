@@ -84,6 +84,22 @@
   </form>
 </dialog>
 
+<dialog id="vc-dialog" class="notes-dialog" aria-labelledby="vc-title">
+  <div class="notes-head">
+    <h2 id="vc-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <form id="vc-form" class="dialog-form">
+    <p class="hint">Für Fehlalarme, etwa wenn der Hersteller die Korrektur in eine ältere Version übernommen hat. Der Fund zählt dann nicht mehr mit, bleibt aber mit Begründung sichtbar. Die Kennzeichnung gilt nur für die gewählten Paketversionen.</p>
+    <p id="vc-warn" class="notice warn" hidden><strong>Diese Lücke wird laut CISA bereits ausgenutzt.</strong> Bitte besonders sorgfältig prüfen.</p>
+    <fieldset class="hit-set"><legend>Nicht betroffen</legend><div id="vc-hits" class="hit-list"></div></fieldset>
+    <label class="field">Begründung, am besten mit Quelle<textarea class="input" id="vc-reason" rows="4" maxlength="2000" required></textarea></label>
+    <div class="panel-foot"><span id="vc-msg" class="msg" role="status"></span><span class="spacer"></span>
+      <button class="ghost" type="button" data-close>Abbrechen</button>
+      <button class="primary" type="submit">Kennzeichnen</button></div>
+  </form>
+</dialog>
+
 <dialog id="ds-dialog" class="notes-dialog" aria-labelledby="ds-title">
   <div class="notes-head">
     <h2 id="ds-title"></h2>
@@ -305,6 +321,8 @@
       </div>
       <p id="v-more" class="hint"></p>
       <p id="v-empty" class="hint" hidden>Keine bekannte Lücke passt zu Suche und Filter. Was sich nicht prüfen ließ, steht unten.</p>
+      <details id="v-cleared" hidden><summary>Als nicht betroffen gekennzeichnet (<span id="v-cleared-count"></span>)</summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Nicht betroffen"><table class="vuln-table"><thead><tr><th>Lücke</th><th>Schwere</th><th>Paket und geprüfte Version</th><th>KI-Anwendung</th><th>Begründung</th><th><span class="visually-hidden">Aktion</span></th></tr></thead><tbody id="v-cleared-rows"></tbody></table></div></details>
       <section id="v-cert" hidden><h2>Hinweise von CERT-Bund zu Anwendungen ohne SBOM</h2>
         <p class="hint">Hier vergleicht KIMS nur den Namen des Produkts. Ob eure Version betroffen ist, steht im Hinweis selbst.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Hinweise von CERT-Bund"><table class="cert-table"><thead><tr><th>KI-Anwendung</th><th>Hinweis</th><th>Titel</th><th>Schwere</th><th>Aktualisiert</th></tr></thead><tbody id="v-cert-rows"></tbody></table></div></section>

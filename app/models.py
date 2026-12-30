@@ -81,6 +81,20 @@ class NewVulnerability(Strict):
     summary: str
 
 
+class FindingHit(Strict):
+    kind: str
+    name: str
+    version: str
+    system: str
+
+
+class ClearFindings(Strict):
+    """Funde einer Lücke als „nicht betroffen“ kennzeichnen"""
+    vuln: str
+    reason: str
+    hits: list[FindingHit]
+
+
 class TestResult(Strict):
     test: str               # Name der Teststufe, zum Beispiel Integrationstest
     state: str              # geplant, bestanden, nicht bestanden, nicht relevant

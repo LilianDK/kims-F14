@@ -12,7 +12,7 @@ import standardfeed
 import standards
 import vulnfeeds
 from access import Access
-from models import FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
+from models import ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
 from web import LoggedIn, editable, excel, visible
 
 api = APIRouter()
@@ -190,6 +190,23 @@ def add_vulnerability(body: NewVulnerability, user: LoggedIn):
 def delete_vulnerability(entry_id: str, user: LoggedIn):
     _vulns(user, edit=True)
     catalogs.delete_vulnerability(entry_id, user.name)
+    return _vuln_view(user)
+
+
+@api.post("/api/vulnerabilities/cleared", status_code=201)
+def clear_findings(body: ClearFindings, user: LoggedIn):
+    _vulns(user, edit=True)
+    for system_id in {h.system for h in body.hits}:
+        user.enter(system_id)
+    catalogs.clear_findings(body.vuln, [h.model_dump() for h in body.hits], body.reason, user.name)
+    return _vuln_view(user)
+
+
+@api.delete("/api/vulnerabilities/cleared/{mark_id}")
+def reopen_finding(mark_id: str, user: LoggedIn):
+    _vulns(user, edit=True)
+    user.enter(catalogs.cleared_system(mark_id))
+    catalogs.reopen_finding(mark_id, user.name)
     return _vuln_view(user)
 
 

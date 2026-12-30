@@ -180,7 +180,7 @@ def _risks(pdf: Sheet, user, system: dict, setup: dict) -> None:
                                                                 for i, c in checks.items()]], (36, 14, 36, 14))
 
 
-def _parts(pdf: Sheet, user, system: dict, found: list[dict] | None) -> None:
+def _parts(pdf: Sheet, user, system: dict, found: list[dict] | None, cleared: int) -> None:
     if not user.reads("area.sbom"):
         return
     pdf.head("Bestandteile (SBOM)")
@@ -192,7 +192,7 @@ def _parts(pdf: Sheet, user, system: dict, found: list[dict] | None) -> None:
     if found is not None:
         count, hot = Counter(f["severity"] for f in found), [f["id"] for f in found if f["exploited"]]
         pdf.text_("Bekannte Sicherheitslücken nach Schwere: " + (", ".join(f"{vulns.SEVERITIES[s]} {count[s]}" for s in vulns.SEVERITIES if count[s]) or "keine gefunden") + "."
-                  + (f" Davon bereits ausgenutzt: {', '.join(hot)}." if hot else "") + " Nicht alles ist prüfbar, Einzelheiten stehen in KIMS unter „Pakete“.")
+                  + (f" Davon bereits ausgenutzt: {', '.join(hot)}." if hot else "") + (f" Mit Begründung als nicht betroffen gekennzeichnet: {cleared}." if cleared else "") + " Nicht alles ist prüfbar, Einzelheiten stehen in KIMS unter „Pakete“.")
 
 
 def _trust(pdf: Sheet, user, system: dict) -> None:
@@ -204,7 +204,7 @@ def _trust(pdf: Sheet, user, system: dict) -> None:
         pdf.grid([["Wert", "Stufe"], *[[v["title"], export._level(system["vcio"]["values"][v["id"]]["level"])] for v in vcio.MODEL]], (70, 30))
 
 
-def excerpt(system: dict, user, setup: dict, found: list[dict] | None, app_version: str) -> bytes:
+def excerpt(system: dict, user, setup: dict, found: list[dict] | None, cleared: int, app_version: str) -> bytes:
     values, now = system["values"], datetime.now().astimezone()
     pdf = Sheet(f"{system['number']} {values['name']}", f"KIMS-F14 {app_version} · {system['number']} {values['name'][:60]} · Auszug vom {now:%d.%m.%Y, %H:%M} Uhr")
     pdf.text_(f"{system['number']} · Auszug aus dem KI-Managementsystem", 9, color=GREY, after=0.5)
@@ -216,7 +216,7 @@ def excerpt(system: dict, user, setup: dict, found: list[dict] | None, app_versi
     _criteria(pdf, user, system)
     _datasets(pdf, user, system)
     _risks(pdf, user, system, setup)
-    _parts(pdf, user, system, found)
+    _parts(pdf, user, system, found, cleared)
     _trust(pdf, user, system)
     pdf.ln(2)
     pdf.text_(f"Abgerufen von {user.name}, Rolle {user.role}. Der Auszug enthält nur, was diese Rolle lesen darf. Risikostufen sind eine Orientierung und keine Rechtsberatung.", 7, color=GREY)

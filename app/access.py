@@ -276,7 +276,8 @@ def _history(a: Access, entry: dict) -> dict | None:
     elif action.startswith("SBOM "):
         needed = ["area.sbom"]
     else:
-        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"], catalogs.STANDARDS_SAVED: ["area.standards"]}.get(action)
+        needed = {"Bewertung geändert": ["area.vcio"], "Risiken geändert": ["area.risks"], inventory.TESTS_TAKEN: ["field.tests"], catalogs.STANDARDS_SAVED: ["area.standards"],
+                  catalogs.CLEARED: ["area.sbom", "area.vulns"], catalogs.REOPENED: ["area.sbom", "area.vulns"]}.get(action)
     return entry if needed and all(a.reads(k) for k in needed) else None
 
 
@@ -344,7 +345,9 @@ def vulnerabilities(a: Access, found: dict) -> dict:
         hits = [{**h, "systems": ids} for h in f["hits"] if (ids := mine(h["systems"]))]
         if hits:
             findings.append({**f, "hits": hits})
-    return {"findings": findings, **{k: {i: found[k][i] for i in mine(found[k])} for k in ("unchecked", "checked", "notices")}}
+    named = a.reads("area.history")
+    marks = [{**m, "user": m["user"] if named else ""} for m in found["cleared"] if mine([m["system_id"]])]
+    return {"findings": findings, "cleared": marks, **{k: {i: found[k][i] for i in mine(found[k])} for k in ("unchecked", "checked", "notices")}}
 
 
 # ---------- Verwaltung ----------

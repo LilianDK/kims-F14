@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.13.0
+
+- Sicherheitslücken lassen sich als „nicht betroffen“ kennzeichnen, mit Begründung, je Paketversion und Anwendung. Solche Funde zählen nicht mehr mit, bleiben aber sichtbar, auch in Excel und PDF
+- Jede Kennzeichnung steht im Verlauf und lässt sich zurücknehmen. Nach einem Update des Pakets gilt sie nicht mehr
+
 ## 0.12.3
 
 - Neue Paketlisten von docsi-F14, emunutes-F14, quackflow-F14 und firefly-ARC nach dem Beheben der Sicherheitslücken

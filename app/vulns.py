@@ -29,6 +29,9 @@ TABLES = """
     CREATE TABLE IF NOT EXISTS vuln_manual (
         id TEXT PRIMARY KEY, cve TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, since TEXT NOT NULL, fixed TEXT NOT NULL,
         severity TEXT NOT NULL, summary TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS vuln_cleared (
+        id TEXT PRIMARY KEY, system_id TEXT NOT NULL REFERENCES systems (id) ON DELETE CASCADE, vuln TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
+        version TEXT NOT NULL, reason TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, UNIQUE (system_id, vuln, kind, name, version));
 """
 
 
@@ -226,6 +229,28 @@ def notices(db) -> dict[str, list[dict]]:
             if len(name) > 1 and any(_within(p, name) or _within(name, p) for p in products):
                 result.setdefault(system_id, []).append({k: a[k] for k in ("id", "title", "severity", "url", "updated")})
     return {i: sorted(found, key=lambda a: a["updated"], reverse=True) for i, found in result.items()}
+
+
+def cleared(db) -> dict[tuple, dict]:
+    """Als „nicht betroffen“ gekennzeichnete Funde: (Lücke, Art, Paket, Version, Anwendung). Eine neue Paketversion trifft die Kennzeichnung nicht mehr."""
+    return {(r["vuln"], r["kind"], r["name"], r["version"], r["system_id"]): dict(r) for r in db.execute("SELECT * FROM vuln_cleared ORDER BY at DESC")}
+
+
+def split(found: dict, marks: dict[tuple, dict]) -> dict:
+    """Gekennzeichnete Funde aus „findings“ in eine eigene Liste „cleared“ verschieben. So zählen Tabelle, Graph, PDF und Excel nur offene."""
+    if not marks:
+        return {**found, "cleared": []}
+    findings, done = [], []
+    for f in found["findings"]:
+        hits = []
+        for h in f["hits"]:
+            key = (f["id"], h["kind"], h["name"], h["version"])
+            done += [{"severity": f["severity"], "score": f["score"], "exploited": f["exploited"], **marks[(*key, i)]} for i in h["systems"] if (*key, i) in marks]
+            if rest := [i for i in h["systems"] if (*key, i) not in marks]:
+                hits.append({**h, "systems": rest})
+        if hits:
+            findings.append({**f, "hits": hits})
+    return {**found, "findings": findings, "cleared": done}
 
 
 _cache: tuple = (None, None)

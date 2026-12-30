@@ -5,8 +5,8 @@ import { edits, fieldOf, nameOf, reads, state } from "./state.js";
 
 const MAX_ROWS = 200, OLD_AFTER = 3 * 24 * 3600 * 1000;        // ab drei Tagen gelten die Listen als veraltet
 const HIGH = ["critical", "high"];
-const none = { findings: [], feeds: [], unchecked: {}, checked: {}, notices: {}, manual: [], auto: false, running: false, step: "" };
-let data = none, byPackage = new Map(), shownIds = [], changed = () => {}, timer = 0;
+const none = { findings: [], feeds: [], unchecked: {}, checked: {}, notices: {}, manual: [], cleared: [], auto: false, running: false, step: "" };
+let data = none, byPackage = new Map(), shownIds = [], changed = () => {}, timer = 0, clearing = null;
 
 export const mayVulns = () => reads("area.vulns") && reads("area.sbom");
 export const severity = (f) => `<span class="severity severity-${esc(f.severity)}">${esc(state.schema.severities[f.severity])}${f.score == null ? "" : ` ${String(f.score.toFixed(1)).replace(".", ",")}`}</span>`;
@@ -54,7 +54,7 @@ const certHtml = (list) => (list.length ? `<span class="sub">CERT-Bund: ${list.s
 const row = (f) => { const ids = systemsOf(f); return `<tr><td>${idHtml(f)}${f.manual.length ? '<span class="sub">von Hand erfasst</span>' : ""}</td>
   <td>${severity(f)} ${exploitedHtml(f)}</td><td>${hitsHtml(f)}<span class="sub clamp" title="${esc(f.summary)}">${esc(f.summary)}</span>${certHtml(f.cert)}</td><td>${fixedHtml(f)}</td>
   <td>${ids.map((id) => `<a href="#${esc(id)}">${esc(nameOf(id))}</a>`).join(", ")}</td><td>${esc(departments(ids))}</td>
-  <td><button type="button" class="secondary nowrap" data-graph="${esc(f.id)}">Im Graph<span class="visually-hidden">: ${esc(f.id)}</span></button></td></tr>`; };
+  <td><button type="button" class="secondary nowrap" data-graph="${esc(f.id)}">Im Graph<span class="visually-hidden">: ${esc(f.id)}</span></button>${edits("area.vulns") ? `<button type="button" class="ghost nowrap" data-clear="${esc(f.id)}">Nicht betroffen …<span class="visually-hidden">: ${esc(f.id)}</span></button>` : ""}</td></tr>`; };
 
 /** Wie alt die Listen sind. Veraltete oder fehlende Daten müssen auffallen, sonst wirkt „keine Lücke“ sicherer, als es ist. */
 function renderState() {
@@ -73,6 +73,11 @@ function renderState() {
   const noticed = Object.entries(data.notices);
   $("v-cert").hidden = !noticed.length;
   $("v-cert-rows").innerHTML = noticed.flatMap(([id, list]) => list.map((a) => `<tr><td><a href="#${esc(id)}">${esc(nameOf(id))}</a></td><td>${certLink(a)}</td><td>${esc(a.title)}</td><td>${severity({ severity: a.severity })}</td><td>${esc(a.updated.split("-").reverse().join("."))}</td></tr>`)).join("");
+  $("v-cleared").hidden = !data.cleared.length;
+  $("v-cleared-count").textContent = data.cleared.length;
+  $("v-cleared-rows").innerHTML = data.cleared.map((m) => `<tr><td>${idHtml({ id: m.vuln })}</td><td>${severity(m)} ${exploitedHtml(m)}</td><td><strong>${esc(m.name)}</strong> <span class="mono">${esc(m.version)}</span></td>
+    <td><a href="#${esc(m.system_id)}">${esc(nameOf(m.system_id))}</a></td><td>${esc(m.reason)}<span class="sub">${esc([m.user, moment(m.at)].filter(Boolean).join(", "))}</span></td>
+    <td>${edits("area.vulns") ? `<button type="button" class="ghost nowrap" data-reopen="${esc(m.id)}">Zurücknehmen<span class="visually-hidden">: ${esc(m.vuln)}, ${esc(m.name)}, ${esc(nameOf(m.system_id))}</span></button>` : ""}</td></tr>`).join("");
   $("v-refresh").disabled = data.running;
   $("v-manual").innerHTML = data.manual.map((m) => `<li><strong>${esc(m.cve)}</strong>: ${esc(m.name)} <span class="sub">${esc(m.user)}, ${esc(moment(m.at))}</span> <button type="button" class="ghost" data-drop="${esc(m.id)}">Entfernen<span class="visually-hidden">: ${esc(m.cve)}</span></button></li>`).join("");
 }
@@ -93,6 +98,18 @@ export function renderVulns(words, kind, app) {
   return found.length;
 }
 
+/** Auswahl der Funde, die nicht betroffen sind. Bei nur einem ist er schon gewählt. */
+function openClear(id) {
+  const f = findingOf(id), all = f.hits.flatMap((h) => h.systems.map((system) => ({ kind: h.kind, name: h.name, version: h.version, system })));
+  clearing = { id, all };
+  $("vc-title").textContent = `${id}: nicht betroffen`;
+  $("vc-hits").innerHTML = all.map((h, i) => `<label><input type="checkbox" value="${i}" ${all.length === 1 ? "checked" : ""}> ${esc(nameOf(h.system))}: ${esc(h.name)} <span class="mono">${esc(h.version || "ohne Version")}</span></label>`).join("");
+  $("vc-warn").hidden = !f.exploited;
+  $("vc-form").reset();
+  $("vc-msg").textContent = "";
+  $("vc-dialog").showModal();
+}
+
 export function initVulns(onChange, showInGraph) {
   changed = onChange;
   $("v-kind").innerHTML = Object.entries(state.schema.package_kinds).map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
@@ -100,7 +117,17 @@ export function initVulns(onChange, showInGraph) {
   $("v-refresh").hidden = $("v-add").hidden = !edits("area.vulns");
   const run = async (action, into = "v-msg") => { $(into).textContent = ""; try { await action(); return true; } catch (err) { $(into).innerHTML = errorHtml(err.message); return false; } };
   $("v-level").addEventListener("input", onChange);
-  $("v-rows").addEventListener("click", (e) => { const id = e.target.closest("[data-graph]")?.dataset.graph; if (id) showInGraph(id); });
+  $("v-rows").addEventListener("click", (e) => { const id = e.target.closest("[data-graph]")?.dataset.graph; if (id) showInGraph(id); const mark = e.target.closest("[data-clear]")?.dataset.clear; if (mark) openClear(mark); });
+  $("vc-dialog").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => $("vc-dialog").close()));
+  $("vc-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const hits = [...$("vc-hits").querySelectorAll(":checked")].map((c) => clearing.all[c.value]);
+    if (await run(async () => accept(await api.clearFindings({ vuln: clearing.id, reason: $("vc-reason").value, hits })), "vc-msg")) { $("vc-dialog").close(); onChange(); $("v-cleared").open = true; $("v-cleared").querySelector("summary").focus(); }
+  });
+  $("v-cleared-rows").addEventListener("click", async (e) => {
+    const id = e.target.closest("[data-reopen]")?.dataset.reopen;
+    if (id && await run(async () => accept(await api.reopenFinding(id)))) { onChange(); $("v-level").focus(); }
+  });
   $("v-export").addEventListener("click", () => run(() => api.exportVulnerabilities(shownIds)));
   $("v-refresh").addEventListener("click", () => run(async () => { await api.refreshVulnerabilities(); await new Promise((done) => setTimeout(done, 1500)); await loadVulns(); onChange(); }));
   $("v-add").addEventListener("click", () => { $("v-form").reset(); $("v-form-msg").textContent = ""; $("v-dialog").showModal(); });

@@ -11,6 +11,8 @@ import store
 import vulns
 
 STANDARDS_SAVED = "Vorgaben geändert"
+CLEARED, REOPENED = "Lücke als nicht betroffen gekennzeichnet", "Kennzeichnung „nicht betroffen“ zurückgenommen"
+MAX_REASON = 2000
 
 
 # ---------- Prompt ----------
@@ -121,7 +123,7 @@ def vulnerabilities() -> dict:
     with store.reading() as db:
         needed, known = vulns.wanted(db), vulns.feeds(db)
         feeds = [{"id": f, "label": label, **{k: known.get(f, {}).get(k, "") for k in ("data_at", "checked_at", "error")}} for f, label in vulns.LABELS.items() if f in needed]
-        return {"result": {**vulns.result(db), "notices": vulns.notices(db)}, "feeds": feeds, "manual": [dict(r) for r in db.execute("SELECT * FROM vuln_manual ORDER BY at DESC")]}
+        return {"result": {**vulns.split(vulns.result(db), vulns.cleared(db)), "notices": vulns.notices(db)}, "feeds": feeds, "manual": [dict(r) for r in db.execute("SELECT * FROM vuln_manual ORDER BY at DESC")]}
 
 
 def add_vulnerability(entry: dict, user: str) -> None:
@@ -138,6 +140,40 @@ def delete_vulnerability(entry_id: str, user: str) -> None:
             raise store.NotFound("Diesen Eintrag gibt es nicht.")
         db.execute("DELETE FROM vuln_manual WHERE id = ?", (entry_id,))
         store.log_catalog(db, user, f"Lücke {row['cve']} entfernt: {row['name']}")
+
+
+def clear_findings(vuln: str, hits: list[dict], reason: str, user: str) -> None:
+    """Funde einer Lücke als „nicht betroffen“ kennzeichnen, je Paketversion und Anwendung. Alles oder nichts."""
+    reason = reason.strip()
+    if not reason or len(reason) > MAX_REASON:
+        raise store.Invalid(f"Bitte eine Begründung mit höchstens {MAX_REASON} Zeichen eintragen.")
+    if not hits:
+        raise store.Invalid("Bitte mindestens einen Fund auswählen.")
+    with store.writing() as db:
+        found = vulns.split(vulns.result(db), vulns.cleared(db))["findings"]
+        open_ = {(h["kind"], h["name"], h["version"], i) for f in found if f["id"] == vuln for h in f["hits"] for i in h["systems"]}
+        for kind, name, version, system_id in dict.fromkeys((h["kind"], h["name"], h["version"], h["system"]) for h in hits):
+            if (kind, name, version, system_id) not in open_:
+                raise store.Conflict("Diesen Fund gibt es nicht mehr oder er ist schon gekennzeichnet. Bitte die Seite neu laden.")
+            db.execute("INSERT INTO vuln_cleared VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (uuid.uuid4().hex, system_id, vuln, kind, name, version, reason, user, store.now()))
+            store.log(db, system_id, user, CLEARED, f"{vuln}, {name} {version}: {reason}")
+
+
+def cleared_system(mark_id: str) -> str:
+    """Anwendung, zu der eine Kennzeichnung gehört"""
+    with store.reading() as db:
+        row = db.execute("SELECT system_id FROM vuln_cleared WHERE id = ?", (mark_id,)).fetchone()
+    if not row:
+        raise store.NotFound("Diese Kennzeichnung gibt es nicht.")
+    return row["system_id"]
+
+
+def reopen_finding(mark_id: str, user: str) -> None:
+    with store.writing() as db:
+        row = db.execute("DELETE FROM vuln_cleared WHERE id = ? RETURNING *", (mark_id,)).fetchone()
+        if not row:
+            raise store.NotFound("Diese Kennzeichnung gibt es nicht.")
+        store.log(db, row["system_id"], user, REOPENED, f"{row['vuln']}, {row['name']} {row['version']}")
 
 
 # ---------- Risikokatalog ----------

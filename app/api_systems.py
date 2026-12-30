@@ -225,7 +225,9 @@ def export_system(system_id: str, user: LoggedIn):
 @api.get("/api/systems/{system_id}/pdf")
 def export_pdf(system_id: str, user: LoggedIn):
     system, name = _export_view(system_id, user)
-    found = None
+    found, cleared = None, 0
     if user.reads("area.sbom") and user.reads("area.vulns") and any(f["checked_at"] for f in catalogs.vulnerabilities()["feeds"]):
-        found = [f for f in access.vulnerabilities(user, catalogs.vulnerabilities()["result"])["findings"] if any(system_id in h["systems"] for h in f["hits"])]
-    return download(pdf.excerpt(system, user, catalogs.risk_setup(), found, VERSION), "application/pdf", f"{name}.pdf")
+        known = access.vulnerabilities(user, catalogs.vulnerabilities()["result"])
+        found = [f for f in known["findings"] if any(system_id in h["systems"] for h in f["hits"])]
+        cleared = len({m["vuln"] for m in known["cleared"] if m["system_id"] == system_id})
+    return download(pdf.excerpt(system, user, catalogs.risk_setup(), found, cleared, VERSION), "application/pdf", f"{name}.pdf")
