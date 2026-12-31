@@ -8,6 +8,8 @@ import json
 import re
 import uuid
 
+import store
+
 # Datenprofil mit 18 Attributen (Vorlage von Lilian), gilt für jeden Datensatz. Die Kennungen sind unverändert, sie sind auch der
 # Inhalt der späteren Schnittstelle zum Datenmanagement. (Kennung, Bezeichnung, Ausfüllhilfe, lang)
 PROFILE = [{"key": key, "number": n, "label": label, "hint": hint, "long": long} for n, (key, label, hint, long) in enumerate([
@@ -87,7 +89,15 @@ def number(row) -> str:
 
 def of_system(db, system_id: str) -> list[dict]:
     """Testdatensätze, jeder direkt gefolgt von seinem Validierungs- und Trainingsdatensatz."""
-    rows = [view(r) for r in db.execute("SELECT * FROM datasets WHERE system_id = ? ORDER BY number", (system_id,))]
+    return _paired([view(r) for r in db.execute("SELECT * FROM datasets WHERE system_id = ? ORDER BY number", (system_id,))])
+
+
+def by_system(db) -> dict[str, list[dict]]:
+    """Wie of_system(), für alle Anwendungen auf einmal"""
+    return {i: _paired(found) for i, found in store.grouped(db.execute("SELECT * FROM datasets ORDER BY number"), view).items()}
+
+
+def _paired(rows: list[dict]) -> list[dict]:
     order = list(ROLES)
     return [r for test in rows if test["role"] == "test"
             for r in sorted((x for x in rows if test["id"] in (x["id"], x["test_id"])), key=lambda x: order.index(x["role"]))]

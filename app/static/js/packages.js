@@ -1,7 +1,7 @@
 // Paketansicht: welche Pakete aus den SBOMs stecken in wie vielen KI-Anwendungen
 import { $, errorHtml, esc, settings } from "./dom.js";
 import { api } from "./api.js";
-import { bought, edits, state } from "./state.js";
+import { bought, edits, nameOf, some, state } from "./state.js";
 import { drawGraph, initGraph } from "./graph.js";
 import { exploitedHtml, findingOf, idHtml, initVulns, loadVulns, mayVulns, renderVulns, severity, vulnsOf } from "./vulns.js";
 import { tr, word } from "./lang.js";
@@ -10,19 +10,19 @@ const MAX_ROWS = 300;
 let packages = [], focus = "";      // focus: Kennung der Lücke, die der Graph gerade zeigt
 const open = new Set();
 const id = (p) => `${p.kind}/${p.name}`;
-const appName = (s) => state.systems.find((x) => x.id === s)?.values.name ?? "";
-const appsOf = (p) => state.systems.filter((s) => Object.values(p.versions).some((ids) => ids.includes(s.id)));
+const appName = nameOf;
+const appsOf = (p) => [...new Set(Object.values(p.versions).flat())];
 const link = (s) => `<a href="#${esc(s)}">${esc(appName(s))}</a>`;
 const byVersion = (a, b) => b[0].localeCompare(a[0], undefined, { numeric: true });
 
 /** Versionen eines Pakets und die Anwendungen dazu */
 export const versionList = (p) => `<dl>${Object.entries(p.versions).sort(byVersion).map(([version, ids]) =>
-    `<div><dt class="mono">${esc(version || tr("ohne Version", "no version"))}</dt><dd>${ids.map(link).join(", ")}</dd></div>`).join("")}</dl>
+    `<div><dt class="mono">${esc(version || tr("ohne Version", "no version"))}</dt><dd>${some(ids, link)}</dd></div>`).join("")}</dl>
     ${p.license ? `<span class="sub">${tr(`Lizenz: ${esc(p.license)}`, `Licence: ${esc(p.license)}`)}</span>` : ""}`;
 const versions = (p) => `<tr class="versions"><td colspan="5">${versionList(p)}</td></tr>`;
 
 function row(p) {
-  const all = Object.keys(p.versions).sort((a, b) => byVersion([a], [b])), names = appsOf(p).map((s) => s.values.name).join(", ");
+  const all = Object.keys(p.versions).sort((a, b) => byVersion([a], [b])), names = some(appsOf(p), appName);
   return `<tr data-package="${esc(id(p))}"><td><button type="button" class="line expand" aria-expanded="${open.has(id(p))}" title="${esc(p.name)}">${esc(p.name)}</button></td>
     <td class="nowrap">${esc(state.schema.package_kinds[p.kind])}</td><td class="number"><strong>${p.systems}</strong></td>
     <td><div class="line" title="${esc(names)}">${esc(names)}</div></td>
@@ -75,9 +75,9 @@ function render() {
 
 /** Was die SBOMs nicht abdecken: Fehlt eine Anwendung in einer Zeile, heißt das nicht immer, dass sie nicht betroffen ist. */
 function renderGaps() {
-  const has = (s, ...kinds) => packages.some((p) => kinds.includes(p.kind) && Object.values(p.versions).some((ids) => ids.includes(s.id)));
-  const names = (list) => list.map((s) => s.values.name).join(", ");
-  const none = state.systems.filter((s) => !s.packages && !bought(s)), closed = state.systems.filter((s) => !s.packages && bought(s)), partial = state.systems.filter((s) => s.packages && !has(s, "deb", "apk", "rpm"));
+  const covered = new Set(packages.filter((p) => ["deb", "apk", "rpm"].includes(p.kind)).flatMap(appsOf));
+  const names = (list) => some(list, (s) => s.values.name);
+  const none = state.systems.filter((s) => !s.packages && !bought(s)), closed = state.systems.filter((s) => !s.packages && bought(s)), partial = state.systems.filter((s) => s.packages && !covered.has(s.id));
   $("p-gaps").hidden = !none.length && !closed.length && !partial.length;
   $("p-gaps").innerHTML = [none.length && `<strong>${tr("Ohne SBOM:", "Without SBOM:")}</strong> ${esc(names(none))}.`,
     closed.length && `<strong>SBOM ${esc(state.schema.not_supplied)}:</strong> ${esc(names(closed))}.`,

@@ -6,6 +6,8 @@ Eine Anwendung kann mehrere SBOMs haben (zum Beispiel je Dienst eine). Gleicher 
 import json
 from urllib.parse import parse_qs, unquote
 
+import store
+
 MAX_BYTES = 30 * 1024 * 1024
 MAX_COMPONENTS = 50_000
 KINDS = {"pypi": "Python", "npm": "JavaScript", "deb": "Debian/Ubuntu", "apk": "Alpine", "rpm": "Red Hat", "golang": "Go",
@@ -126,11 +128,16 @@ def _insert(db, sbom_id: str, components) -> None:
     db.executemany("INSERT INTO components VALUES (?, ?, ?, ?, ?, ?, ?)", [(sbom_id, *c, *[""] * (6 - len(c))) for c in components])
 
 
-def of_system(db, system_id: str) -> list[dict]:
-    rows = db.execute("""SELECT s.id, s.name, s.format, s.created, s.note, s.user, s.at, COUNT(*) AS components,
+def by_system(db, system_id: str = "") -> dict[str, list[dict]]:
+    """SBOMs je Anwendung, von allen oder nur von einer"""
+    rows = db.execute(f"""SELECT s.system_id, s.id, s.name, s.format, s.created, s.note, s.user, s.at, COUNT(*) AS components,
                          GROUP_CONCAT(DISTINCT c.kind) AS kinds FROM sboms s JOIN components c ON c.sbom_id = s.id
-                         WHERE s.system_id = ? GROUP BY s.id ORDER BY s.name""", (system_id,))
-    return [{**dict(r), "kinds": [k for k in KINDS if k in r["kinds"].split(",")]} for r in rows]
+                         {"WHERE s.system_id = ?" if system_id else ""} GROUP BY s.id ORDER BY s.name""", (system_id,) if system_id else ())
+    return store.grouped(rows, lambda r: {**{k: r[k] for k in r.keys() if k != "system_id"}, "kinds": [k for k in KINDS if k in r["kinds"].split(",")]})
+
+
+def of_system(db, system_id: str) -> list[dict]:
+    return by_system(db, system_id).get(system_id, [])
 
 
 def package_counts(db, system_id: str = "") -> dict[str, int]:
@@ -139,8 +146,23 @@ def package_counts(db, system_id: str = "") -> dict[str, int]:
                               JOIN components c ON c.sbom_id = s.id {'WHERE s.system_id = ?' if system_id else ''}) GROUP BY system_id""", (system_id,) if system_id else ()).fetchall())
 
 
+def stamp(db) -> str:
+    """Ändert sich, sobald eine SBOM dazukommt, ersetzt wird oder wegfällt"""
+    return db.execute("PRAGMA database_list").fetchone()["file"] + "".join(r[0] for r in db.execute("SELECT id FROM sboms ORDER BY id"))
+
+
+_packages: tuple = ("", [])
+
+
 def packages(db) -> list[dict]:
-    """Alle Pakete mit ihren Versionen und den Anwendungen, die sie enthalten. Meistgenutzte zuerst."""
+    """Alle Pakete mit ihren Versionen und den Anwendungen, die sie enthalten. Meistgenutzte zuerst. Bleibt im Speicher, bis sich eine SBOM ändert: nur lesen."""
+    global _packages
+    if _packages[0] != (now := stamp(db)):
+        _packages = (now, _read_packages(db))
+    return _packages[1]
+
+
+def _read_packages(db) -> list[dict]:
     result: dict[tuple, dict] = {}
     for r in db.execute("""SELECT c.kind, c.name, c.version, s.system_id, MAX(c.license) AS license FROM components c JOIN sboms s ON s.id = c.sbom_id
                            GROUP BY c.kind, c.name, c.version, s.system_id"""):

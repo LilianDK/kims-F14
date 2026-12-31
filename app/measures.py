@@ -59,6 +59,11 @@ def of_system(db, system_id: str) -> list[dict]:
     return [_view(r) for r in db.execute("SELECT * FROM measures WHERE system_id = ? ORDER BY number", (system_id,))]
 
 
+def by_system(db) -> dict[str, list[dict]]:
+    """Wie of_system(), für alle Anwendungen auf einmal"""
+    return store.grouped(db.execute("SELECT * FROM measures ORDER BY number"), _view)
+
+
 def find(db, system_id: str, measure_id: str) -> dict:
     row = db.execute("SELECT * FROM measures WHERE id = ? AND system_id = ?", (measure_id, system_id)).fetchone()
     if not row:

@@ -1,11 +1,12 @@
 """Der Graph zur Ontologie und ein fester Katalog von Abfragen, aus dem der Chat auswählt.
 
-Der Graph entsteht je Anfrage im Speicher aus Daten, die access.py schon auf die Rechte der Person gekürzt hat. Was sie nicht sehen darf, ist
-also gar nicht erst drin, und es gibt keinen zweiten Bestand, der veralten kann. Zählen, Filtern und Auswirkungen rechnet dieser Teil, nie
+Der Graph entsteht im Speicher aus Daten, die access.py schon auf die Rechte der Person gekürzt hat. Was sie nicht sehen darf, ist
+also gar nicht erst drin. Er bleibt nur, bis jemand etwas speichert, und kann deshalb nicht veralten. Zählen, Filtern und Auswirkungen rechnet dieser Teil, nie
 das Sprachmodell. Pakete, Datensätze und Einträge im Datenkatalog haben als Knoten dieselben Kennungen wie die Ursachen in causes.py.
 """
 import asyncio
 import difflib
+import json
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -22,7 +23,7 @@ import standards
 import store
 import textsearch
 import vulns
-from lang import ENGLISH, tr, word
+from lang import ENGLISH, current, tr, word
 from models import Filter, Query
 from web import detailed
 
@@ -613,6 +614,19 @@ def about(art: str) -> tuple[str, str, str, str, dict]:
 GRADES = {("risiken", "stufe"): dict(risks.LEVELS), ("luecken", "stufe"): {**vulns.SEVERITIES, "ausgenutzt": "ausgenutzt"}, ("massnahmen", "stand"): measures.STATES}
 
 
+def _key(user: access.Access) -> tuple:
+    """Wer dieselben Rechte an denselben Anwendungen hat, sieht denselben Graphen. Die Namen darin hängen von der Sprache ab."""
+    return current(), user.role_id, user.role, json.dumps(user.rights, sort_keys=True), user.scope, user.own
+
+
+_kept = store.Kept(Graph, most=2)
+
+
+def of(user: access.Access) -> Graph:
+    """Der Graph dieser Person. Bleibt im Speicher, bis jemand etwas speichert: nur lesen."""
+    return _kept(_key(user), user)
+
+
 def _tidy(q: Query) -> tuple[Query, list[str]]:
     """Zusätze an die richtige Stelle bringen und prüfen. Dazu die, mit denen diese Abfrage nichts anfangen kann: Die Antwort nennt sie."""
     change, ignored = {"filter": []}, []
@@ -648,7 +662,7 @@ def may(user: access.Access, art: str) -> bool:
 
 async def run(user: access.Access, q: Query) -> Result:
     q, ignored = _tidy(q)
-    g = await asyncio.to_thread(Graph, user)
+    g = await asyncio.to_thread(of, user)
     if q.art == "suche" and len(named := g.find(q.thema, ("system",))) == 1:           # „Was ist docsi?“ meint die Anwendung, keine Textstelle
         q = q.model_copy(update={"art": "steckbrief", "thema": named[0].id})
     if q.art == "suche":
@@ -678,7 +692,7 @@ async def run(user: access.Access, q: Query) -> Result:
 # ---------- Bild des Graphen ----------
 def overview(user: access.Access) -> dict:
     """Wie viele Knoten und Beziehungen der Graph für diese Person hat"""
-    g = Graph(user)
+    g = of(user)
     kinds, links = Counter(n.kind for n in g.nodes.values()), Counter()
     for (a, relation), found in g.edges.items():
         if not relation.startswith("^"):
@@ -690,7 +704,7 @@ def overview(user: access.Access) -> dict:
 
 
 def search_nodes(user: access.Access, text: str) -> list[dict]:
-    g = Graph(user)
+    g = of(user)
     wanted = " ".join(text.casefold().split())
     hits = [n for n in g.nodes.values() if wanted and any(wanted in name for name in n.names)]
     order = list(KINDS)
@@ -700,7 +714,7 @@ def search_nodes(user: access.Access, text: str) -> list[dict]:
 
 def neighbours(user: access.Access, node_id: str) -> dict:
     """Ein Knoten mit seinen Nachbarn, nach Beziehung gruppiert. out: Die Beziehung geht vom Knoten aus."""
-    g = Graph(user)
+    g = of(user)
     node = g.nodes.get(node_id)
     if not node:
         raise store.NotFound(tr("Diesen Eintrag gibt es im Graphen nicht, oder du darfst ihn nicht sehen.", "This entry is not in the graph, or you may not see it."))

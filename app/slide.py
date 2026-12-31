@@ -115,13 +115,16 @@ def stored(db, system_id: str) -> tuple[int, dict]:
     return (row["revision"], json.loads(row["data"])) if row else (0, {})
 
 
+def all_stored(db) -> dict[str, tuple[int, dict]]:
+    return {r["system_id"]: (r["revision"], json.loads(r["data"])) for r in db.execute("SELECT system_id, revision, data FROM slides")}
+
+
 def store_parts(db, system_id: str, revision: int, data: dict) -> None:
     db.execute("INSERT OR REPLACE INTO slides VALUES (?, ?, ?)", (system_id, revision + 1, json.dumps(data, ensure_ascii=False)))
 
 
-def view(db, system_id: str, values: dict) -> dict:
+def view(revision: int, own: dict, values: dict) -> dict:
     """Alle Teile mit Text, Herkunft und den Feldern, aus denen sie kommen. used: Der Text beruht auf diesem Feld."""
-    revision, own = stored(db, system_id)
     names, parts, shown = _fields(), [], texts.show(values)
     for p in BY_KEY.values():
         entry, text = own.get(p["key"]), automatic(p, shown)

@@ -2,6 +2,8 @@
 import re
 import uuid
 
+import store
+
 KINDS = {"image": "Bild", "file": "Datei", "link": "Link"}
 MAX_ITEMS, MAX_IMAGE, MAX_FILE, MAX_TITLE, MAX_ALT = 40, 8 * 1024 * 1024, 25 * 1024 * 1024, 120, 500
 ZIP = b"PK\x03\x04"
@@ -21,8 +23,16 @@ TABLE = """
 """
 
 
+FIELDS = "id, kind, title, alt, name, size, url, user, at"
+
+
 def of_system(db, system_id: str) -> list[dict]:
-    return [dict(r) for r in db.execute("SELECT id, kind, title, alt, name, size, url, user, at FROM materials WHERE system_id = ? ORDER BY position", (system_id,))]
+    return [dict(r) for r in db.execute(f"SELECT {FIELDS} FROM materials WHERE system_id = ? ORDER BY position", (system_id,))]
+
+
+def by_system(db) -> dict[str, list[dict]]:
+    """Wie of_system(), für alle Anwendungen auf einmal"""
+    return store.grouped(db.execute(f"SELECT system_id, {FIELDS} FROM materials ORDER BY position"), lambda r: {k: r[k] for k in FIELDS.split(", ")})
 
 
 def find(db, system_id: str, material_id: str) -> dict | None:

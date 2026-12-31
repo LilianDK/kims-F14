@@ -1,7 +1,7 @@
 // Listenansicht: alle KI-Anwendungen mit den Feldern des Factsheets als Spalten
 import { plant } from "./blossom.js";
 import { $, esc, moment, riskTag } from "./dom.js";
-import { classified, empty, fieldOf, missing, reads, resultLabel, resultOf, results, shown, state, testsOf } from "./state.js";
+import { classified, empty, fieldOf, missing, reads, resultLabel, resultOf, results, shown, some, state, testsOf } from "./state.js";
 import { tr, word } from "./lang.js";
 
 const docsiLink = (s) => (s.values.docsi
@@ -49,6 +49,13 @@ const sortable = (key, label, attributes) => {
 };
 
 /** Einträge, die nach einer Zählweise mitzählen (Zählweisen: app/schema.py) */
+const PAGE = 100;            // so viele Zeilen auf einmal, tausende auf einer Seite bremsen den Browser
+let page = 0, waiting = 0, texts = new WeakMap();      // texts: durchsuchbarer Text je Eintrag, ein geänderter Eintrag ist ein neues Objekt
+const textOf = (s) => {
+  if (!texts.has(s)) texts.set(s, [s.number, ...[...state.schema.fields, ...state.schema.criteria_fields].map((f) => shown(f, s.values[f.key]))].join(" ").toLowerCase());
+  return texts.get(s);
+};
+const order = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
 const counted = ({ where }) => state.systems.filter((s) => Object.entries(where).every(([key, value]) => value.includes(s.values[key])));
 
 function renderCountings() {
@@ -68,22 +75,27 @@ function renderStats(systems) {
 }
 
 export function renderList() {
-  const systems = counted(state.schema.countings.find((c) => c.id === counting)), left = state.systems.filter((s) => !systems.includes(s));
+  const systems = counted(state.schema.countings.find((c) => c.id === counting)), inside = new Set(systems), left = state.systems.filter((s) => !inside.has(s));
   if (classified()) { renderCountings(); renderStats(systems); }
-  $("counting-note").textContent = left.length ? tr(`Nicht mitgezählt: ${left.map((s) => s.values.name).join(", ")}`, `Not counted: ${left.map((s) => s.values.name).join(", ")}`) : "";
+  $("counting-note").textContent = left.length ? `${tr("Nicht mitgezählt:", "Not counted:")} ${some(left, (s) => s.values.name, 20)}` : "";
   const words = $("search").value.trim().toLowerCase(), risk = $("filter-risk").value, review = $("filter-review").value, sourcing = $("filter-sourcing").value;
   const own = [...$("filter-own").querySelectorAll("select")].filter((x) => x.value).map((x) => [x.dataset.field, x.value]);
   const rows = systems.filter((s) =>
     (!risk || resultOf(s) === risk) && (!sourcing || s.values.sourcing === sourcing) && (!review || (review === "geprueft") === s.reviewed)
     && own.every(([key, wanted]) => (s.values[key] || OPEN).split(",").includes(wanted))
-    && (!words || [s.number, ...[...state.schema.fields, ...state.schema.criteria_fields].map((f) => shown(f, s.values[f.key]))].join(" ").toLowerCase().includes(words)));
-  const value = sortValue(sort.key);
-  rows.sort((a, b) => !value(a) - !value(b) || (value(a) ?? "").localeCompare(value(b) ?? "", "de", { numeric: true, sensitivity: "base" }) * (sort.down ? -1 : 1));      // Leeres immer unten
+    && (!words || textOf(s).includes(words)));
+  const by = sortValue(sort.key), values = new Map(rows.map((s) => [s, by(s) ?? ""])), value = (s) => values.get(s);
+  rows.sort((a, b) => !value(a) - !value(b) || order.compare(value(a), value(b)) * (sort.down ? -1 : 1));      // Leeres immer unten
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  page = Math.min(page, pages - 1);
+  $("pages").hidden = pages === 1;
+  $("page-now").textContent = tr(`Zeile ${page * PAGE + 1} bis ${Math.min(rows.length, (page + 1) * PAGE)}, Seite ${page + 1} von ${pages}`, `Rows ${page * PAGE + 1} to ${Math.min(rows.length, (page + 1) * PAGE)}, page ${page + 1} of ${pages}`);
+  for (const [id, off] of [["page-first", !page], ["page-back", !page], ["page-next", page === pages - 1], ["page-last", page === pages - 1]]) { $(id).setAttribute("aria-disabled", off); $(id).dataset.to = { "page-first": 0, "page-back": page - 1, "page-next": page + 1, "page-last": pages - 1 }[id]; }
   $("count").textContent = rows.length === state.systems.length ? rows.length : tr(`${rows.length} von ${state.systems.length}`, `${rows.length} of ${state.systems.length}`);
   $("head").innerHTML = `<tr class="groups">${sortable("number", tr("Nr.", "No."), 'class="nr" rowspan="2" scope="col"')}${sortable("name", "Name", 'class="name" rowspan="2" scope="col"')}
     ${GROUPS.map((g) => `<th class="group-start" colspan="${g.columns.length}" scope="colgroup"><span>${g.title}</span></th>`).join("")}</tr>
     <tr>${GROUPS.map((g) => g.columns.map((c, i) => { const at = `scope="col" class="${i ? "" : "group-start"}"`; return c.sort ? sortable(c.sort, c.label, at) : `<th ${at}>${esc(word(c.label))}</th>`; }).join("")).join("")}</tr>`;
-  $("rows").innerHTML = rows.map((s) => `<tr data-id="${esc(s.id)}"><td class="nr">${esc(s.number)}</td><th scope="row" class="name"><a class="line" href="#${esc(s.id)}" title="${esc(s.values.name)}">${esc(s.values.name)}</a></th>
+  $("rows").innerHTML = rows.slice(page * PAGE, (page + 1) * PAGE).map((s) => `<tr data-id="${esc(s.id)}"><td class="nr">${esc(s.number)}</td><th scope="row" class="name"><a class="line" href="#${esc(s.id)}" title="${esc(s.values.name)}">${esc(s.values.name)}</a></th>
     ${GROUPS.map((g) => g.columns.map((c, i) => `<td class="nowrap ${i ? "" : "group-start"}">${c.cell(s)}</td>`).join("")).join("")}</tr>`).join("");
   $("table-wrap").hidden = !rows.length;
   $("empty").hidden = !!rows.length;
@@ -92,6 +104,7 @@ export function renderList() {
 
 /** Spalten und Filter nach dem Datenmodell und den Rechten aufbauen, auch nach einer Änderung in der Verwaltung */
 export function setupList() {
+  texts = new WeakMap();
   GROUPS = groups().map((g) => ({ ...g, columns: g.columns.filter((c) => c.needs.every(reads)) })).filter((g) => g.columns.length);
   for (const id of ["stats", "countings", "filter-risk"]) $(id).hidden = !classified();
   $("filter-sourcing").hidden = !fieldOf("sourcing");
@@ -104,26 +117,36 @@ export function setupList() {
 
 export function initList() {
   setupList();
-  for (const id of ["search", "filter-risk", "filter-sourcing", "filter-review", "filter-own"]) $(id).addEventListener("input", renderList);
+  const again = () => { page = 0; renderList(); };
+  for (const id of ["filter-risk", "filter-sourcing", "filter-review", "filter-own"]) $(id).addEventListener("input", again);
+  $("search").addEventListener("input", () => { clearTimeout(waiting); if (state.systems.length > PAGE) waiting = setTimeout(again, 200); else again(); });      // bei vielen Einträgen erst, wenn das Wort fertig ist
+  $("pages").addEventListener("click", (e) => {
+    const button = e.target.closest("[data-to]");
+    if (!button || button.getAttribute("aria-disabled") === "true") return;       // bleibt fokussierbar, sonst springt der Fokus auf der letzten Seite weg
+    page = Number(button.dataset.to);
+    renderList();
+    $("table-wrap").scrollTop = 0;
+    $("table-wrap").scrollIntoView({ block: "nearest" });
+  });
   $("countings").addEventListener("click", (e) => {
     const id = e.target.closest("[data-counting]")?.dataset.counting;
     if (!id) return;
     counting = id;
-    renderList();
+    again();
     $("countings").querySelector(`[data-counting="${id}"]`).focus();
   });
   $("head").addEventListener("click", (e) => {
     const key = e.target.closest("[data-sort]")?.dataset.sort;
     if (!key) return;
     sort = { key, down: sort.key === key ? !sort.down : key === "changed" };      // Datum zuerst mit dem Neuesten oben
-    renderList();
+    again();
     $("head").querySelector(`[data-sort="${key}"]`).focus();
   });
   $("stats").addEventListener("click", (e) => {
     const id = e.target.closest("[data-risk]")?.dataset.risk;
     if (!id) return;
     $("filter-risk").value = $("filter-risk").value === id ? "" : id;
-    renderList();
+    again();
     $("stats").querySelector(`[data-risk="${id}"]`).focus();
   });
   $("rows").addEventListener("click", (e) => {

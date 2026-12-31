@@ -43,8 +43,35 @@ def checked():
         raise Invalid(str(exc)) from None
 
 
+_saved = 0      # wie oft diese App gespeichert hat
+
+
+def stamp() -> tuple:
+    """Kennung für den Stand der Datenbank. Gleich heißt: Seitdem hat niemand gespeichert, auch keine andere Datei wurde eingespielt.
+    Wer etwas im Speicher behält, fragt sie vor dem Lesen ab. Behalten wird immer der ungekürzte Bestand, die Rechte der Person kommen danach."""
+    path = Path(config.DATA_DIR) / "kims.db"
+    about = path.stat()
+    return str(path), about.st_ino, about.st_mtime_ns, about.st_size, _saved
+
+
+class Kept:
+    """Ergebnis eines teuren Lesens, bis jemand speichert. Zurück kommt immer dasselbe Objekt, also nur lesen, nie ändern."""
+    def __init__(self, make, most: int = 1):
+        self.make, self.most, self.found, self.lock = make, most, {}, Lock()
+
+    def __call__(self, key=None, *args):
+        with self.lock:             # fragen mehrere gleichzeitig, rechnet nur der Erste
+            now_ = stamp()
+            self.found = {k: v for k, v in self.found.items() if v[0] == now_}
+            if key not in self.found:
+                while len(self.found) >= self.most:
+                    del self.found[next(iter(self.found))]
+                self.found[key] = (now_, self.make(*args))
+            return self.found[key][1]
+
+
 def connect() -> sqlite3.Connection:
-    db = sqlite3.connect(Path(config.DATA_DIR) / "kims.db")
+    db = sqlite3.connect(Path(config.DATA_DIR) / "kims.db", timeout=30)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
@@ -68,6 +95,7 @@ def _needs_log():
 @contextmanager
 def writing(after=None):
     """Eine Transaktion unter der Sperre. Bei einem Fehler bleibt alles, wie es war. after(db) läuft nach dem Speichern, noch unter der Sperre."""
+    global _saved
     with lock, closing(connect()) as db:
         with _needs_log():
             watched = trail.watch(db)
@@ -77,10 +105,13 @@ def writing(after=None):
                 results = [(saved, collect(db)) for collect, saved in extras]
                 with _needs_log():
                     trail.seal(db)
-        for saved, result in results if watched else ():
-            saved(db, result)
-        if after:
-            after(db)
+        try:
+            for saved, result in results if watched else ():
+                saved(db, result)
+            if after:
+                after(db)
+        finally:
+            _saved += 1             # erst jetzt stimmt auch, was die App daneben im Speicher hält, zum Beispiel Übersetzungen
 
 
 @contextmanager
@@ -89,6 +120,14 @@ def logged():
     with closing(connect()) as db:
         trail.attach(db)
         yield db
+
+
+def grouped(rows, make) -> dict[str, list]:
+    """Zeilen je KI-Anwendung, in der Reihenfolge der Abfrage. make: baut aus der Zeile den Eintrag"""
+    result: dict[str, list] = {}
+    for r in rows:
+        result.setdefault(r["system_id"], []).append(make(r))
+    return result
 
 
 def now() -> str:

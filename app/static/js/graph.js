@@ -2,7 +2,7 @@
 // So führt der Weg von einem Paket nach oben bis zu den Abteilungen, die davon betroffen sind.
 import { $, errorHtml, esc } from "./dom.js";
 import { api } from "./api.js";
-import { edits, fieldOf, state } from "./state.js";
+import { edits, fieldOf, some, state, systemOf } from "./state.js";
 import { versionList } from "./packages.js";
 import { exploitedHtml, idHtml, severity, systemsOf, vulnsOf, vulnsOfSystem, worst } from "./vulns.js";
 import { tr, word } from "./lang.js";
@@ -20,18 +20,32 @@ const LAYERS = [
 const APPS = 2, LIBRARIES = 4, WIDTH = 1500, LABEL = 28, GAP_X = 14, GAP_Y = 10, BAND = 56, MAX_GAP = 70;   // Breite einer Reihe, Platz für den Namen der Schicht, Abstände
 const GROUP_FROM = 3;                 // so viele Pakete mit gleicher Art und gleichen Anwendungen werden ein Knoten
 const SINGLE_UP_TO = 40;              // bei so wenigen Treffern steht jedes Paket für sich
-const MAX_LIST = 300;
+const MAX_LIST = 300, MAX_APPS = 40, MAX_PACKAGES = 150;       // mehr Anwendungen lassen sich im Bild weder zeichnen noch lesen
 const keyOf = (p) => `p:${p.kind}/${p.name}`;
 const short = (text) => (text.length > 26 ? `${text.slice(0, 25)}…` : text);
 const kindOf = (p) => word(state.schema.package_kinds[p.kind]);
 const layerOf = (p) => { const i = LAYERS.findIndex((l) => l.kinds.includes(p.kind)); return i < 0 ? LIBRARIES : i; };
-const appsOf = (p) => [...new Set(Object.values(p.versions).flat())];
+const everyApp = new WeakMap();      // Anwendungen je Paket, das Paket ändert sich nie
+const allApps = (p) => everyApp.get(p) ?? everyApp.set(p, [...new Set(Object.values(p.versions).flat())]).get(p);
+/** Anwendungen eines Pakets, die im Bild stehen */
+const appsOf = (p) => (drawn ? allApps(p).filter((id) => drawn.has(id)) : allApps(p));
 
-let all = [], found = [], finding = null, byKey = new Map(), nodes = [], edges = [], collapsed = new Set(), selected = "", picked = "", active = "", zoom = 1, box = [0, 0, 1, 1], orderKey = "", order = [], bands = [];
+let drawn = null, withSbom = 0, all = [], found = [], finding = null, byKey = new Map(), nodes = [], edges = [], collapsed = new Set(), selected = "", picked = "", active = "", zoom = 1, box = [0, 0, 1, 1], orderKey = "", order = [], bands = [];
 
 /** Reihenfolge in der obersten Schicht: Anwendungen mit vielen gemeinsamen Paketen nebeneinander. */
-function placeApps() {
-  const ids = state.systems.filter((s) => s.packages).map((s) => s.id), key = ids.join() + all.length;
+function placeApps(app) {
+  let ids = state.systems.filter((s) => s.packages).map((s) => s.id);
+  const total = ids.length;
+  drawn = null;
+  if (total > MAX_APPS) {      // die mit den meisten Treffern, und immer die ausgewählte
+    const hits = new Map(ids.map((id) => [id, id === app ? Infinity : 0]));
+    for (const p of found) for (const id of allApps(p)) if (hits.has(id)) hits.set(id, hits.get(id) + 1);
+    const most = ids.toSorted((a, b) => hits.get(b) - hits.get(a)).slice(0, MAX_APPS);
+    drawn = new Set(most);
+    ids = ids.filter((id) => drawn.has(id));
+  }
+  withSbom = total;
+  const key = ids.join() + all.length;
   if (key === orderKey) return;
   orderKey = key;
   const shared = new Map(), pair = (a, b) => (a < b ? a + b : b + a);
@@ -46,7 +60,6 @@ function placeApps() {
 
 // ---------- Schichten über den Anwendungen ----------
 const NONE = "";       // ohne Abteilung oder Gruppe
-const systemOf = (id) => state.systems.find((s) => s.id === id);
 /** Abteilungen oder Gruppe einer Anwendung, mindestens "ohne" */
 const partsOf = (id, field) => (systemOf(id)?.values[field] || NONE).split(",");
 const familyOf = (id) => `f:${partsOf(id, "family")[0]}`;
@@ -64,6 +77,15 @@ function upperNodes(type, field, prefix, none) {
   });
 }
 
+/** Sagen, was im Bild fehlt, sonst wirkt es vollständig */
+function limits(packages) {
+  const shown = packages.slice(0, MAX_PACKAGES).reduce((sum, n) => sum + n.members.length, 0), parts = [
+    drawn && tr(`${MAX_APPS} von ${withSbom} KI-Anwendungen`, `${MAX_APPS} of ${withSbom} AI applications`), packages.length > MAX_PACKAGES && tr(`${shown} von ${found.length} Paketen`, `${shown} of ${found.length} packages`)].filter(Boolean);
+  $("g-limit").hidden = !parts.length;
+  $("g-limit").textContent = parts.length ? tr(`Das Bild zeigt ${parts.join(" und ")}: die Anwendungen mit den meisten Treffern und die Pakete, die am weitesten verbreitet sind. Suche und Filter grenzen ein, Tabelle und Excel-Datei enthalten alles.`,
+    `The picture shows ${parts.join(" and ")}: the applications with the most matches and the most widely used packages. Search and filters narrow it down, the table and the Excel file contain everything.`) : "";
+}
+
 /** Pakete mit gleicher Art und gleichen Anwendungen zusammenfassen. Modelle und das ausgewählte Paket bleiben einzeln. */
 function buildNodes() {
   const groups = new Map();
@@ -75,15 +97,19 @@ function buildNodes() {
   const used = new Set(found.flatMap(appsOf));
   const families = upperNodes("family", "family", "f:", tr("ohne Gruppe", "no group")), departments = upperNodes("dept", "department", "d:", tr("ohne Abteilung", "no department"));
   nodes = [...departments, ...families, ...order.filter((id) => anchorOf(id) === `a:${id}`).map((id) => ({ key: `a:${id}`, type: "app", id, own: [id], layer: APPS, label: systemOf(id).values.name }))];
+  for (const n of nodes) n.every = drawn && n.type !== "app" ? state.systems.filter((s) => s.packages && partsOf(s.id, n.type === "family" ? "family" : "department").includes(n.key.slice(2))).map((s) => s.id) : n.own;
   for (const n of nodes) n.used = n.own.some((id) => used.has(id));
   for (const [key, list] of groups) {
     const single = list.length < GROUP_FROM ? list.map((p) => [keyOf(p), [p]]) : [[key, list]];
     for (const [k, members] of single) {
       const p = members[0], many = members.length > 1;
-      nodes.push({ key: k, type: many ? "group" : p.kind === "model" ? "model" : "package", members, apps: [...new Set(members.flatMap(appsOf))], layer: layerOf(p), label: many ? kindOf(p) : short(p.name),
+      nodes.push({ key: k, type: many ? "group" : p.kind === "model" ? "model" : "package", members, apps: [...new Set(members.flatMap(appsOf))], every: [...new Set(members.flatMap(allApps))], layer: layerOf(p), label: many ? kindOf(p) : short(p.name),
         r: many ? Math.min(34, 15 + Math.sqrt(members.length)) : p.kind === "model" ? 10 : 7 });
     }
   }
+  const packages = nodes.filter((n) => n.members).sort((a, b) => (b.key === picked) - (a.key === picked) || b.every.length - a.every.length || b.members.length - a.members.length);
+  if (packages.length > MAX_PACKAGES) nodes = [...nodes.filter((n) => !n.members), ...packages.slice(0, MAX_PACKAGES)];
+  limits(packages);
   for (const n of nodes) {
     if (n.type === "family") n.label += collapsed.has(n.key) ? ` (${n.own.length})` : "";
     n.w = n.own ? n.label.length * 8 + 28 : Math.max(n.label.length * 7.4, n.r * 2) + 10;
@@ -160,9 +186,9 @@ function layout() {
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const TITLES = { app: tr("KI-Anwendung", "AI application"), family: tr("Anwendungsgruppe", "Application group"), dept: tr("Abteilung", "Department") };
 const flaws = (n) => (n.vulns.length ? `, ${plural(n.vulns.length, tr("Sicherheitslücke", "Vulnerability"), tr("Sicherheitslücken", "Vulnerabilities"))}` : "");
-const nameOf = (n) => (n.own ? `${word(n.label)}, ${TITLES[n.type]}${n.type === "app" ? "" : ` ${tr(`mit ${plural(n.own.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`, `with ${plural(n.own.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`)}`}${n.used ? "" : tr(", nicht betroffen", ", not affected")}`
-  : n.type === "group" ? tr(`${n.members.length} ${n.label}, Pakete mit gleichen Verbindungen in ${plural(n.apps.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`, `${n.members.length} ${word(n.label)}, packages with the same connections in ${plural(n.apps.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`)
-    : `${n.members[0].name}, ${kindOf(n.members[0])}, in ${plural(n.apps.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`) + flaws(n);
+const nameOf = (n) => (n.own ? `${word(n.label)}, ${TITLES[n.type]}${n.type === "app" ? "" : ` ${tr(`mit ${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`, `with ${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`)}`}${n.used ? "" : tr(", nicht betroffen", ", not affected")}`
+  : n.type === "group" ? tr(`${n.members.length} ${n.label}, Pakete mit gleichen Verbindungen in ${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`, `${n.members.length} ${word(n.label)}, packages with the same connections in ${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`)
+    : `${n.members[0].name}, ${kindOf(n.members[0])}, in ${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}`) + flaws(n);
 
 /** Marke mit Ausrufezeichen am Knoten, Zahl der Lücken steht in Namen und Auswahl */
 const warning = (n) => (n.worst ? `<g class="flaw flaw-${n.worst}" transform="translate(${n.own ? `${(n.w / 2 - 2).toFixed(1)} -17` : n.r < 14 ? `${n.r + 6} ${-n.r - 5}` : `${(n.r * 0.8).toFixed(1)} ${(-n.r * 0.8).toFixed(1)}`})"><circle r="8"/><text y="4">!</text></g>` : "");
@@ -199,7 +225,7 @@ function impact(ids) {
   return `<p class="impact">${text}${found.length ? ` in <strong>${plural(found.length, tr("Abteilung", "Department"), tr("Abteilungen", "Departments"))}</strong>: ${esc(found.map((o) => o.label).join(", "))}` : ""}.${without ? ` ${tr(`Ohne eingetragene Abteilung: ${without}.`, `Without a department: ${without}.`)}` : ""}</p>`;
 }
 
-const list = (packages) => `<ul>${packages.slice(0, MAX_LIST).map((p) => `<li><button type="button" class="expand" data-pick="${esc(keyOf(p))}">${esc(p.name)}</button><span class="sub">${appsOf(p).length}</span></li>`).join("")}</ul>${packages.length > MAX_LIST ? `<p class="hint">${tr(`Gezeigt werden die ersten ${MAX_LIST}. Bitte die Suche eingrenzen.`, `Showing the first ${MAX_LIST}. Please narrow your search.`)}</p>` : ""}`;
+const list = (packages) => `<ul>${packages.slice(0, MAX_LIST).map((p) => `<li><button type="button" class="expand" data-pick="${esc(keyOf(p))}">${esc(p.name)}</button><span class="sub">${allApps(p).length}</span></li>`).join("")}</ul>${packages.length > MAX_LIST ? `<p class="hint">${tr(`Gezeigt werden die ersten ${MAX_LIST}. Bitte die Suche eingrenzen.`, `Showing the first ${MAX_LIST}. Please narrow your search.`)}</p>` : ""}`;
 
 /** Die schwersten Lücken zuerst, der Rest steht in der Tabelle */
 const flawList = (vulns, link) => (vulns.length && !finding ? `<h3>${plural(vulns.length, tr("Sicherheitslücke", "Vulnerability"), tr("Sicherheitslücken", "Vulnerabilities"))}</h3>
@@ -210,7 +236,7 @@ function info() {
   const n = nodes.find((x) => x.key === selected);
   $("g-table").textContent = n ? tr("Auswahl als Excel-Tabelle", "Selection as Excel file") : tr("Graph als Excel-Tabelle", "Graph as Excel file");
   if (!n && finding) {
-    const names = systemsOf(finding).map((id) => `<a href="#${esc(id)}">${esc(systemOf(id)?.values.name)}</a>`).join(", ");
+    const names = some(systemsOf(finding), (id) => `<a href="#${esc(id)}">${esc(systemOf(id)?.values.name)}</a>`);
     $("g-info").innerHTML = `<h2>${idHtml(finding)}</h2><p>${severity(finding)} ${exploitedHtml(finding)}</p>${impact(systemsOf(finding))}<p>${names}</p><p>${esc(finding.summary)}</p>
       <dl>${finding.hits.map((h) => `<div><dt><strong>${esc(h.name)}</strong> <span class="mono">${esc(h.version)}</span></dt><dd>${h.fixed ? `${tr("behoben ab", "fixed from")} <span class="mono">${esc(h.fixed)}</span>` : tr("keine Behebung bekannt", "no fix known")}</dd></div>`).join("")}</dl>
       <p class="sub">${tr(`Quelle: ${esc(finding.sources.join(", "))}`, `Source: ${esc(finding.sources.join(", "))}`)}</p>`;
@@ -222,16 +248,16 @@ function info() {
     $("g-info").innerHTML = `<h2>${esc(word(n.label))}</h2><p><a href="#${esc(n.id)}">${tr("Factsheet öffnen", "Open factsheet")}</a></p>${flawList(n.vulns, `data-app="${esc(n.id)}"`)}<p class="sub">${plural(own.length, tr("Paket", "Package"), tr("Pakete", "Packages"))} ${tr("nach Suche und Filter. Die Zahl nennt die KI-Anwendungen mit diesem Paket.", "matching search and filters. The number shows the AI applications with this package.")}</p>
       ${[...kinds].sort((a, b) => (b[0] === "model") - (a[0] === "model") || b[1].length - a[1].length).map(([kind, ps]) => `<details ${ps.length <= 20 ? "open" : ""}><summary>${esc(state.schema.package_kinds[kind])}: ${ps.length}</summary>${list(ps)}</details>`).join("")}`;
   } else if (n.own) {
-    const own = found.filter((p) => appsOf(p).some((id) => n.own.includes(id)));
+    const mine = new Set(n.every), own = found.filter((p) => allApps(p).some((id) => mine.has(id)));
     $("g-info").innerHTML = `<h2>${esc(n.type === "family" ? n.label.replace(/ \(\d+\)$/, "") : n.label)}</h2><p class="sub">${esc([TITLES[n.type], n.name].filter(Boolean).join(", "))}</p>
       ${n.type === "family" ? `<button type="button" class="secondary" data-fold="${esc(n.key)}">${collapsed.has(n.key) ? tr("Aufklappen", "Expand") : tr("Zu einem Knoten zuklappen", "Collapse into one node")}</button>` : ""}
-      <p>${plural(n.own.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}: ${n.own.map((id) => `<a href="#${esc(id)}">${esc(systemOf(id).values.name)}</a>`).join(", ")}</p>
+      <p>${plural(n.every.length, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}: ${some(n.every, (id) => `<a href="#${esc(id)}">${esc(systemOf(id).values.name)}</a>`)}</p>
       ${n.blank ? `<p class="hint">${tr("Die Zuordnung steht im Factsheet der Anwendung.", "The assignment is in the factsheet of the application.")}</p>` : ""}<p class="sub">${plural(own.length, tr("Paket", "Package"), tr("Pakete", "Packages"))} ${tr("nach Suche und Filter.", "matching search and filters.")}</p>`;
   } else if (n.type === "group") {
-    $("g-info").innerHTML = `<h2>${tr(`${esc(word(n.label))}: ${n.members.length} Pakete`, `${esc(word(n.label))}: ${n.members.length} packages`)}</h2>${impact(n.apps)}<p>${tr("Stecken in:", "Contained in:")} ${n.apps.map((id) => `<a href="#${esc(id)}">${esc(state.systems.find((s) => s.id === id)?.values.name)}</a>`).join(", ")}.</p>${list(n.members)}`;
+    $("g-info").innerHTML = `<h2>${tr(`${esc(word(n.label))}: ${n.members.length} Pakete`, `${esc(word(n.label))}: ${n.members.length} packages`)}</h2>${impact(n.every)}<p>${tr("Stecken in:", "Contained in:")} ${some(n.every, (id) => `<a href="#${esc(id)}">${esc(systemOf(id)?.values.name)}</a>`)}.</p>${list(n.members)}`;
   } else {
     const p = n.members[0], count = Object.keys(p.versions).length;
-    $("g-info").innerHTML = `<h2>${esc(p.name)}</h2><p class="sub">${esc(kindOf(p))}, in ${plural(p.systems, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}, ${plural(count, "Version", tr("Versionen", "Versions"))}</p>${impact(appsOf(p))}${flawList(n.vulns, `data-search="${esc(p.name)}"`)}${versionList(p)}`;
+    $("g-info").innerHTML = `<h2>${esc(p.name)}</h2><p class="sub">${esc(kindOf(p))}, in ${plural(p.systems, tr("KI-Anwendung", "AI application"), tr("KI-Anwendungen", "AI applications"))}, ${plural(count, "Version", tr("Versionen", "Versions"))}</p>${impact(n.every)}${flawList(n.vulns, `data-search="${esc(p.name)}"`)}${versionList(p)}`;
   }
   $("g-info").scrollTop = 0;
 }
@@ -290,7 +316,7 @@ export function drawGraph(matching, packages, app, vulnerability = null) {
   if (vulnerability !== finding) { selected = picked = ""; finding = vulnerability; }
   found = matching;
   if (packages !== all) { all = packages; byKey = new Map(all.map((p) => [keyOf(p), p])); }
-  placeApps();
+  placeApps(app);
   if (app) { selected = `a:${app}`; picked = ""; }
   draw();
 }
@@ -312,9 +338,9 @@ export function initGraph() {
   $("g-info").addEventListener("click", (e) => { const key = e.target.closest("[data-fold]")?.dataset.fold; if (key) { fold([key], !collapsed.has(key)); $("g-info").focus(); } });
   $("g-table").hidden = !edits("action.export");
   $("g-table").addEventListener("click", async () => {
-    const n = nodes.find((x) => x.key === selected), list = n?.members ?? (n ? found.filter((p) => appsOf(p).some((id) => n.own.includes(id))) : found);
+    const n = nodes.find((x) => x.key === selected), mine = new Set(n?.own ? n.every : []), list = n?.members ?? (n ? found.filter((p) => allApps(p).some((id) => mine.has(id))) : found);
     $("g-msg").textContent = "";
-    try { await api.exportPackages(list.map((p) => [p.kind, p.name]), n?.own ?? null); } catch (err) { $("g-msg").innerHTML = errorHtml(err.message); }
+    try { await api.exportPackages(list.map((p) => [p.kind, p.name]), n?.own ? n.every : null); } catch (err) { $("g-msg").innerHTML = errorHtml(err.message); }
   });
   $("g-info").addEventListener("click", (e) => { const key = e.target.closest("[data-pick]")?.dataset.pick; if (key && byKey.has(key)) { select(key); $("g-info").focus(); } });
   $("g-in").addEventListener("click", () => scale(zoom * 1.35));

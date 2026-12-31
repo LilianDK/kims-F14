@@ -306,7 +306,7 @@ def _history(a: Access, entry: dict) -> dict | None:
     return entry if needed and all(a.reads(k) for k in needed) else None
 
 
-def _dataset(a: Access, d: dict) -> dict:
+def dataset(a: Access, d: dict) -> dict:
     keys = a.dataset_fields()
     values = {k: d["values"][k] for k in keys}
     return {**{k: d[k] for k in ("id", "number", "role", "test_id", "revision")}, "values": values,
@@ -351,7 +351,7 @@ def view(a: Access, s: dict) -> dict:
         if a.reads("area.marketing"):
             out["marketing"] = _marketing(a, s["marketing"])
         out["history"] = [h for h in (_history(a, e) for e in s["history"]) if h] if a.reads("area.history") else []
-        out["datasets"] = [_dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
+        out["datasets"] = [dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
         out["documentation"] = {c: d for c, d in s["documentation"].items() if a.reads(f"chapter.{c}")}
     return out
 

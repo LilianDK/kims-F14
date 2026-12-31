@@ -37,7 +37,7 @@ api = APIRouter()
 def _sources(user: Access) -> dict:
     user.need_read("source.name")
     keys = user.dataset_fields()
-    datasets_ = [{"system": s["id"], **d} for s in inventory.list_all() if user.covers(s["id"]) for d in access.view(user, inventory.get(s["id"]))["datasets"]] if "dataset_name" in keys else []
+    datasets_ = [{"system": i, **access.dataset(user, d)} for i, found in catalogs.all_datasets().items() if user.covers(i) for d in found] if "dataset_name" in keys else []
     return {"sources": access.source_list(user, catalogs.all_sources()), "datasets": datasets_}
 
 

@@ -34,12 +34,18 @@ def _data(db, datasets: str, sources: str, values: list[str]) -> dict[str, str]:
     return result | {f"source:{r['id']}": f"Daten DK-{r['number']:03d} {json.loads(r['data']).get('name', '')}".strip() for r in db.execute(f"SELECT id, number, data FROM sources WHERE {sources} ORDER BY number", values)}
 
 
-def labels(db, checks: dict) -> dict[str, str]:
-    """Lesbare Namen aller eingetragenen Ursachen. Was es nicht mehr gibt, ist als solches zu erkennen."""
+def all_data(db) -> dict[str, str]:
+    """Bezeichnungen aller Datensätze und Einträge, für labels() über viele Anwendungen"""
+    return _data(db, "1", "1", [])
+
+
+def labels(db, checks: dict, data: dict[str, str] | None = None) -> dict[str, str]:
+    """Lesbare Namen aller eingetragenen Ursachen. Was es nicht mehr gibt, ist als solches zu erkennen. data: all_data(), wenn es schon da ist"""
     refs = {r for c in checks.values() for r in c.get("causes", [])}
     if not refs:
         return {}
-    ids = [r.partition(":")[2] for r in refs if not r.startswith("package:")]
-    match = f"id IN ({', '.join('?' * len(ids))})"
-    data = _data(db, match, match, ids)
+    if data is None:
+        ids = [r.partition(":")[2] for r in refs if not r.startswith("package:")]
+        match = f"id IN ({', '.join('?' * len(ids))})"
+        data = _data(db, match, match, ids)
     return {r: _package(*r.removeprefix("package:").split("/", 1)) if r.startswith("package:") else data[r] if r in data else "gelöschter Eintrag" for r in refs}

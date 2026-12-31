@@ -2,6 +2,7 @@
 import json
 import uuid
 
+import datasets
 import inventory
 import lineage
 import prompts
@@ -45,6 +46,13 @@ def save_attribute_kind(attribute_id: str, kind: str, user: str) -> None:
             db.execute("INSERT OR REPLACE INTO attribute_kinds VALUES (?, ?, ?, ?)", (attribute_id, kind, user, store.now()))
         else:
             db.execute("DELETE FROM attribute_kinds WHERE id = ?", (attribute_id,))
+
+
+def all_datasets() -> dict[str, list[dict]]:
+    """Datensätze je Anwendung, in der Reihenfolge der Anwendungen"""
+    with store.reading() as db:
+        found = datasets.by_system(db)
+        return {r["id"]: found[r["id"]] for r in db.execute("SELECT id FROM systems ORDER BY number") if r["id"] in found}
 
 
 def all_sources() -> list[dict]:
