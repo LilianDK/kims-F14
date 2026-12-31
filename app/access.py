@@ -74,7 +74,7 @@ def _resources() -> list[dict]:
     for key, label in [("create", "Neue KI-Anwendung anlegen"), ("delete", "KI-Anwendung löschen"), ("review", "Als geprüft kennzeichnen"),
                        ("generate", "Texte von der KI erzeugen lassen"), ("confirm", "KI-Texte bestätigen"), ("export", "Exportieren (Excel, Markdown, Druck)"), ("chat", "Fragen an den Chat stellen")]:
         add("Aktionen", f"action.{key}", label, "yes")
-    add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
+    add("Schnittstellen", "interface.data", "Datenmanagement: Dokumentation der Datensätze übergeben", "yes", hint="Für Personen. Die Anwendung docsi data meldet sich mit einem eigenen Schlüssel an, siehe README.")
     add("Schnittstellen", "interface.evaluation", "Evaluation: Testergebnisse übergeben", "yes", hint="Für Personen. Ein Programm wie MLflow meldet sich mit einem eigenen Schlüssel an, siehe README.")
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
     add("Verwaltung", "admin.ai", "KI, Textsuche, Graph und Chat einstellen", "yes", hint="Legt auch fest, an welchen Server KIMS Inhalte aus dem Inventar schickt.")
@@ -296,7 +296,9 @@ def _history(a: Access, entry: dict) -> dict | None:
         needed = ["area.risks"]
     elif action in marketing.ACTIONS:
         needed = ["area.marketing"]
-    elif action.startswith("Datensatz "):
+    elif action in (inventory.REPORT_ADDED, inventory.REPORT_REMOVED):
+        needed = [f"chapter.{detail.partition(',')[0]}"]
+    elif action.startswith("Datensatz ") or action == inventory.DOCS_TAKEN:
         needed = ["dataset.dataset_name"]
     elif action.startswith("SBOM "):
         needed = ["area.sbom"]
@@ -339,6 +341,8 @@ def view(a: Access, s: dict) -> dict:
     out["ai"] = {k: {x: o[x] for x in who} for k, o in s["ai"].items() if all(f in keys for f in assist.FIELDS[k])}
     if a.dataset_fields():
         out["test_datasets"] = s["test_datasets"]
+    if a.reads("dataset.dataset_name"):
+        out["dataset_docs"] = s["dataset_docs"]
     if a.reads("area.history"):
         out |= {k: s[k] for k in ("reviewed_by", "reviewed_at", "updated_by", "updated_at")}
     for area, parts in {"area.sbom": ("packages", "sboms"), "area.vcio": ("vcio", "assessment"), "area.risks": ("risks", "risk_check", "measures")}.items():
@@ -352,6 +356,8 @@ def view(a: Access, s: dict) -> dict:
             out["marketing"] = _marketing(a, s["marketing"])
         out["history"] = [h for h in (_history(a, e) for e in s["history"]) if h] if a.reads("area.history") else []
         out["datasets"] = [dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
+        out["dataset_docs_list"] = s["dataset_docs_list"] if a.reads("dataset.dataset_name") else []
+        out["reports"] = [{**r, "user": r["user"] if a.reads("area.history") else ""} for r in s["reports"] if a.reads(f"chapter.{r['chapter']}")]
         out["documentation"] = {c: d for c, d in s["documentation"].items() if a.reads(f"chapter.{c}")}
     return out
 

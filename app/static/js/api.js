@@ -109,6 +109,12 @@ export const api = {
   confirmPart: (s, part) => request(`${system(s.id)}/slide/${part}/confirm`, "POST", { revision: s.marketing.slide.revision }),
   marketing: (s, lang) => request(`${system(s.id)}/marketing?lang=${lang}`),
   marketingUrl: (s, file, lang) => `${system(s.id)}/${file}?lang=${lang}`,
+  reportUrl: (s, r) => `${system(s.id)}/reports/${r.id}`,
+  removeReport: (s, id) => request(`${system(s.id)}/reports/${id}`, "DELETE"),
+  async addReport(s, chapter, file) {
+    const r = await fetch(`${system(s.id)}/reports/${chapter}/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    return answer(r);
+  },
   async addMaterial(s, file) {
     const r = await fetch(`${system(s.id)}/materials/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
     return answer(r);

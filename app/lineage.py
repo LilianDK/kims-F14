@@ -20,15 +20,16 @@ _OBJECTS = {
     "role": "Verwaltung, Rollen und Rechte", "dataset": "Eingabe im Datenprofil", "source": "Eingabe im Datenkatalog", "sbom": "Hochgeladene SBOM-Datei", "component": "Hochgeladene SBOM-Datei", "check": "Eingabe bei den Risiken",
     "measure": "Eingabe bei den Maßnahmen", "assessment": "Eingabe in der Bewertung", "requirement_check": "Eingabe bei den Vorgaben", "requirement": "Grundschutz++ vom BSI, Anhang A der ISO 27001 mitgeliefert",
     "vulnerability": "OSV.dev, NVD und CISA, oder von Hand erfasst", "risk": "Mitgeliefert, Additional Risks aus der Verwaltung", "criterion": "KI-Vorschlag oder Eingabe in Kapitel A1", "slide": "Factsheet, KI-Vorschlag oder Eingabe",
-    "material": "Eingabe im Marketing Material", "translation": "Eigenes Sprachmodell, sobald jemand einen Text speichert"}
+    "material": "Eingabe im Marketing Material", "dataset_doc": "Schnittstelle zu docsi data", "report": "Hochgeladene Datei", "translation": "Eigenes Sprachmodell, sobald jemand einen Text speichert"}
 _FILLED = {
     ("system", "eu_ai"): "Berechnet aus den Merkmalen nach Art. 3 Nr. 1", ("system", "tests"): "Eingabe im Factsheet oder Schnittstelle zur Evaluation", ("criterion", "Herkunft"): _SAVED, ("criterion", "Merkmal"): "Mitgeliefert (KI-Verordnung)",
-    ("person", "Rolle"): "Verwaltung, Personen", ("person", "Zugeordnete Anwendungen"): "Verwaltung, Personen", ("vulnerability", "Wird ausgenutzt"): "Liste der CISA", ("material", "Datei"): "Hochgeladene Datei", ("material", "Größe"): _SAVED,
+    ("person", "Rolle"): "Verwaltung, Personen", ("person", "Zugeordnete Anwendungen"): "Verwaltung, Personen", ("vulnerability", "Wird ausgenutzt"): "Liste der CISA", ("material", "Datei"): "Hochgeladene Datei", ("material", "Größe"): _SAVED, ("report", "Größe"): _SAVED, ("report", "Kapitel"): "Auswahl beim Hochladen", ("dataset_doc", "Version"): "Schnittstelle zu docsi data",
     ("slide", "Herkunft"): _SAVED, ("translation", "Stelle"): _SAVED, ("translation", "Quelle"): _SAVED, ("translation", "Stand"): _SAVED, ("translation", "Prüfsumme"): _SAVED, ("chapter", "Kapitel"): "Mitgeliefert (OSF-Vorlage)", ("dataset", "Gehört zu Testdatensatz"): _NUMBERED, ("assessment", "Indikator"): "Mitgeliefert (VDE SPEC 90012)"}
 # ---------- Wohin ----------
 _USED = {
     ("system", "eu_ai"): ["Kennzahlen", "Risikostufe"], ("system", "exclusion"): ["Kennzahlen"], ("system", "risk"): ["Kennzahlen", "Management-Report"], ("system", "stakeholder"): ["KI-Vorschlag Fehlanwendung"],
     ("dataset", "dataset_name"): ["Datenkatalog", "Ursachen von Risiken"], ("source", "name"): ["Ursachen von Risiken"], ("source", "dk_pii"): ["Hinweis im Factsheet"], ("source", "dk_security"): ["Hinweis im Factsheet"],
+    ("dataset_doc", "Ausgefüllte Angaben"): ["Management-Report"], ("dataset_doc", "Angaben im Datenprofil"): ["Management-Report"], ("dataset_doc", "Analyse"): ["Management-Report"],
     ("component", "Name"): ["Paketgraph", "Abgleich mit Sicherheitslücken"], ("component", "Version"): ["Abgleich mit Sicherheitslücken"], ("check", "Wahrscheinlichkeit"): ["Risikomatrix"], ("check", "Auswirkung"): ["Risikomatrix"],
     ("assessment", "Stufe"): ["Management-Report"], ("criterion", "Ergebnis"): ["KI-System nach Art. 3 Nr. 1"], ("material", "Datei"): ["Bilder neben dem Factsheet"], ("role", "Rechte"): ["Was jemand sehen und ändern darf"],
     **{("system", f"protection_{k}"): ["Vorschlag, welche Vorgaben gelten"] for k in ("c", "i", "a")}}

@@ -31,6 +31,7 @@ LEVELS = [i for i, _ in risks.LEVELS]
 # Angaben, die keine Felder des Factsheets sind, sich aber genauso filtern lassen: (Kennung, Bezeichnung, nötiges Recht, Wert)
 EXTRA = [("sbom", "SBOM vorhanden", "area.sbom", lambda s: s.get("packages", 0) > 0),
          ("testdatensatz", "Testdatensatz vorhanden", "dataset.dataset_name", lambda s: s.get("test_datasets", 0) > 0),
+         ("datensatzdoku", "Datensatz-Dokumentation vorhanden", "dataset.dataset_name", lambda s: s.get("dataset_docs", {}).get("state") == "vorhanden"),
          ("geprueft", "Factsheet geprüft", "field.name", lambda s: s["reviewed"])]
 KINDS = {"system": "KI-Anwendung", "department": "Abteilung", "vulnerability": "Sicherheitslücke", "source": "Datenkatalog", "dataset": "Datensatz", "measure": "Maßnahme", "risk": "Risiko",
          "package": "Paket", "requirement": "Vorgabe"}

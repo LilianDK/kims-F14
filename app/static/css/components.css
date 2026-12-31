@@ -644,6 +644,9 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .lineage-table tbody tr { cursor: default; }
 .lineage-table tbody tr:nth-child(n):nth-child(n):nth-child(n) { --row: var(--surface); }
 .mk-editor { margin: var(--space-3) 0; padding: var(--space-3); border: var(--border-width) solid var(--control-line); }
+.evidence { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+.evidence li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.evidence .sub { flex-basis: 100%; } .doc-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .materials { list-style: none; margin: 0; padding: 0; }
 .material { display: flex; gap: var(--space-4); padding: var(--space-3) 0; border-top: var(--border-width) solid var(--line); }
 .material > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }

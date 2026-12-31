@@ -124,6 +124,24 @@ The name works instead of the number too. `test` is a test level from the data m
 
 `EVALUATION_TOKEN` (in the cluster in the secret `kims-f14-secrets`) needs at least 32 characters. Without it, only signed-in people with the right "Evaluation" can submit results.
 
+Until an application delivers complete evaluation reports (planned: docsi eval), people upload them as PDF, Word, Excel, ODT or ODS in the chapters "Evaluation" and "Performance" of the documentation. Whoever may read or edit the chapter may read or edit its reports (`app/reports.py`).
+
+## Dataset documentation from docsi data
+
+The application docsi data manages datasets, their profile and their analysis. It reports the state of the documentation, KIMS never fetches anything:
+
+```bash
+curl https://…/api/interface/datasets/systems -H "Authorization: Bearer $DATASETS_TOKEN"      # numbers and names to choose from
+curl -X PUT https://…/api/interface/datasets/KI-002 \
+  -H "Authorization: Bearer $DATASETS_TOKEN" -H "Content-Type: application/json" \
+  -d '{"datasets": [{"id": "a1", "name": "Test cases", "role": "test", "version": "3", "profile_filled": 18, "profile_total": 18, "analysis": true, "data_handling": true,
+       "url": "https://…/#ds/a1", "report_url": "https://…/api/datasets/a1/report.pdf", "updated_at": "2026-12-31T19:00:00Z"}]}'
+```
+
+Each call contains all datasets of one application, an empty list withdraws everything, and repeating a call changes nothing. `role` is `test`, `validation` or `training`. Only facts about the documentation and links are stored, never the data.
+
+The documentation of an application counts as available when at least one dataset has a complete data profile and an analysis of its current version. This rule is only in `app/datasetdocs.py` and drives the figure in the management report. The entries appear with their links in the tab with the datasets and in the chapters B1 and B2. `DATASETS_TOKEN` (in the cluster in the secret `kims-f14-secrets`) needs at least 32 characters.
+
 ## Requirements catalogue
 
 | Variable | Helm value | Meaning |
@@ -142,7 +160,7 @@ The first download takes a few minutes and transfers up to 2 GB, depending on th
 
 ## Language model
 
-All values in this section except `LLM_CA_FILE` and `EVALUATION_TOKEN` can also be changed under administration, section "KI und Suche" (AI and search). The environment then only provides the default. Whoever has the right to do this decides which server receives content from the inventory. At the start this is only Admin.
+All values in this section except `LLM_CA_FILE`, `EVALUATION_TOKEN` and `DATASETS_TOKEN` can also be changed under administration, section "KI und Suche" (AI and search). The environment then only provides the default. Whoever has the right to do this decides which server receives content from the inventory. At the start this is only Admin.
 
 API keys are never in the database and never in a response of the server. Keys entered in the interface are stored in `ki_schluessel.json` in the data folder, readable only for the account of the app. A key is only valid for the address it was set for. The key from the environment is never sent to another address either.
 
@@ -152,6 +170,7 @@ API keys are never in the database and never in a response of the server. Keys e
 | `LLM_MODEL` | `llm.model` | model name, default `gemma4` |
 | `LLM_API_KEY` | secret `kims-f14-secrets` | only if the server requires a key |
 | `EVALUATION_TOKEN` | secret `kims-f14-secrets` | key for test results from the evaluation, see above |
+| `DATASETS_TOKEN` | secret `kims-f14-secrets` | key for dataset documentation from docsi data, see above |
 | `LLM_TIMEOUT` | `llm.timeout` | time limit in seconds. Gateways in front must wait just as long |
 | `TRANSLATE_INPUTS` | `llm.translate` | `false` translates no entries, see [Working in two languages](#working-in-two-languages) |
 | `LLM_JSON_MODE` | `llm.jsonMode` | `false` if the server does not support `response_format` |

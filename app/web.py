@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Request, Response
 
 import access
 import inventory
@@ -45,6 +45,18 @@ def detailed(user: Access) -> list[dict]:
     if user.scope == "all":
         return texts.show([access.view(user, s) for s in inventory.each()])
     return texts.show([access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])])       # hier sind es wenige
+
+
+def body(limit):
+    """Hochgeladene Datei lesen und abbrechen, sobald sie zu groß wird. limit: Funktion, die die Grenze in Bytes nennt"""
+    async def read(request: Request) -> bytes:
+        content, most = bytearray(), limit()
+        async for chunk in request.stream():
+            content += chunk
+            if len(content) > most:
+                raise HTTPException(413, f"Die Datei ist zu groß (höchstens {most // 1024 // 1024} MB).")
+        return bytes(content)
+    return read
 
 
 def download(content: bytes, media_type: str, filename: str) -> Response:

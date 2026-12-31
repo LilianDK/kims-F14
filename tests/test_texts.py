@@ -144,7 +144,7 @@ def test_chapters_measures_and_files_follow_the_language(client):
 
 def test_every_table_with_free_text_is_covered(client):
     """Wer eine Tabelle mit Text von Menschen ergänzt, entscheidet hier, ob sie übersetzt wird"""
-    without = {"sbom_files", "exports", "ai_drafts", "vuln_manual", "source_systems", "attribute_kinds", "field_ids", "prompt_texts", "prompts", "risk_levels", "roles", "people", "members", "settings",
+    without = {"dataset_docs", "reports", "sbom_files", "exports", "ai_drafts", "vuln_manual", "source_systems", "attribute_kinds", "field_ids", "prompt_texts", "prompts", "risk_levels", "roles", "people", "members", "settings",
                "trail_settings", "vuln_feeds", "standards_feed", "translations", "protokoll"}
     assert history.OBJECTS.keys() - texts.TABLES == without
 

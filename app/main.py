@@ -43,6 +43,7 @@ Aufbau:
   export.py     Excel- und Markdown-Export
   pdf.py        Auszug einer Anwendung als PDF
   marketing.py  Marketing Material: slide.py die Folie, slidefile.py ihre Dateien, leaflet.py der Zweiseiter, materials.py Bilder, Dateien und Links
+  datasetdocs.py Dokumentation der Datensätze aus docsi data, reports.py hochgeladene Berichte zu Evaluation und Performance
   lineage.py    Woher jedes Attribut im Datenkatalog kommt
   static/       Oberfläche (Aussehen: static/css/theme.css)
 """
@@ -73,6 +74,7 @@ import materials
 import measures
 import portal
 import risks
+import reports
 import sbom
 import schema
 import settings
@@ -198,7 +200,7 @@ def get_schema(user: LoggedIn):
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(settings.get("llm_url")), "chat": chat.examples(user) if user.reads(access.CHAT) else [],
             "measure_states": measures.STATES if user.reads("area.risks") else {},
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
-            "materials": {"types": list(materials.TYPES)},
+            "materials": {"types": list(materials.TYPES)}, "reports": {"chapters": reports.CHAPTERS, "types": list(reports.TYPES)}, "dataset_docs": user.reads("dataset.dataset_name"),
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
             "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}

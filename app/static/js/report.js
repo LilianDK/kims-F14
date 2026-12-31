@@ -3,6 +3,7 @@ import { $, esc, moment, riskTag } from "./dom.js";
 import { bought, classified, reads, resultLabel, resultOf, results, some, state } from "./state.js";
 import { levelOf, renderMatrix, score } from "./matrix.js";
 import { affected, allRisks } from "./risks.js";
+import { hasDocs } from "./evidence.js";
 import { levelTag } from "./vcio.js";
 import { tr, word } from "./lang.js";
 
@@ -15,6 +16,7 @@ function figures(all) {
     ...state.schema.countings.map((c) => figure(count((s) => Object.entries(c.where).every(([k, v]) => v.includes(s.values[k]))), c.label)),
     figure(tr(`${count((s) => s.reviewed)} von ${all.length}`, `${count((s) => s.reviewed)} of ${all.length}`), tr("Factsheets geprüft", "factsheets reviewed")),
     reads("area.vcio") && figure(tr(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, `${count((s) => s.vcio.done === s.vcio.total)} of ${all.length}`), tr("vollständig bewertet", "fully assessed")),
+    state.schema.dataset_docs && figure(tr(`${count(hasDocs)} von ${all.length}`, `${count(hasDocs)} of ${all.length}`), tr("mit Datensatz-Dokumentation", "with dataset documentation")),
   ].filter(Boolean).join("");
 }
 
@@ -51,6 +53,8 @@ function actions(all) {
     [tr("Bewertung nach VDE SPEC 90012 unvollständig", "Assessment under VDE SPEC 90012 incomplete"), (s) => s.vcio.done < s.vcio.total, vcio],
     [tr("Risikokatalog noch nicht vollständig geprüft", "Risk catalogue not fully checked yet"), (s) => s.risks.done < s.risks.total, reads("area.risks")],
     [tr("Testdatensatz fehlt", "Test data set missing"), (s) => !s.test_datasets && !bought(s), state.schema.dataset_fields.length > 0],
+    [tr("Datensatz-Dokumentation in docsi data fehlt", "Dataset documentation missing in docsi data"), (s) => s.dataset_docs.state === "fehlt", state.schema.dataset_docs],
+    [tr("Datensatz-Dokumentation in docsi data unvollständig", "Dataset documentation in docsi data incomplete"), (s) => s.dataset_docs.state === "begonnen", state.schema.dataset_docs],
     [tr("SBOM fehlt", "SBOM missing"), (s) => !s.packages && !bought(s), reads("area.sbom")],
   ].filter(([, , allowed]) => allowed).map(([label, test]) => [label, all.filter(test)]).filter(([, hit]) => hit.length)
     .map(([label, hit]) => `<li><strong>${esc(label)}</strong> (${hit.length})<span class="sub">${hit.map(link).join(", ")}</span></li>`).join("");

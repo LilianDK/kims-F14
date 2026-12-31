@@ -21,6 +21,7 @@ import sources as catalog
 import standards as rules
 import vcio
 import vulns
+import datasetdocs
 from datasets import FIELDS as DATASET_FIELDS, ROLES
 from lang import tr, word, written
 
@@ -93,12 +94,17 @@ def _fields(user) -> list[list[str]]:
             for o in model.entities([f for f in schema.FIELDS if "id" in f])["objects"] if o["id"] in allowed for a in o["attributes"] if a["label"] in allowed[o["id"]]]]
 
 
+def dataset_doc(d: dict) -> str:
+    """Eine Zeile je Datensatz aus docsi data"""
+    return f"{ROLES[d['role']]} {d['name']}: Datenprofil {d['profile_filled']} von {d['profile_total']}, Analyse {'vorhanden' if d['analysis'] else 'fehlt'}, Umgang mit Daten {'beschrieben' if d['data_handling'] else 'nicht beschrieben'}"
+
+
 def workbook(systems: list[dict], user, setup: dict) -> bytes:
     wb = Workbook()
     fields, labels = _readable(user)
-    has_sbom, tests = user.reads("area.sbom"), bool(labels)
-    rows = [["Nr.", *map(schema.title, fields), *["Testdatensätze"] * tests, *["Pakete (SBOM)"] * has_sbom, "Status"]]
-    rows += [[s["number"], *[schema.shown(f, s["values"]) for f in fields], *([str(s["test_datasets"] or schema.missing(s["values"]))] if tests else []),
+    has_sbom, tests, docs = user.reads("area.sbom"), bool(labels), user.reads("dataset.dataset_name")
+    rows = [["Nr.", *map(schema.title, fields), *["Testdatensätze"] * tests, *["Datensatz-Dokumentation"] * docs, *["Pakete (SBOM)"] * has_sbom, "Status"]]
+    rows += [[s["number"], *[schema.shown(f, s["values"]) for f in fields], *([str(s["test_datasets"] or schema.missing(s["values"]))] if tests else []), *([datasetdocs.STATES[s["dataset_docs"]["state"]]] if docs else []),
               *([str(s["packages"] or schema.missing(s["values"]))] if has_sbom else []), _review(s)] for s in systems]
     _sheet(wb.active, "KI-Anwendungen", rows, {c for c, f in enumerate(fields, start=2) if f["long"]})
     _sheet(wb.create_sheet(), "Felder", _fields(user), {4, 5})
@@ -252,6 +258,10 @@ def markdown(system: dict, user, setup: dict) -> str:
             parts += [f"### {ROLES[d['role']]} {d['number']}", "\n".join(f"- {label}: {d['values'][k] or OPEN}" for k, label in labels.items())]
         if not system["datasets"]:
             parts.append(f"Testdatensatz: {schema.missing(values)}")
+    if user.reads("dataset.dataset_name"):
+        parts += ["## Datensatz-Dokumentation aus docsi data", "\n".join(f"- {dataset_doc(d)}{f', {d['report_url'] or d['url']}' if d['report_url'] or d['url'] else ''}" for d in system["dataset_docs_list"]) or datasetdocs.STATES["fehlt"]]
+    if system["reports"]:
+        parts += ["## Berichte", "\n".join(f"- {r['chapter']}: {r['name']}, {r['at'][:10]}" for r in system["reports"])]
     if user.reads("area.risks"):
         parts.append("## Risiken aus dem Katalog")
         parts += [f"### {c['title']}\n\n" + "\n".join(f"- {r['id']} {r['title']}: {_check(system['risk_check']['entries'].get(r['id']))}" for r in c["risks"])

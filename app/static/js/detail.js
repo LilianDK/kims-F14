@@ -7,6 +7,7 @@ import { initSections, sheetHtml } from "./sheet.js";
 import { forget, initAssist, takenDrafts } from "./assist.js";
 import { hideEmptyTabs, initTabs, showTab } from "./tabs.js";
 import { initDatasets, renderDatasets } from "./datasets.js";
+import { clearEvidence, initEvidence, renderEvidence } from "./evidence.js";
 import { renderStandards } from "./standards.js";
 import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
@@ -90,6 +91,8 @@ function renderChapter() {
   $("chapter-old").innerHTML = "";
   $("chapter-msg").textContent = "";
   renderAuto();
+  clearEvidence();
+  renderEvidence(current, chapter);
   $("chapter-text").readOnly = !c.editable;
   $("chapter-save").hidden = $("chapter-reset").hidden = !c.editable;
   $("chapter-template").hidden = !c.editable || !c.template || !!doc?.text;
@@ -119,6 +122,7 @@ function accept(system) {
   hideEmptyTabs();
   renderChapters();
   renderAuto();
+  renderEvidence(system, chapter);
   renderDatasets(system);
   if (reads("source.name") && reads("source.systems")) renderUsed(system);
   if (reads("area.standards")) renderStandards(system);
@@ -179,6 +183,7 @@ export function initDetail(changed, removed) {
     $("chapter-title").focus({ preventScroll: true });
   });
   initDatasets(accept);
+  initEvidence(accept);
   initSboms(accept);
   initAssessment(accept);
   initRisks(accept);

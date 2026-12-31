@@ -15,6 +15,7 @@ import config
 import causes
 import chatlog
 import criteria
+import datasetdocs
 import datasets
 import fields
 import lang
@@ -25,6 +26,7 @@ import measures
 import model
 import package
 import prompts
+import reports
 import risks
 import sbom
 import schema
@@ -44,6 +46,7 @@ SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed
 MAX_CHAPTER = 100_000
 PARALLEL = 3                    # so viele Merkmale gehen gleichzeitig an das Sprachmodell
 TESTS_TAKEN = "Testergebnisse übernommen"
+DOCS_TAKEN, REPORT_ADDED, REPORT_REMOVED = "Dokumentation der Datensätze übernommen", "Bericht hochgeladen", "Bericht entfernt"
 AI_TAKEN, AI_CONFIRMED = "KI-Vorschlag übernommen", "KI-Text bestätigt"
 
 
@@ -68,7 +71,7 @@ def init() -> None:
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
             CREATE INDEX IF NOT EXISTS audit_system ON audit (system_id);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + texts.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + texts.TABLE + slide.TABLE + materials.TABLE + datasetdocs.TABLE + reports.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -141,12 +144,13 @@ def find(db, system_id: str) -> sqlite3.Row:
     return row
 
 
-def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, ratings: dict, checks: dict, catalog: list[dict]) -> dict:
+def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, ratings: dict, checks: dict, catalog: list[dict], docs: list[dict], reported) -> dict:
     values, origins = json.loads(row["data"]), json.loads(row["origins"])
     if any(values[i] or values[f"{i}_reason"] for i in criteria.IDS) and "A1" not in filled:
         filled = ["A1", *filled]    # füllt sich aus der Prüfung im Factsheet
+    filled += [c for c in sorted({*datasetdocs.chapters(docs), *reported}) if c not in filled]     # Nachweise aus docsi data und hochgeladene Berichte
     return {"id": row["id"], "number": f"KI-{row['number']:03d}", "revision": row["revision"], "values": values,
-            "open": schema.open_fields(values), "chapters": filled, "test_datasets": tests, "packages": packages, "vcio": vcio.summary(ratings),
+            "open": schema.open_fields(values), "chapters": filled, "test_datasets": tests, "dataset_docs": datasetdocs.summary(docs), "packages": packages, "vcio": vcio.summary(ratings),
             "risks": risks.summary(checks, catalog), "criteria": {"conclusion": criteria.conclusion(values), "report": criteria.report(values, origins),
             "origins": {k: {**{x: o[x] for x in ("origin", "model", "user", "at")}, "stale": o["basis"] != criteria.basis(values)} for k, o in origins.items() if k in criteria.IDS}},
             "ai": assist.shown(values, origins),
@@ -167,10 +171,11 @@ def _list() -> list[dict]:
     with store.reading() as db:
         chapters = _latest_chapters(db)
         tests, packages = datasets.test_counts(db), sbom.package_counts(db)
+        docs, reported = datasetdocs.by_system(db), reports.chapters(db)
         ratings, checks, catalog = entries(db, "assessments"), entries(db, "risk_checks"), risks.catalog(db)
         changed = dict(db.execute("SELECT system_id, MAX(at) FROM audit GROUP BY system_id").fetchall())
         return [{**_view(row, [c for c, r in chapters.get(row["id"], {}).items() if r["text"]], tests.get(row["id"], 0), packages.get(row["id"], 0),
-                      ratings.get(row["id"], {}), checks.get(row["id"], {}), catalog), "changed_at": changed[row["id"]]}
+                      ratings.get(row["id"], {}), checks.get(row["id"], {}), catalog, docs.get(row["id"], []), reported.get(row["id"], ())), "changed_at": changed[row["id"]]}
                 for row in db.execute("SELECT * FROM systems ORDER BY number")]
 
 
@@ -188,7 +193,7 @@ def get(system_id: str) -> dict:
         history = [_event(h) for h in db.execute("SELECT at, user, action, detail FROM audit WHERE system_id = ? ORDER BY id DESC", (system_id,))]
         return _full(db, find(db, system_id), _latest_chapters(db, system_id).get(system_id, {}), history, datasets.of_system(db, system_id), sbom.package_counts(db, system_id).get(system_id, 0),
                      _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id), risks.catalog(db), measures.of_system(db, system_id), slide.stored(db, system_id),
-                     materials.of_system(db, system_id), sbom.of_system(db, system_id))
+                     materials.of_system(db, system_id), sbom.of_system(db, system_id), datasetdocs.of_system(db, system_id), reports.of_system(db, system_id))
 
 
 def each():
@@ -199,12 +204,13 @@ def each():
         ratings, checks = ({r["system_id"]: _entry(r) for r in db.execute(f"SELECT * FROM {table}")} for table in ("assessments", "risk_checks"))
         history = store.grouped(db.execute("SELECT system_id, at, user, action, detail FROM audit ORDER BY id DESC"), _event)
         planned, slides, files, boms = measures.by_system(db), slide.all_stored(db), materials.by_system(db), sbom.by_system(db)
+        docs, reported = datasetdocs.by_system(db), reports.by_system(db)
         rows = db.execute("SELECT * FROM systems ORDER BY number").fetchall()
         db.rollback()               # ab hier wartet niemand mehr, der speichern will
         for row in rows:
             i = row["id"]
             yield _full(db, row, chapters.pop(i, {}), history.pop(i, []), linked.pop(i, []), counts.get(i, 0), ratings.pop(i, None) or _entry(None), checks.pop(i, None) or _entry(None), catalog,
-                        planned.pop(i, []), slides.pop(i, (0, {})), files.pop(i, []), boms.pop(i, []), names)
+                        planned.pop(i, []), slides.pop(i, (0, {})), files.pop(i, []), boms.pop(i, []), docs.pop(i, []), reported.pop(i, []), names)
 
 
 def _event(row) -> dict:
@@ -212,9 +218,9 @@ def _event(row) -> dict:
 
 
 def _full(db, row, latest: dict, history: list[dict], linked: list[dict], packages: int, assessment: dict, risk_check: dict, catalog: list[dict], planned: list[dict],
-          slides: tuple[int, dict], files: list[dict], boms: list[dict], names: dict[str, str] | None = None) -> dict:
-    return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked), packages, assessment["entries"], risk_check["entries"], catalog),
-            "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"], names)}, "measures": planned,
+          slides: tuple[int, dict], files: list[dict], boms: list[dict], docs: list[dict], reported: list[dict], names: dict[str, str] | None = None) -> dict:
+    return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked), packages, assessment["entries"], risk_check["entries"], catalog, docs, {x["chapter"] for x in reported}),
+            "dataset_docs_list": docs, "reports": reported, "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"], names)}, "measures": planned,
             "marketing": {"slide": slide.view(*slides, json.loads(row["data"])), "materials": files},
             "datasets": linked, "sboms": boms, "history": history, "changed_at": history[0]["at"],
             "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
@@ -290,12 +296,49 @@ def update(system_id: str, revision: int, sent: dict, user: str, taken: dict | N
     return get(system_id)
 
 
+def by_name(system: str) -> str:
+    """Kennung zu Nr., Kennung oder Name einer Anwendung, so wie Programme sie in den Schnittstellen nennen"""
+    found = next((s["id"] for s in list_all() if system.casefold() in (s["id"], s["number"].casefold(), s["values"]["name"].casefold())), None)
+    if not found:
+        raise store.NotFound("Diese KI-Anwendung gibt es nicht.")
+    return found
+
+
+def take_dataset_docs(system_id: str, sent: list[dict], user: str) -> dict:
+    """Dokumentation der Datensätze aus docsi data übernehmen, immer der ganze Stand einer Anwendung"""
+    with store.checked(), store.writing() as db:
+        find(db, system_id)
+        if changed := datasetdocs.replace(db, system_id, sent, store.now()):
+            store.log(db, system_id, user, DOCS_TAKEN, ", ".join(changed)[:500])
+        return {"system": system_id, "changed": len(changed), "state": datasetdocs.state(datasetdocs.of_system(db, system_id))}
+
+
+# ---------- Berichte zu Evaluation und Performance ----------
+def add_report(system_id: str, chapter: str, name: str, content: bytes, user: str) -> dict:
+    with trail.by(trail.IMPORT), store.checked(), store.writing() as db:
+        find(db, system_id)
+        name = reports.insert(db, system_id, chapter, name, content, user, store.now())
+        store.log(db, system_id, user, REPORT_ADDED, f"{chapter}, „{name}“")
+    return get(system_id)
+
+
+def remove_report(system_id: str, report_id: str, user: str) -> dict:
+    with store.writing() as db:
+        old = reports.find(db, system_id, report_id)
+        db.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+        store.log(db, system_id, user, REPORT_REMOVED, f"{old['chapter']}, „{old['name']}“")
+    return get(system_id)
+
+
+def report(system_id: str, report_id: str) -> dict:
+    with store.reading() as db:
+        return reports.find(db, system_id, report_id)
+
+
 def take_tests(system: str, results: list[dict], user: str) -> dict:
     """Testergebnisse aus der Evaluation übernehmen. system: Nr., Kennung oder Name. Je Test zählt das neueste Datum.
     Geprüfte Factsheets bleiben geprüft, solange sich nur Datum und Text ändern. Ein neuer Stand macht sie wieder zum Entwurf."""
-    system_id = next((s["id"] for s in list_all() if system.casefold() in (s["id"], s["number"].casefold(), s["values"]["name"].casefold())), None)
-    if not system_id:
-        raise store.NotFound("Diese KI-Anwendung gibt es nicht.")
+    system_id = by_name(system)
     field = next((f for f in schema.FIELDS if f["key"] == "tests"), None)
     if not field:
         raise store.Conflict("Das Feld „Tests“ ist stillgelegt.")

@@ -35,6 +35,8 @@ PROTOTYPE_BANNER = os.getenv("PROTOTYPE_BANNER", "true").strip().lower() != "fal
 
 # Schnittstelle für Testergebnisse aus der Evaluation: Schlüssel, mit dem sich das Programm anmeldet. Leer = nur angemeldete Personen mit dem Recht dazu.
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
+# Schnittstelle für docsi data, die Verwaltung der Datensätze: Schlüssel, mit dem sie die Dokumentation der Datensätze meldet. Leer = nur Personen mit dem Recht dazu.
+DATASETS_TOKEN = os.getenv("DATASETS_TOKEN", "").strip()
 MIN_TOKEN = 32
 
 # Vorgabenkatalog, einmal in der Woche vom BSI. Ohne Internet: STANDARDS_UPDATE=false oder Adressen eines internen Spiegels eintragen.

@@ -2,7 +2,7 @@
 import re
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 
 import access
@@ -18,6 +18,7 @@ import texts
 from access import Access
 from lang import tr
 from models import MaterialUpdate, NewLink, Revision, SlideUpdate, Suggest
+import web
 from web import LoggedIn, download
 
 api = APIRouter()
@@ -50,18 +51,9 @@ def _need_basis(user: Access, keys) -> None:
                 user.need_read(f"field.{f}")
 
 
-async def _body(request: Request) -> bytes:
-    content = bytearray()
-    async for chunk in request.stream():
-        content += chunk
-        if len(content) > materials.MAX_FILE:
-            raise HTTPException(413, f"Die Datei ist zu groß (höchstens {materials.MAX_FILE // 1024 // 1024} MB).")
-    return bytes(content)
-
-
 # ---------- Bilder, Dateien, Links ----------
 @api.put("/api/systems/{system_id}/materials/{name}", status_code=201)
-def add_material(system_id: str, name: str, user: Editor, content: Annotated[bytes, Depends(_body)]):
+def add_material(system_id: str, name: str, user: Editor, content: Annotated[bytes, Depends(web.body(lambda: materials.MAX_FILE))]):
     return access.view(user, marketing.add_file(system_id, name, content, user.name))
 
 

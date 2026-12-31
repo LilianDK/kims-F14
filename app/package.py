@@ -34,7 +34,7 @@ FORMAT, FORMAT_VERSION, ODCS_VERSION = "kims-export", 1, "v3.1.0"
 VERSION = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip()
 TABLE = "CREATE TABLE IF NOT EXISTS exports (id TEXT PRIMARY KEY, at TEXT NOT NULL, user TEXT NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, records INTEGER NOT NULL, files INTEGER NOT NULL, hash TEXT NOT NULL);"
 # Tabelle: Objekt im Datenkatalog. Andere Tabellen heißen im Paket wie in der Datenbank
-OBJECTS = {"systems": "system", "chapters": "chapter", "datasets": "dataset", "sboms": "sbom", "components": "component", "risk_checks": "check", "measures": "measure", "assessments": "assessment", "requirement_checks": "requirement_check", "requirements": "requirement",
+OBJECTS = {"systems": "system", "chapters": "chapter", "datasets": "dataset", "dataset_docs": "dataset_doc", "reports": "report", "sboms": "sbom", "components": "component", "risk_checks": "check", "measures": "measure", "assessments": "assessment", "requirement_checks": "requirement_check", "requirements": "requirement",
            "slides": "slide", "materials": "material", "translations": "translation", "sources": "source", "people": "person", "roles": "role", "prompt_texts": "prompt", "additional_risks": "risk", "audit": "audit", "exports": "export", "settings": "setting"}
 LEFT_OUT = {"seeded": "internal marker", "trail_head": "belongs to the change log", "embeddings": "can be recomputed", "vuln_records": "public lists of OSV.dev, NVD and CISA, not data of this application", "sbom_files": "stored as files", "prompts": "no longer used, contained in prompt",
             "chat_log": "personal data with its own retention period"}
@@ -48,6 +48,8 @@ KEYS = {
     "person": {"Name": "name", "Rolle": "role_id", "Zugeordnete Anwendungen": "systems"}, "audit": {**_WHO, "Aktion": "action", "Einzelheit": "detail"},
     "trail": {"Nr.": "seq", **_WHO, "Quelle": "source", "Anfrage": "request", "Gehört zu": "object, key", "Version": "version", "Aktion": "op", "Stand": "payload", "Prüfsumme": "hash"},
     "prompt": {"Version": "version", "Text": "text", **_WHO}, "role": {"Name": "name", "Geltungsbereich": "scope", "Rechte": "rights"}, "dataset": {"Nr.": "number", "Art": "role", "Gehört zu Testdatensatz": "test_id"},
+    "dataset_doc": {"Kennung in docsi data": "id", "Name": "name", "Art": "role", "Version": "version", "Ausgefüllte Angaben": "profile_filled", "Angaben im Datenprofil": "profile_total", "Analyse": "analysis", "Umgang mit Daten": "data_handling",
+                    "Adresse": "url", "Bericht": "report_url", "Geändert am": "updated_at", "Am": "at"}, "report": {"Kapitel": "chapter", "Name": "name", "Datei": "file", "Größe": "size", **_WHO},
     "source": {"Nr.": "number", "Genutzt von": "systems", **_WHO}, "sbom": {"Name": "name", "Format": "format", "Erstellt": "created", "Hinweis": "note", **_WHO},
     "check": {"Trifft zu": "state", "Begründung": "note", "Wahrscheinlichkeit": risks.RATING[0], "Auswirkung": risks.RATING[1], "Ursachen": "causes", "Wahrscheinlichkeit nach der Maßnahme": risks.RATING[2], "Auswirkung nach der Maßnahme": risks.RATING[3], **_WHO},
     "measure": {"Nr.": "number", "Maßnahme": "title", "Beschreibung": "description", "Verantwortlich": "responsible", "Fällig am": "due", "Stand": "state", "Risiken": "risks", "Vorgaben": "requirements", **_WHO},
@@ -61,7 +63,7 @@ KEYS = {
 
 def _fixed() -> dict:
     """Auswahlwerte außerhalb des Datenmodells. Als Funktion, weil access erst nach diesem Modul fertig geladen ist."""
-    return {("measure", "Stand"): measures.STATES, ("check", "Trifft zu"): risks.STATES, ("requirement_check", "Stand"): standards.STATES, ("dataset", "Art"): datasets.ROLES, ("criterion", "Ergebnis"): dict(criteria.STATES),
+    return {("measure", "Stand"): measures.STATES, ("check", "Trifft zu"): risks.STATES, ("requirement_check", "Stand"): standards.STATES, ("dataset", "Art"): datasets.ROLES, ("dataset_doc", "Art"): datasets.ROLES, ("criterion", "Ergebnis"): dict(criteria.STATES),
             ("criterion", "Herkunft"): {"ki": slide.WORDS["ki"], "mensch": slide.WORDS["mensch"]}, ("slide", "Herkunft"): slide.WORDS, ("material", "Art"): materials.KINDS, ("role", "Geltungsbereich"): access.SCOPES,
             ("vulnerability", "Schwere"): vulns.SEVERITIES, ("requirement", "Sicherheitsniveau"): {True: "erhöht", False: "normal"},
             ("trail", "Quelle"): {s: s for s in trail.SOURCES}, ("trail", "Aktion"): {o: o for o in ("angelegt", "geändert", "gelöscht")}}
@@ -254,6 +256,9 @@ def _files(db, pack: _Zip, found: dict, scope: set[str] | None) -> list[dict]:
         if r["kind"] != "link":
             r["file"] = f"files/material/{r['id']}/{plain(r['name'])}"
             pack.add(r["file"], db.execute("SELECT content FROM materials WHERE id = ?", (r["id"],)).fetchone()[0], r["type"], object="material", record=r["id"])
+    for r in found["report"]:
+        r["file"] = f"files/report/{r['id']}/{plain(r['name'])}"
+        pack.add(r["file"], db.execute("SELECT content FROM reports WHERE id = ?", (r["id"],)).fetchone()[0], r["type"], object="report", record=r["id"])
     for r in found["sbom"]:
         original = db.execute("SELECT content FROM sbom_files WHERE sbom_id = ?", (r["id"],)).fetchone()
         r["file"] = f"files/sbom/{r['id']}/{plain(r['name'])}" if original else ""

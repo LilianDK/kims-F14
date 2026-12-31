@@ -143,6 +143,25 @@ class TestResults(Strict):
     tests: list[TestResult] = Field(min_length=1, max_length=200)
 
 
+class DatasetDoc(Strict):
+    """Was docsi data über einen Datensatz meldet"""
+    id: str = Field(max_length=100)                         # bleibt immer gleich
+    name: str = Field(max_length=500)
+    role: str                                               # test, validation, training
+    version: str = Field("", max_length=100)
+    profile_filled: int = Field(ge=0, le=1000)              # ausgefüllte Angaben im Datenprofil
+    profile_total: int = Field(ge=1, le=1000)
+    analysis: bool = False                                  # Analyse zur aktuellen Version vorhanden
+    data_handling: bool = False                             # Beschreibung zum Umgang mit den Daten hinterlegt
+    url: str = Field("", max_length=2000)
+    report_url: str = Field("", max_length=2000)
+    updated_at: str = Field("", max_length=40)
+
+
+class DatasetDocs(Strict):
+    datasets: list[DatasetDoc] = Field(max_length=200)      # immer der ganze Stand, leer nimmt alles zurück
+
+
 class Rating(BaseModel):
     level: str = ""
     note: str = ""

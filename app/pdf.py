@@ -173,6 +173,18 @@ def _datasets(pdf: Sheet, user, system: dict) -> None:
              (12, 20, *[17] * len(keys)))
 
 
+def _evidence(pdf: Sheet, user, system: dict) -> None:
+    """Dokumentation der Datensätze aus docsi data und hochgeladene Berichte"""
+    if user.reads("dataset.dataset_name"):
+        pdf.head("Datensatz-Dokumentation aus docsi data")
+        pdf.text_(word(export.datasetdocs.STATES[system["dataset_docs"]["state"]]), color=GREY)
+        if found := system["dataset_docs_list"]:
+            pdf.grid([["Name", "Art", "Datenprofil", "Analyse", "Umgang mit Daten"], *[[d["name"], ROLES[d["role"]], f"{d['profile_filled']} von {d['profile_total']}", *["ja" if d[k] else "nein" for k in ("analysis", "data_handling")]] for d in found]], (34, 22, 16, 12, 16))
+    if system["reports"]:
+        pdf.head("Berichte")
+        pdf.grid([["Kapitel", "Name", "Am"], *[[r["chapter"], r["name"], schema.german(r["at"][:10])] for r in system["reports"]]], (12, 68, 20))
+
+
 def _risks(pdf: Sheet, user, system: dict, setup: dict) -> None:
     if not user.reads("area.risks"):
         return
@@ -230,6 +242,7 @@ def excerpt(system: dict, user, setup: dict, found: list[dict] | None, cleared: 
     _factsheet(pdf, user, system)
     _criteria(pdf, user, system)
     _datasets(pdf, user, system)
+    _evidence(pdf, user, system)
     _risks(pdf, user, system, setup)
     _parts(pdf, user, system, found, cleared)
     _trust(pdf, user, system)

@@ -602,6 +602,7 @@
         <div class="results-head"><h2>Datensätze</h2><span class="spacer"></span>
           <button id="ds-add" data-can-edit="dataset.dataset_name" class="secondary" type="button">+ Testdatensatz</button></div>
         <div id="datasets"></div>
+        <div id="ds-docs"></div>
       </section>
       <section class="panel" data-can="source.systems">
         <div class="results-head"><h2>Genutzte Daten</h2><span class="spacer"></span><a href="#daten">Zum Datenkatalog</a></div>
@@ -655,6 +656,7 @@
         <h2>Dokumentation</h2>
         <div id="chapters" class="chapters"></div>
         <h3 id="chapter-title" tabindex="-1"></h3>
+        <div id="chapter-evidence"></div><input id="report-file" type="file" multiple hidden><div id="evidence-msg" class="msg" role="status"></div>
         <form id="criteria-form" hidden>
           <div id="criteria-all"><button id="criteria-all-button" type="button" class="secondary" data-generate="">Alle mit KI generieren</button>
             <p id="criteria-hint" class="hint"></p></div>

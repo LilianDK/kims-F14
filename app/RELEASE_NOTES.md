@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.27.0
+
+- Datensatz-Dokumentation aus docsi data: Die neue Anwendung für Datensätze meldet je KI-System, was dokumentiert ist. KIMS zeigt es mit Links bei den Datensätzen und in den Kapiteln B1 und B2
+- Der Management-Report zählt, wie viele KI-Anwendungen eine Datensatz-Dokumentation haben. Sie zählt als vorhanden, wenn bei mindestens einem Datensatz das Datenprofil ganz ausgefüllt ist und es eine Analyse zur aktuellen Version gibt. Unter „Handlungsbedarf“ steht, wo sie fehlt oder unvollständig ist
+- Berichte zu Evaluation und Performance lassen sich in den Kapiteln E und Z hochladen, als PDF, Word, Excel, ODT oder ODS. Lesen und ändern darf sie, wer das Kapitel lesen und ändern darf
+- Für die Schnittstelle braucht es einen Schlüssel (`DATASETS_TOKEN`), siehe README
+
 ## 0.26.0
 
 - Schneller bei vielen KI-Anwendungen: Chat, Wissensgraph, Datenkatalog, Excel-Export und Sicherheitslücken lesen den Bestand in einem Rutsch statt jede Anwendung einzeln. Was sich nicht geändert hat, bleibt im Speicher

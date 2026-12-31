@@ -2,6 +2,13 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.27.0
+
+- Dataset documentation from docsi data: the new application for datasets reports what is documented for each AI system. KIMS shows it with links next to the datasets and in the chapters B1 and B2
+- The management report counts how many AI applications have dataset documentation. It counts as available when at least one dataset has a complete data profile and an analysis of its current version. The section on open actions shows where it is missing or incomplete
+- Reports on evaluation and performance can be uploaded in the chapters E and Z, as PDF, Word, Excel, ODT or ODS. Whoever may read or edit the chapter may read or edit them
+- The interface needs a key (`DATASETS_TOKEN`), see README
+
 ## 0.26.0
 
 - Faster with many AI applications: chat, knowledge graph, data catalogue, Excel export and vulnerabilities read all data in one go instead of each application separately. Whatever has not changed stays in memory

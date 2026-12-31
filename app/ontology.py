@@ -3,7 +3,7 @@
 Die Namen in CLASSES und in der letzten Spalte von RELATIONS stammen aus AIRO, der AI Risk Ontology (https://w3id.org/airo). Sie stehen nur da,
 wo die Bedeutung passt. graph.py baut daraus den Graphen, den der Chat abfragt.
 """
-CLASSES = {"system": "AISystem", "component": "AIComponent", "dataset": "Data", "source": "Data", "check": "Risk", "measure": "RiskControl", "vulnerability": "Vulnerability", "chapter": "Documentation"}
+CLASSES = {"system": "AISystem", "component": "AIComponent", "dataset": "Data", "source": "Data", "check": "Risk", "measure": "RiskControl", "vulnerability": "Vulnerability", "chapter": "Documentation", "dataset_doc": "Documentation", "report": "Documentation"}
 
 # von, nach, Anzahl bei von, Anzahl bei nach, Name der Beziehung, Name in AIRO
 RELATIONS = [
@@ -19,6 +19,8 @@ RELATIONS = [
     ("person", "question", "1", "n", "stellt", ""),
     ("role", "person", "1", "n", "gibt Rechte an", ""),
     ("system", "dataset", "1", "n", "wird getestet oder trainiert mit", ""),
+    ("dataset_doc", "system", "n", "1", "dokumentiert", ""),
+    ("report", "system", "n", "1", "dokumentiert", ""),
     ("system", "source", "n", "n", "nutzt", ""),
     ("system", "sbom", "1", "n", "ist beschrieben durch", ""),
     ("system", "check", "1", "n", "hat Risiko", "hasRisk"),
@@ -62,6 +64,8 @@ ENGLISH = {
     "question": ("Question to the chat", "Log for admins. Entries expire after the set period."),
     "role": ("Role", "Rights per field, view and action."),
     "dataset": ("Dataset", "Test dataset or the validation or training dataset belonging to it. Only information about it, no data."),
+    "dataset_doc": ("Dataset documentation", "What docsi data reports about the documentation of a dataset. Part of the technical documentation, can only be changed there."),
+    "report": ("Report", "Uploaded report on evaluation or performance."),
     "source": ("Data catalogue entry", "Data used by one or more AI applications. Only information about it, no data."),
     "sbom": ("SBOM", "Uploaded bill of materials, an application can have several."),
     "check": ("Risk check", "Whether a risk applies and how it is rated."),
