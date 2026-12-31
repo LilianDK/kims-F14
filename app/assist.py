@@ -133,7 +133,7 @@ def material(key: str, values: dict, notes: str, draft: str, wish: str) -> str:
     return "\n\n".join(parts)
 
 
-def _object(text: str) -> dict:
+def read_object(text: str) -> dict:
     start, end = text.find("{"), text.rfind("}")
     try:
         answer = json.loads(text[start:end + 1])
@@ -144,13 +144,13 @@ def _object(text: str) -> dict:
     raise ValueError(FORMAT_ERROR)
 
 
-def _text(value) -> str:
+def read_text(value) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(FORMAT_ERROR)
     return value.strip()
 
 
-def _lines(value, most: int) -> list[str]:
+def read_lines(value, most: int) -> list[str]:
     """Liste kurzer Texte, je Eintrag eine Zeile"""
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValueError(FORMAT_ERROR)
@@ -159,22 +159,22 @@ def _lines(value, most: int) -> list[str]:
 
 def read(key: str, mode: str, text: str) -> dict:
     """Antwort der KI prüfen. Passt die Form nicht, gibt es einen ValueError und keinen halben Vorschlag."""
-    answer = _object(text)
+    answer = read_object(text)
     if key == "risk":
-        level = LEVELS.get(_text(answer.get("stufe")).lower())
+        level = LEVELS.get(read_text(answer.get("stufe")).lower())
         if level is None:
             raise ValueError(FORMAT_ERROR)
-        return {"values": {"risk": level, "risk_reason": _text(answer.get("begruendung"))[:schema.LIMITS["risk_reason"]]}, "questions": _lines(answer.get("fragen", []), 5)}
+        return {"values": {"risk": level, "risk_reason": read_text(answer.get("begruendung"))[:schema.LIMITS["risk_reason"]]}, "questions": read_lines(answer.get("fragen", []), 5)}
     if key == "misuse":
-        items = _lines(answer.get("vorschlaege"), MAX_ITEMS)
+        items = read_lines(answer.get("vorschlaege"), MAX_ITEMS)
         if not items:
             raise ValueError(FORMAT_ERROR)
         return {"items": items}
-    fits = FITS.get(_text(answer.get("passt")).lower())
+    fits = FITS.get(read_text(answer.get("passt")).lower())
     if not fits:
         raise ValueError(FORMAT_ERROR)
-    judged = {"fits": fits, "comment": _text(answer.get("kommentar"))[:2000], "questions": _lines(answer.get("fragen", []), 3)}
-    return judged if mode == "check" else {"values": {key: _text(answer.get("text"))[:schema.LIMITS[key]]}, **judged}
+    judged = {"fits": fits, "comment": read_text(answer.get("kommentar"))[:2000], "questions": read_lines(answer.get("fragen", []), 3)}
+    return judged if mode == "check" else {"values": {key: read_text(answer.get("text"))[:schema.LIMITS[key]]}, **judged}
 
 
 async def ask(key: str, mode: str, common: str, own: str, content: str) -> dict:

@@ -3,6 +3,16 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.16.0
+
+- Neuer Reiter „Marketing Material“: eine Folie mit Situation, Complication und Solution, die sich aus dem Factsheet füllt. Download als ODP (offenes Format, zum Beispiel für LibreOffice Impress) und als PDF
+- Unter der Folie steht, aus welchem Feld jeder Teil kommt und ob ihn die KI oder ein Mensch geschrieben hat. Für „Complication“ gibt es kein Feld im Factsheet, die mitgelieferten Texte sind Entwürfe und als KI-generiert gekennzeichnet
+- Bilder der Anwendung stehen rechts neben dem Factsheet, zum Durchblättern und Vergrößern. Eigene Bilder, Dateien und Links lassen sich im neuen Reiter hinzufügen
+- Datenkatalog: Jedes Attribut ist als fachlich oder technisch eingeordnet, mit Filter. Das ist ein Vorschlag und lässt sich von Hand ändern
+- Datenkatalog: Neue Spalten „Befüllt durch“ und „Verwendet für“ zeigen bei KIMS, woher ein Wert kommt und wo er weiterverwendet wird
+- Verwaltung: Inhaltsverzeichnis zum Springen zwischen den Abschnitten
+- Neues Recht „Marketing Material“. Lesen dürfen zum Start alle Rollen außer „just another dude“, bearbeiten Business Owner und Admin
+
 ## 0.15.0
 
 - Datenkatalog vollständig: Jeder Eintrag hat jetzt alle 18 Attribute des Datenprofils. Die Übersicht zeigt, wie viele Angaben ausgefüllt sind

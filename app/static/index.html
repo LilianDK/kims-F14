@@ -123,6 +123,19 @@
   <div id="ob-body" class="notes-body"></div>
 </dialog>
 
+<dialog id="shot-dialog" class="notes-dialog shot-dialog" aria-label="Bild der Anwendung">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <div class="shot-bar"><button type="button" class="ghost" data-turn="-1">← Zurück</button><span class="shot-count sub" role="status"></span><button type="button" class="ghost" data-turn="1">Weiter →</button><button type="button" class="primary" data-close>Schließen</button></div>
+</dialog>
+<dialog id="mt-dialog" class="notes-dialog" aria-labelledby="mt-head">
+  <div class="notes-head"><h2 id="mt-head">Beschriften</h2></div>
+  <form id="mt-form" class="dialog-form">
+    <div class="field"><label for="mt-title">Titel (Pflicht)</label><input id="mt-title" class="input" maxlength="120" required></div>
+    <div id="mt-alt-field" class="field"><label for="mt-alt">Beschreibung</label><p class="hint">Bei Bildern lesen Vorleseprogramme diesen Text vor: Was ist zu sehen?</p><textarea id="mt-alt" class="input" rows="3" maxlength="500"></textarea></div>
+    <div id="mt-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button class="ghost" type="button" data-close>Abbrechen</button><button class="primary" type="submit">Speichern</button></div>
+  </form>
+</dialog>
 <dialog id="dk-dialog" class="notes-dialog" aria-labelledby="dk-title">
   <div class="notes-head">
     <h2 id="dk-title"></h2>
@@ -295,9 +308,11 @@
       <input id="dk-search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Datenkatalog durchsuchen">
       <select id="dk-app" class="input" aria-label="Nach KI-Anwendung filtern"></select>
       <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Alles</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option><option value="dm">Nur Datenmodelle</option></select>
+      <select id="dk-kind" class="input" aria-label="Fachlich oder technisch"><option value="">Fachlich und technisch</option><option value="fachlich">Nur fachlich</option><option value="technisch">Nur technisch</option><option value="offen">Noch offen</option></select>
       <span id="dk-filters"></span>
     </div>
     <div id="dk-msg" class="msg" role="status"></div>
+    <p id="dk-kinds" class="hint">Fachlich: bedeutet etwas für die Arbeit mit der Anwendung, zum Beispiel Titel oder Risikostufe. Technisch: braucht das Programm für sich selbst, zum Beispiel Kennung oder Zeitstempel.</p>
     <div id="dk-gaps" class="notice warn" hidden></div>
     <div id="dk-table" class="table-wrap" tabindex="0" role="region" aria-label="Datenkatalog"><table class="source-table"><thead id="dk-head"></thead><tbody id="dk-rows"></tbody></table></div>
     <p id="dk-empty" class="hint"></p>
@@ -401,8 +416,9 @@
     <h1 tabindex="-1">Verwaltung</h1>
     <p class="lead">Datenmodell, Rollen und Rechte, Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog.</p>
   </div>
+  <nav id="admin-nav" class="panel admin-nav" aria-label="Inhalt der Verwaltung"></nav>
   <section id="model-panel" class="panel" hidden>
-    <div class="results-head"><h2>Datenmodell</h2><span class="spacer"></span><button id="m-add" class="primary" type="button">+ Neues Feld</button></div>
+    <div class="results-head"><h2 tabindex="-1">Datenmodell</h2><span class="spacer"></span><button id="m-add" class="primary" type="button">+ Neues Feld</button></div>
     <p class="hint">Alle Objekte in KIMS und wie sie zusammenhängen. Neue Felder der KI-Anwendung und des Datenkatalogs legst du hier an, sie erscheinen dann im Formular, in den Rechten und im Export, bei KI-Anwendungen auch in der Übersicht.</p>
     <p class="label-text">Auswahlwerte pflegen</p>
     <div id="m-lists" class="choice-lists"></div>
@@ -412,11 +428,11 @@
     <details><summary>Protokoll des Datenmodells</summary><ol id="m-log" class="history"></ol></details>
   </section>
   <section id="access-panel" class="panel" hidden>
-    <div class="results-head"><h2>Personen</h2><span class="spacer"></span></div>
+    <div class="results-head"><h2 tabindex="-1">Personen</h2><span class="spacer"></span></div>
     <p class="hint">Wer sich im Portal anmeldet, erscheint hier mit der Rolle <span id="ac-default"></span>. Admin wird man nur im Portal. Namen müssen genau so lauten wie im Portal.</p>
     <div id="ac-people"></div>
     <form id="ac-person-form" class="inline-form"><label for="ac-person">Person vorab eintragen</label><input id="ac-person" class="input" maxlength="200" required><button class="secondary" type="submit">Hinzufügen</button></form>
-    <div class="results-head access-head"><h2>Rollen und Rechte</h2><span class="spacer"></span>
+    <div class="results-head access-head"><h2 tabindex="-1">Rollen und Rechte</h2><span class="spacer"></span>
       <button id="ac-discard" class="ghost" type="button" hidden>Verwerfen</button><button id="ac-save" class="primary" type="button" hidden>Änderungen speichern</button></div>
     <p class="hint">Ohne Eintrag besteht kein Zugriff, auch bei neuen Feldern. Die Auswahl in einer Gruppenzeile setzt alle Rechte darunter. Der Server prüft jede Anfrage gegen diese Tabelle.</p>
     <div id="ac-msg" class="msg" role="status"></div>
@@ -426,7 +442,7 @@
     <details><summary>Protokoll der Änderungen</summary><ol id="ac-log" class="history"></ol></details>
   </section>
   <section class="panel">
-    <h2>Jahreszeiten</h2>
+    <h2 tabindex="-1">Jahreszeiten</h2>
     <p class="hint">In diesen Wochen fallen Blütenblätter, Laub oder Schnee und stapeln sich auf den Fenstern. Beim Wischen mit der Maus oder dem Finger wirbeln sie weg. Haufen kannst du mit gedrückter Maustaste greifen und werfen. Nach 15 Minuten ohne Eingabe ist alles zugedeckt.</p>
     <ul id="season-list" class="season-list"></ul>
     <p class="hint">Der Hintergrund wechselt am 1. März, Juni, September und Dezember. Vorschau:
@@ -435,7 +451,7 @@
     <div id="season-msg" class="msg" role="status"></div>
   </section>
   <form id="prompt-form" class="panel" data-can="admin.prompt">
-    <h2>Prompts</h2>
+    <h2 tabindex="-1">Prompts</h2>
     <p class="hint">Jedes Merkmal aus Art. 3 Nr. 1 KI-Verordnung und jedes Feld mit KI-Hilfe hat einen eigenen Prompt, dazu kommt je Gruppe ein gemeinsamer Teil. Die Texte stützen sich auf Erwägungsgrund 12 und die nicht bindenden <a href="https://ai-act-service-desk.ec.europa.eu/sites/default/files/2025-08/commission_guidelines_on_the_definition_of_an_artificial_intelligence_system_established_by_regulation_eu_20241689_ai_actenglish_nf2skcqfrtjdfggjavcodopcwz4_112455.PDF" target="_blank" rel="noopener noreferrer">Leitlinien der Kommission<span class="visually-hidden"> (englisch, neues Fenster)</span></a> und sind juristisch nicht geprüft. Sprachmodell: <span id="prompt-model"></span></p>
     <div class="field"><label for="prompt-part">Prompt für</label><select id="prompt-part" class="input"></select></div>
     <p id="prompt-note" class="hint"></p>
@@ -451,7 +467,7 @@
     <div id="prompt-versions" class="plain"></div>
   </form>
   <section class="panel" data-can="admin.catalog">
-    <div class="results-head"><h2>Risikokatalog</h2><span class="spacer"></span><select id="k-group" class="input auto" aria-label="Nach Risikogruppe filtern"></select>
+    <div class="results-head"><h2 tabindex="-1">Risikokatalog</h2><span class="spacer"></span><select id="k-group" class="input auto" aria-label="Nach Risikogruppe filtern"></select>
       <button id="ar-add" class="primary" type="button">+ Additional Risk</button></div>
     <p class="hint">Macro Risks stehen fest, ihre deutschen Texte sind ein ungeprüfter Vorschlag. Additional Risks pflegst du hier. Welche Risiken zutreffen, steht bei der einzelnen KI-Anwendung. <span id="k-state"></span></p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Risikokatalog">
@@ -479,7 +495,9 @@
     <button type="button" role="tab" id="tab-risks" aria-controls="pane-risks">Risiken</button>
     <button type="button" role="tab" id="tab-standards" aria-controls="pane-standards">Vorgaben</button>
     <button type="button" role="tab" id="tab-docs" aria-controls="pane-docs">Dokumentation</button>
+    <button type="button" role="tab" id="tab-marketing" aria-controls="pane-marketing">Marketing Material</button>
   </div>
+  <div class="detail-body">
   <div class="panes">
     <div id="pane-sheet" class="side" role="tabpanel" aria-labelledby="tab-sheet">
     <form id="sheet" class="panel">
@@ -577,6 +595,40 @@
       </section>
       <section class="panel" data-can="area.history"><h2>Verlauf</h2><ol id="history" class="history"></ol></section>
     </div>
+    <div id="pane-marketing" class="side" role="tabpanel" aria-labelledby="tab-marketing" hidden>
+      <section class="panel" data-can="area.marketing">
+        <div class="results-head"><h2>Folie</h2><span class="spacer"></span>
+          <a id="mk-odp" data-can="action.export" class="button" href="#" download>Als ODP herunterladen</a>
+          <a id="mk-pdf" data-can="action.export" class="button" href="#" download>Als PDF herunterladen</a></div>
+        <p class="hint">Entsteht aus dem Factsheet. ODP ist das offene Format für Präsentationen, zum Beispiel für LibreOffice Impress.</p>
+        <div id="mk-slide" class="slide-frame"></div>
+        <div id="mk-editor"></div>
+        <div id="mk-msg" class="msg" role="status"></div>
+        <div><h3>Woher die Texte kommen</h3>
+          <table class="lineage-table"><thead><tr><th scope="col">Teil der Folie</th><th scope="col">Feld im Factsheet</th><th scope="col">Herkunft</th></tr></thead><tbody id="mk-lineage"></tbody></table></div>
+      </section>
+      <section class="panel" data-can="area.marketing">
+        <div class="results-head"><h2>Bilder</h2><span class="spacer"></span><button id="mk-image-add" data-can-edit="area.marketing" class="secondary" type="button">Bilder hochladen</button></div>
+        <p class="hint">Sie stehen auch rechts neben den anderen Reitern. PNG, JPEG oder WebP. Bitte keine Bilder mit echten Personendaten.</p>
+        <input id="mk-image-file" type="file" accept=".png,.jpg,.jpeg,.webp" multiple hidden>
+        <ul id="mk-images" class="materials"></ul><p id="mk-images-none" class="hint">Noch keine Bilder.</p>
+        <div id="mk-images-msg" class="msg" role="status"></div>
+      </section>
+      <section class="panel" data-can="area.marketing">
+        <div class="results-head"><h2>Dateien und Links</h2><span class="spacer"></span><button id="mk-file-add" data-can-edit="area.marketing" class="secondary" type="button">Dateien hochladen</button></div>
+        <input id="mk-file-file" type="file" accept=".pdf,.odp,.odt,.ods,.pptx,.docx,.xlsx" multiple hidden>
+        <ul id="mk-files" class="materials"></ul><p id="mk-files-none" class="hint">Noch keine Dateien und Links, zum Beispiel ein Flyer oder die Produktseite.</p>
+        <form id="mk-link-form" class="inline-form" data-can-edit="area.marketing"><label for="mk-link-title">Neuer Link</label><input id="mk-link-title" class="input" maxlength="120" placeholder="Titel" required>
+          <input id="mk-link-url" class="input" type="url" maxlength="2000" placeholder="https://…" aria-label="Adresse des Links" required><button class="secondary" type="submit">Hinzufügen</button></form>
+        <div id="mk-files-msg" class="msg" role="status"></div>
+      </section>
+    </div>
+  </div>
+  <aside id="shots" class="panel" aria-label="Bilder der Anwendung" hidden>
+    <figure><button type="button" class="shot" data-enlarge aria-label="Bild groß ansehen"><img alt=""></button><figcaption></figcaption></figure>
+    <p id="shots-none" class="hint">Noch kein Bild der Anwendung. <button id="shots-add" class="secondary" type="button">Bild hinzufügen</button></p>
+    <div class="shot-bar"><button type="button" class="ghost" data-turn="-1">← Zurück</button><span class="shot-count sub" role="status"></span><button type="button" class="ghost" data-turn="1">Weiter →</button></div>
+  </aside>
   </div>
 </div>
 </main>

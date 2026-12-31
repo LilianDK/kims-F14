@@ -16,13 +16,16 @@ import causes
 import criteria
 import datasets
 import fields
+import lineage
 import llm
+import materials
 import measures
 import model
 import prompts
 import risks
 import sbom
 import schema
+import slide
 import sources
 import standards
 import store
@@ -58,7 +61,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -173,6 +176,7 @@ def get(system_id: str) -> dict:
         return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
                         sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
                 "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"])}, "measures": measures.of_system(db, system_id),
+                "marketing": {"slide": slide.view(db, system_id, json.loads(row["data"])), "materials": materials.of_system(db, system_id)},
                 "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],
                 "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
 

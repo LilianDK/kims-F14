@@ -23,10 +23,12 @@ import assist
 import criteria
 import datasets
 import inventory
+import marketing
 import measures
 import model
 import store
 import schema
+import slide
 import sources
 from portal import User, current_user
 
@@ -61,6 +63,7 @@ def _resources() -> list[dict]:
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
     add("Ansichten", "area.vulns", "Sicherheitslücken", hint="Setzt voraus, dass die Rolle SBOM und Paketgraph sehen darf. Bearbeiten erlaubt, Lücken von Hand zu erfassen und die Listen sofort zu laden.")
     add("Ansichten", "area.report", "Management-Report", "r", hint="Zeigt nur, was die Rolle auch sonst lesen darf.")
+    add("Ansichten", "area.marketing", "Marketing Material (Folie, Bilder, Dateien)", hint="Ein Teil der Folie fehlt, wenn die Rolle die Felder dahinter nicht lesen darf.")
     add("Ansichten", "area.history", "Verlauf und wer zuletzt geändert oder geprüft hat", "r")
     for c in schema.CHAPTERS:
         add("Dokumentation", f"chapter.{c['id']}", f"{c['id']} {c['title']}")
@@ -149,6 +152,8 @@ def init() -> None:
             grant(db, "area.standards", {r["id"]: r["rights"].get("area.risks", "") for r in _roles(db)}, "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{CHAT}",)).rowcount:      # erst einmal klein anfangen
             grant(db, CHAT, {"risk-manager": "yes"}, "Start")
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.marketing')").rowcount:      # wie der Report, also nicht für „just another dude“
+            grant(db, "area.marketing", {r["id"]: "edit" if r["id"] == "business-owner" else "read" if r["rights"].get("area.report") else "" for r in _roles(db)}, "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.vulns')").rowcount:      # neue Ansicht: wer Pakete sieht, sieht auch ihre Lücken
             grant(db, "area.vulns", {r["id"]: "edit" if r["id"] == "risk-manager" else r["rights"].get("area.sbom", "") for r in _roles(db)}, "Start")
 
@@ -278,6 +283,8 @@ def _history(a: Access, entry: dict) -> dict | None:
         needed = [f"chapter.{detail.split(',')[0]}"]
     elif action in measures.SAVED:
         needed = ["area.risks"]
+    elif action in marketing.ACTIONS:
+        needed = ["area.marketing"]
     elif action.startswith("Datensatz "):
         needed = ["dataset.dataset_name"]
     elif action.startswith("SBOM "):
@@ -293,6 +300,13 @@ def _dataset(a: Access, d: dict) -> dict:
     values = {k: d["values"][k] for k in keys}
     return {**{k: d[k] for k in ("id", "number", "role", "test_id", "revision")}, "values": values,
             "filled": sum(bool(values.get(f["key"])) for f in datasets.PROFILE)}
+
+
+def _marketing(a: Access, found: dict) -> dict:
+    """Folie nur mit Teilen, deren Grundlage die Rolle lesen darf. Personen nur, wenn sie den Verlauf sieht."""
+    named = a.reads("area.history")
+    parts = [{**p, "user": p["user"] if named else ""} for p in found["slide"]["parts"] if all(a.reads(f"field.{k}") for k in slide.BY_KEY[p["key"]]["basis"] if f"field.{k}" in BY_ID)]
+    return {"slide": {**found["slide"], "parts": parts}, "materials": [{**m, "user": m["user"] if named else ""} for m in found["materials"]]}
 
 
 def _risk_check(a: Access, found: dict) -> dict:
@@ -323,6 +337,8 @@ def view(a: Access, s: dict) -> dict:
         out["risk_check"] = _risk_check(a, s["risk_check"])
         out["measures"] = [{**m, "requirements": m["requirements"] if a.reads("area.standards") else [], "user": m["user"] if a.reads("area.history") else ""} for m in s["measures"]]
     if "history" in s:      # Einzelansicht
+        if a.reads("area.marketing"):
+            out["marketing"] = _marketing(a, s["marketing"])
         out["history"] = [h for h in (_history(a, e) for e in s["history"]) if h] if a.reads("area.history") else []
         out["datasets"] = [_dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []
         out["documentation"] = {c: d for c, d in s["documentation"].items() if a.reads(f"chapter.{c}")}

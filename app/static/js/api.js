@@ -44,6 +44,7 @@ export const api = {
   removeDataset: (s, d) => request(`${system(s.id)}/datasets/${d.id}`, "DELETE"),
   sources: () => request("api/sources"),
   sourceAttributes: () => request("api/sources/attributes"),
+  saveAttributeKind: (id, kind) => request("api/sources/attributes/kind", "PUT", { id, kind }),
   saveSource: (s, values, systems) => request(s ? `api/sources/${encodeURIComponent(s.id)}` : "api/sources", s ? "PUT" : "POST", { values, systems, ...(s ? { revision: s.revision } : {}) }),
   removeSource: (s) => request(`api/sources/${encodeURIComponent(s.id)}`, "DELETE"),
   standards: () => request("api/standards"),
@@ -93,6 +94,18 @@ export const api = {
   prompt: () => request("api/prompt"),
   savePrompt: (key, version, text) => request(`api/prompt/${encodeURIComponent(key)}`, "PUT", { version, text }),
   chapterVersions: (s, chapter) => request(`${system(s.id)}/chapters/${chapter}/versions`),
+  saveSlide: (s, texts, ai) => request(`${system(s.id)}/slide`, "PUT", { revision: s.marketing.slide.revision, texts, ai }),
+  suggestPart: (s, part, notes) => request(`${system(s.id)}/slide/${part}/suggest`, "POST", { notes }),
+  confirmPart: (s, part) => request(`${system(s.id)}/slide/${part}/confirm`, "POST", { revision: s.marketing.slide.revision }),
+  slideUrl: (s, kind) => `${system(s.id)}/slide.${kind}`,
+  async addMaterial(s, file) {
+    const r = await fetch(`${system(s.id)}/materials/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    return answer(r);
+  },
+  addLink: (s, title, url) => request(`${system(s.id)}/links`, "POST", { title, url }),
+  changeMaterial: (s, m, title, alt, first) => request(`${system(s.id)}/materials/${m.id}/about`, "PUT", { title, alt, first }),
+  removeMaterial: (s, m) => request(`${system(s.id)}/materials/${m.id}`, "DELETE"),
+  materialUrl: (s, m) => `${system(s.id)}/materials/${m.id}/content`,
   pdfUrl: (s) => `${system(s.id)}/pdf`,
   exportUrl: (s) => `${system(s.id)}/export`,
 };

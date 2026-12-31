@@ -184,5 +184,19 @@
   "source.dk_pii_handling": 183,
   "source.dk_social_impact": 184,
   "source.dk_bias": 185,
-  "source.dk_limitations": 186
+  "source.dk_limitations": 186,
+  "slide.Teil": 187,
+  "slide.Text": 188,
+  "slide.Herkunft": 189,
+  "slide.Modell": 190,
+  "slide.Von": 191,
+  "slide.Am": 192,
+  "material.Art": 193,
+  "material.Titel": 194,
+  "material.Beschreibung": 195,
+  "material.Datei": 196,
+  "material.Größe": 197,
+  "material.Adresse": 198,
+  "material.Von": 199,
+  "material.Am": 200
 }

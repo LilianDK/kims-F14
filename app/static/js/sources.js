@@ -1,5 +1,5 @@
 // Datenkatalog: alle Daten über alle KI-Anwendungen hinweg, dazu der Abschnitt „Genutzte Daten“ auf der Detailseite
-import { $, errorHtml, esc, moment } from "./dom.js";
+import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { api } from "./api.js";
 import { control, fitTextareas, plain, readFields } from "./fields.js";
 import { edits, empty, fieldOf, nameOf, reads, shown, state } from "./state.js";
@@ -33,8 +33,8 @@ const count = (m) => m.objects.reduce((sum, o) => sum + o.attributes.length, 0);
 
 /** Alle Attribute als flache Liste: aus den Datenmodellen, dazu was in Einträgen und Datensätzen als Attribute eingetragen ist */
 const flat = () => [...models.flatMap((m) => m.objects.flatMap((o) => o.attributes.map((x) => ({ ...x, systems: m.system ? [m.system] : [], object: o.title })))),
-  ...data.sources.flatMap((s) => lines(s.values.dk_attributes).map((label) => ({ id: s.number, label, type: "", meaning: "", note: "im Datenkatalog eingetragen", pii: false, systems: s.systems, object: s.values.name }))),
-  ...data.datasets.flatMap((d) => lines(d.values["dataset_structure.fields"]).map((label) => ({ id: d.number, label, type: "", meaning: "", note: "im Datenprofil unter „Felder“ eingetragen", pii: false, systems: [d.system], object: d.values.dataset_name })))];
+  ...data.sources.flatMap((s) => lines(s.values.dk_attributes).map((label) => ({ id: s.number, label, type: "", meaning: "", note: "im Datenkatalog eingetragen", used: [], pii: false, systems: s.systems, object: s.values.name }))),
+  ...data.datasets.flatMap((d) => lines(d.values["dataset_structure.fields"]).map((label) => ({ id: d.number, label, type: "", meaning: "", note: "im Datenprofil unter „Felder“ eingetragen", used: [], pii: false, systems: [d.system], object: d.values.dataset_name })))];
 
 function modelRow(m) {
   const cells = { dk_usage: esc(field("dk_usage")?.options[0]?.label), dk_pii: m.objects.some((o) => o.attributes.some((x) => x.pii)) ? proposed : "" };
@@ -77,14 +77,37 @@ function drawEntries() {
   return [sources.length + sets.length + known.length, total, "Einträge"];
 }
 
+/** Vorschlag nach Regeln oder von Hand gewählt. Wer den Katalog pflegt, ändert es mit einem Klick. */
+function kindHtml(x) {
+  const text = `${x.kind ? `<span class="kind kind-${x.kind}">${x.kind}</span>` : open}${x.kind && !x.chosen ? ' <span class="sub">Vorschlag</span>' : ""}`;
+  return x.chosen === undefined || !mayCreate() ? text : `${text}<button type="button" class="expand" data-kind="${esc(x.id)}" aria-label="${esc(x.label)}: fachlich oder technisch ändern">Ändern</button>`;
+}
+
+/** Auswahl anstelle des Knopfes, erst beim Klick, sonst stünden Tausende Auswahlfelder in der Tabelle */
+function editKind(button) {
+  const { kind: id } = button.dataset, x = models.flatMap((m) => m.objects.flatMap((o) => o.attributes)).find((a) => a.id === id), cell = button.closest("td");
+  cell.innerHTML = `<select class="input" aria-label="${esc(x.label)}: fachlich oder technisch">${[["", "Vorschlag von KIMS"], ["fachlich", "fachlich"], ["technisch", "technisch"]].map(([value, label]) => option(value, label, x.chosen ? x.kind : "")).join("")}</select>`;
+  const select = cell.firstChild;
+  select.focus();
+  const back = () => { cell.innerHTML = kindHtml(x); };
+  select.addEventListener("change", async () => {
+    try { Object.assign(x, await api.saveAttributeKind(id, select.value)); $("dk-msg").textContent = `${x.label}: gespeichert.`; } catch (err) { $("dk-msg").innerHTML = errorHtml(err.message); }
+    back();
+    cell.querySelector("button")?.focus();
+  });
+  select.addEventListener("keydown", (e) => { if (e.key === "Escape") { back(); cell.querySelector("button").focus(); } });
+}
+
 function drawAttributes() {
   const words = $("dk-search").value.trim().toLowerCase(), app = $("dk-app").value, all = flat();
-  const found = all.filter((x) => (!app || x.systems.includes(app)) && (!words || [x.id, x.label, x.object, x.type, x.meaning, x.note, ...x.systems.map(nameOf)].join(" ").toLowerCase().includes(words)));
+  const kind = $("dk-kind").value;
+  const found = all.filter((x) => (!app || x.systems.includes(app)) && (!kind || (x.kind || "offen") === kind) && (!words || [x.id, x.label, x.object, x.type, x.meaning, x.note, x.kind, x.filled, ...x.used, ...x.systems.map(nameOf)].join(" ").toLowerCase().includes(words)));
   const gaps = models.filter((m) => !m.objects.length && (!app || m.system === app) && !all.some((x) => x.systems.includes(m.system)));
   $("dk-gaps").textContent = gaps.length ? `Noch ohne Attribute: ${gaps.map((m) => m.name).join(", ")}. Mit einem Eintrag im Datenkatalog lassen sie sich ergänzen.` : "";
-  $("dk-head").innerHTML = ["Attribut", "Objekt", "Art", "Bedeutung", "PII", "KI-Anwendungen"].map((h) => `<th scope="col">${h}</th>`).join("");
+  $("dk-head").innerHTML = ["Attribut", "Objekt", "Datentyp", "Bedeutung", "Fachlich oder technisch", "Befüllt durch", "Verwendet für", "PII", "KI-Anwendungen"].map((h) => `<th scope="col">${h}</th>`).join("");
   $("dk-rows").innerHTML = found.map((x) => `<tr><th scope="row">${esc(x.label)}<span class="sub mono">${esc(x.id)}</span></th><td>${esc(x.object)}</td><td>${esc(x.type) || open}</td>
-    <td>${esc(x.meaning) || (x.note ? "" : open)}${x.note ? `<span class="sub">${esc(x.note)}</span>` : ""}</td><td>${x.pii ? proposed : ""}</td><td>${apps(x.systems) || "KIMS"}</td></tr>`).join("");
+    <td>${esc(x.meaning) || (x.note ? "" : open)}${x.note ? `<span class="sub">${esc(x.note)}</span>` : ""}</td>
+    <td>${kindHtml(x)}</td><td>${esc(x.filled) || open}</td><td>${x.used.map(esc).join(", ")}</td><td>${x.pii ? proposed : ""}</td><td>${apps(x.systems) || "KIMS"}</td></tr>`).join("");
   return [found.length, all.length, "Attribute"];
 }
 
@@ -92,6 +115,7 @@ function render() {
   const attributes = view === "attributes", [found, total, what] = attributes ? drawAttributes() : drawEntries();
   $("dk-view").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
   $("dk-origin").hidden = $("dk-filters").hidden = attributes;
+  $("dk-kind").hidden = $("dk-kinds").hidden = !attributes;
   $("dk-gaps").hidden = !attributes || !$("dk-gaps").textContent;
   $("dk-count").textContent = found === total ? total : `${found} von ${total}`;
   $("dk-what").textContent = what;
@@ -169,11 +193,12 @@ export function renderUsed(system) {
 }
 
 export function initSources() {
-  for (const id of ["dk-search", "dk-app", "dk-origin", "dk-filters"]) $(id).addEventListener("input", render);
+  for (const id of ["dk-search", "dk-app", "dk-kind", "dk-origin", "dk-filters"]) $(id).addEventListener("input", render);
   $("dk-add").addEventListener("click", () => openEntry(null));
   $("dk-view").addEventListener("click", (e) => { const wanted = e.target.closest("[data-view]")?.dataset.view; if (wanted) { view = wanted; render(); } });
   $("dk-rows").addEventListener("click", (e) => {
     const { model, set } = e.target.closest("button")?.dataset ?? {};
+    if (e.target.dataset.kind) editKind(e.target);
     if (set) openSet(data.datasets.find((d) => d.id === set));
     if (model === undefined) return;
     view = "attributes"; $("dk-app").value = model; $("dk-search").value = "";

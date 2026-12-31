@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import lineage
+
 APPS = json.loads((Path(__file__).parent / "seed" / "attributes.json").read_text(encoding="utf-8"))
 OWN = "KIMS-F14"   # diese Anwendung, ihre Attribute kommen aus model.py
 # Namen von Attributen, die meist eine Person nennen. Vorschlag, nicht geprüft
@@ -16,4 +18,4 @@ def of(name: str) -> dict | None:
     if not (app := APPS.get(name)):
         return None
     return {"stand": app["commit"], "objects": [{"title": o["name"], "text": " ".join(filter(None, [f"{o['kind']}.", o["text"]])), "attributes": [
-        {"id": f"{name}.{o['name']}.{label}", "label": label, "type": type_, "meaning": meaning, "note": "", "pii": label in _NAMES or (label == "name" and o["name"] in _PEOPLE)} for label, type_, meaning in o["attributes"]]} for o in app["objects"]]}
+        {"id": f"{name}.{o['name']}.{label}", "label": label, "type": type_, "meaning": meaning, "note": "", "kind": more[0] if more else lineage.kind(label, type_), "filled": "", "used": [], "pii": label in _NAMES or (label == "name" and o["name"] in _PEOPLE)} for label, type_, meaning, *more in o["attributes"]]} for o in app["objects"]]}

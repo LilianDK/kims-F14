@@ -1,5 +1,5 @@
 """Eingaben der API. Die Felder des Factsheets prüft schema.clean()."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,6 +35,26 @@ class Generate(Revision):
     criteria: list[str] | None = None  # ohne Angabe alle, die nicht unter Human Control stehen
 
 
+class SlideUpdate(Revision):
+    texts: dict[str, Annotated[str, Field(max_length=5000)]]        # Teil der Folie und Text, leer: wieder aus dem Factsheet
+    ai: dict[str, str] = {}                                         # Teil und Kennung des übernommenen Vorschlags
+
+
+class Suggest(Strict):
+    notes: str = Field("", max_length=1000)
+
+
+class NewLink(Strict):
+    title: str = Field(max_length=200)
+    url: str = Field(max_length=2000)
+
+
+class MaterialUpdate(Strict):
+    title: str = Field(max_length=200)
+    alt: str = Field("", max_length=1000)
+    first: bool = False         # an den Anfang
+
+
 class ChapterText(Strict):
     version: int  # Version, auf der die Änderung beruht (0 = Kapitel war leer)
     text: str
@@ -58,6 +78,11 @@ class NewSource(Strict):
 
 class SourceUpdate(NewSource):
     revision: int
+
+
+class AttributeKind(Strict):
+    id: str = Field(max_length=300)
+    kind: Literal["", "fachlich", "technisch"]
 
 
 class StandardCheck(Revision):

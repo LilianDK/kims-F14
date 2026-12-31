@@ -12,14 +12,16 @@ import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
 import { initMeasures } from "./measures.js";
+import { discardMarketing, initMarketing, marketingDirty, renderMarketing } from "./marketing.js";
+import { initShots, renderShots } from "./shots.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
 import { bought, classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
 
 let current = null, chapter = "A1", editing = "", onChange = () => {};
 const dirty = { sheet: false, chapter: false, criteria: false };
 
-export const hasUnsaved = () => dirty.sheet || dirty.chapter || dirty.criteria || assessmentDirty() || risksDirty();
-export const discard = () => { dirty.sheet = dirty.chapter = dirty.criteria = false; discardAssessment(); discardRisks(); };
+export const hasUnsaved = () => dirty.sheet || dirty.chapter || dirty.criteria || assessmentDirty() || risksDirty() || marketingDirty();
+export const discard = () => { dirty.sheet = dirty.chapter = dirty.criteria = false; discardAssessment(); discardRisks(); discardMarketing(); };
 
 function renderHead() {
   const s = current;
@@ -119,6 +121,7 @@ function accept(system) {
   if (reads("area.sbom")) renderSboms(system);
   if (reads("area.vcio")) renderAssessment(system);
   if (reads("area.risks")) renderRisks(system);
+  if (reads("area.marketing")) renderMarketing(system); else renderShots(system);
   renderHistory();
 }
 
@@ -158,7 +161,7 @@ export function initDetail(changed, removed) {
     e.preventDefault();
     run("criteria-msg", async () => { const saved = await api.update(current, readFields($("criteria-form"))); dirty.criteria = false; return saved; }, afterCheck);
   });
-  initTabs((pane) => fitTextareas(pane));
+  initTabs((pane) => { fitTextareas(pane); $("detail").classList.toggle("no-shots", pane.id === "pane-marketing"); });      // dort sind die Bilder ohnehin zu sehen
   initSections($("sheet-fields"));
   initAssist(() => current, (system) => { accept(system); renderSheet(); }, () => dirty.sheet);
   $("sheet").addEventListener("click", (e) => {
@@ -176,6 +179,8 @@ export function initDetail(changed, removed) {
   initAssessment(accept);
   initRisks(accept);
   initMeasures(accept);
+  initMarketing(accept);
+  initShots(() => { showTab("marketing", true); $("mk-image-add").focus(); });
   $("sheet").addEventListener("input", (e) => { if (!e.target.closest(".assist")) dirty.sheet = true; });      // Stichpunkte an die KI gehören nicht zum Factsheet
   $("sheet").addEventListener("submit", (e) => {
     e.preventDefault();

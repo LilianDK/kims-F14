@@ -158,9 +158,9 @@ def sources(found: dict, models: list[dict], systems: list[dict], user) -> bytes
     if labels:
         rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
         _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
-    rows = [[m["name"], o["title"], a["id"], a["label"], a["type"], a["meaning"] or OPEN, a["note"], "ja (Vorschlag)" if a["pii"] else ""] for m in models for o in m["objects"] for a in o["attributes"]]
-    rows += [[m["name"], OPEN, *[""] * 6] for m in models if not m["objects"]]
-    _sheet(wb.create_sheet(), "Alle Attribute", [["KI-Anwendung", "Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "PII"], *rows], {6, 7})
+    rows = [[m["name"], o["title"], a["id"], a["label"], a["type"], a["meaning"] or OPEN, a["note"], a["kind"] or OPEN, a["filled"] or OPEN, ", ".join(a["used"]), "ja (Vorschlag)" if a["pii"] else ""] for m in models for o in m["objects"] for a in o["attributes"]]
+    rows += [[m["name"], OPEN, *[""] * 9] for m in models if not m["objects"]]
+    _sheet(wb.create_sheet(), "Alle Attribute", [["KI-Anwendung", "Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "Fachlich oder technisch", "Befüllt durch", "Verwendet für", "PII"], *rows], {6, 7, 9, 10})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

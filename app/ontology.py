@@ -19,6 +19,8 @@ RELATIONS = [
     ("system", "sbom", "1", "n", "ist beschrieben durch", ""),
     ("system", "check", "1", "n", "hat Risiko", "hasRisk"),
     ("system", "measure", "1", "n", "setzt um", "hasRiskControl"),
+    ("system", "slide", "1", "1", "wird vorgestellt durch", ""),
+    ("system", "material", "1", "n", "ist gezeigt in", ""),
     ("system", "requirement_check", "1", "n", "wird geprüft gegen", ""),
     ("system", "assessment", "1", "1", "ist bewertet durch", ""),
     ("sbom", "component", "1", "n", "enthält", "hasComponent"),

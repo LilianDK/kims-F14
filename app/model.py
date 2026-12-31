@@ -10,10 +10,13 @@ from pathlib import Path
 
 import criteria
 import datasets
+import lineage
+import materials
 import measures
 import ontology
 import risks
 import schema
+import slide
 import sources
 import standards
 import vulns
@@ -238,6 +241,10 @@ def entities(own: list[dict]) -> dict:
         ("requirement", "Vorgabe", 4, 5, "Anforderung aus Grundschutz++ (geladen vom BSI) oder ISO/IEC 27001. Steht fest.",
          [("Nr.", "Kennung"), ("Standard", "fest", ", ".join(s["title"] for s in standards.STANDARDS.values())), ("Thema", "Text"), ("Titel", "Text"), ("Anforderung", "langer Text"), ("Hinweise", "langer Text"),
           ("Sicherheitsniveau", "Auswahl", "normal, erhöht"), ("Zielobjekte", "Text"), ("Entspricht", "Verweise", "Anhang A der ISO 27001 und Grundschutz++, nach der Zuordnung des BSI")]),
+        ("slide", "Folie", 1, 5, "Ein Teil der Folie im Marketing Material: " + ", ".join(p["title"] for p in slide.PARTS) + ". Ohne eigenen Text folgt er dem Factsheet.",
+         [("Teil", "fest"), ("Text", "langer Text"), ("Herkunft", "Auswahl", ", ".join(slide.WORDS.values())), ("Modell", "Text"), *_WHO]),
+        ("material", "Material", 1, 6, "Bild, Datei oder Link im Marketing Material. Bilder stehen auch neben dem Factsheet.",
+         [("Art", "Auswahl", ", ".join(materials.KINDS.values())), ("Titel", "Text", "Pflicht"), ("Beschreibung", "Text", "bei Bildern für Vorleseprogramme"), ("Datei", "Datei"), ("Größe", "Zahl"), ("Adresse", "Text", "nur bei Links"), *_WHO]),
         ("component", "Paket", 4, 2, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
         ("vulnerability", "Sicherheitslücke", 5, 2, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
          [("Kennung", "Text", "meist CVE-Nummer"), ("Schwere", "Auswahl", ", ".join(vulns.SEVERITIES.values())), ("CVSS", "Zahl"), ("Wird ausgenutzt", "Ja oder Nein", "nach der Liste der CISA"), ("Betroffen ab", "Text"),
@@ -252,6 +259,7 @@ def entities(own: list[dict]) -> dict:
         for a in attributes:
             key = keys.get(object_id, {}).get(a["label"], a["label"])
             a["id"] = own_ids[key] if object_id in OBJECTS and key in own_ids else field_id(FIXED_IDS[f"{object_id}.{key}"])
+            a["name"] = key
         return attributes
     return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "airo": ontology.CLASSES.get(i, ""), "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
             "relations": ontology.relations()}
@@ -261,9 +269,13 @@ def entities(own: list[dict]) -> dict:
 _NAMES = {("person", "Name"), ("source", "Verantwortliche Person"), ("measure", "Verantwortlich")}
 
 
+_MEANINGS = json.loads((Path(__file__).parent / "seed" / "meanings.json").read_text(encoding="utf-8"))      # Schlüssel wie in field_ids.json, für Attribute ohne Hinweis im Feld
+
+
 def catalogue(own: list[dict], hidden: dict[str, set[str]]) -> list[dict]:
     """Objekte und Attribute von KIMS für den Datenkatalog, immer aus dem Datenmodell. hidden: Bezeichnungen je Objekt, die die Person nicht lesen darf"""
     meaning = {(name, f["label"]): f.get("hint", "") for name, found in [("system", schema.FIELDS), ("dataset", datasets.FIELDS), ("source", sources.FIELDS)] for f in found}
     return [{"id": o["id"], "title": o["title"], "text": o["text"],
-             "attributes": [{**{k: a[k] for k in ("id", "label", "type", "note")}, "meaning": meaning.get((o["id"], a["label"]), ""), "pii": "Person" in a["type"].split(", ") or (o["id"], a["label"]) in _NAMES}
+             "attributes": [{**{k: a[k] for k in ("id", "label", "type", "note")}, "meaning": meaning.get((o["id"], a["label"]), "") or _MEANINGS.get(f"{o['id']}.{a['name']}", ""),
+                             "kind": lineage.own_kind(o["id"], a["type"], a["name"]), "filled": lineage.filled(o["id"], a["name"], a["type"]), "used": lineage.used(o["id"], a["name"]), "pii": "Person" in a["type"].split(", ") or (o["id"], a["label"]) in _NAMES}
                             for a in o["attributes"] if a["label"] not in hidden.get(o["id"], ())]} for o in entities(own)["objects"]]

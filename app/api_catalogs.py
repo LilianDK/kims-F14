@@ -16,7 +16,7 @@ import standards
 import structure
 import vulnfeeds
 from access import Access
-from models import ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
+from models import AttributeKind, ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
 from web import LoggedIn, editable, excel, visible
 
 api = APIRouter()
@@ -42,7 +42,12 @@ def _attributes(user: Access) -> list[dict]:
     user.need_read("source.name")
     names = {s["id"]: s["values"]["name"] for s in inventory.list_all() if user.covers(s["id"])}
     found = [{"system": i, "name": name, **({"stand": "", "objects": _objects(user)} if name == structure.OWN else structure.of(name) or {"stand": "", "objects": []})} for i, name in names.items()]
-    return found if structure.OWN in names.values() else [{"system": "", "name": "KIMS", "stand": "", "objects": _objects(user)}, *found]
+    if structure.OWN not in names.values():
+        found = [{"system": "", "name": "KIMS", "stand": "", "objects": _objects(user)}, *found]
+    chosen = catalogs.attribute_kinds()
+    for a in (a for m in found for o in m["objects"] for a in o["attributes"]):
+        a |= {"kind": chosen.get(a["id"], a["kind"]), "chosen": a["id"] in chosen}
+    return found
 
 
 def _linked(user: Access, sent: list[str] | None, source_id: str = "") -> list[str] | None:
@@ -72,6 +77,16 @@ def list_sources(user: LoggedIn):
 @api.get("/api/sources/attributes")
 def list_attributes(user: LoggedIn):
     return _attributes(user)
+
+
+@api.put("/api/sources/attributes/kind")
+def put_attribute_kind(body: AttributeKind, user: LoggedIn):
+    """Von Hand festlegen, ob ein Attribut fachlich oder technisch ist. Leer: wieder der Vorschlag"""
+    user.need("source.name")
+    if not any(a["id"] == body.id for m in _attributes(user) for o in m["objects"] for a in o["attributes"]):
+        raise HTTPException(404, "Dieses Attribut gibt es nicht.")
+    catalogs.save_attribute_kind(body.id, body.kind, user.name)
+    return next(a for m in _attributes(user) for o in m["objects"] for a in o["attributes"] if a["id"] == body.id)
 
 
 @api.post("/api/sources", status_code=201)

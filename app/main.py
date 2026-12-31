@@ -35,6 +35,8 @@ Aufbau:
   access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
   pdf.py        Auszug einer Anwendung als PDF
+  marketing.py  Marketing Material: slide.py die Folie, slidefile.py ihre Dateien, materials.py Bilder, Dateien und Links
+  lineage.py    Woher jedes Attribut im Datenkatalog kommt
   static/       Oberfläche (Aussehen: static/css/theme.css)
 """
 from contextlib import asynccontextmanager
@@ -48,6 +50,7 @@ import access
 import api_admin
 import api_catalogs
 import api_chat
+import api_marketing
 import api_systems
 import catalogs
 import chat
@@ -56,10 +59,13 @@ import criteria
 import datasets
 import inventory
 import llm
+import marketing
+import materials
 import measures
 import risks
 import sbom
 import schema
+import slide
 import sources
 import standardfeed
 import store
@@ -77,6 +83,7 @@ async def lifespan(_app: FastAPI):
     inventory.init()
     access.refresh()
     access.init()
+    marketing.seed()
     if config.VULN_UPDATE:
         vulnfeeds.loop.start()
     if config.STANDARDS_UPDATE:
@@ -166,12 +173,13 @@ def get_schema(user: LoggedIn):
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL), "chat": chat.examples(user) if config.LLM_BASE_URL and user.reads(access.CHAT) else [],
             "measure_states": measures.STATES if user.reads("area.risks") else {},
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
+            "materials": {"types": list(materials.TYPES), "slide_words": slide.MAX_WORDS},
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
             "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}
 
 
-PARTS = (api_systems, api_catalogs, api_chat, api_admin)
+PARTS = (api_systems, api_marketing, api_catalogs, api_chat, api_admin)
 for part in PARTS:
     app.include_router(part.api)
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

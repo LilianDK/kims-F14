@@ -1,0 +1,195 @@
+{
+  "docsi-F14": {
+    "complication": "Dokumentation entsteht neben der eigentlichen Arbeit und kostet viel Zeit. Texte veralten, widersprechen sich, und für jede Zielgruppe braucht es eine eigene Fassung.",
+    "images": [
+      {
+        "file": "docsi-F14-1.webp",
+        "title": "Buch lesen",
+        "alt": "Links steht das Inhaltsverzeichnis des Buchs, rechts das Kapitel zu Aufbau und Schnittstellen einer Beispielanwendung."
+      },
+      {
+        "file": "docsi-F14-2.webp",
+        "title": "Anleitung mit Bildern",
+        "alt": "Das Kapitel zur Bedienung zeigt Schritte und darunter ein Bild der beschriebenen Anwendung."
+      }
+    ]
+  },
+  "emunutes-F14": {
+    "complication": "Mitschreiben und Protokollieren kosten Zeit und lenken vom Gespräch ab. Später ist oft schwer nachzuvollziehen, wer was in welchem Zusammenhang gesagt hat.",
+    "images": [
+      {
+        "file": "emunutes-F14-1.webp",
+        "title": "Hauptseite",
+        "alt": "Links stehen die Angaben zu einer neuen Besprechung, rechts das Protokoll einer Beispielbesprechung."
+      },
+      {
+        "file": "emunutes-F14-2.webp",
+        "title": "Laufende Aufnahme",
+        "alt": "Links steht der mitgeschriebene Text, in der Mitte stehen die Aussagen, rechts die Themen. Unten sind Pegel und Schaltflächen. Ein Hinweis meldet, dass der Ton übersteuert ist."
+      },
+      {
+        "file": "emunutes-F14-3.webp",
+        "title": "Kodierprofil bearbeiten",
+        "alt": "Das Profil Besprechung ist geöffnet. Je Kategorie gibt es Name, Darstellung, Definition, Ankerbeispiel und Kodierregel."
+      }
+    ]
+  },
+  "probe-ARC": {
+    "complication": "Ausschreibungen bestehen aus vielen Unterlagen. Risiken, offene Fragen und Aufgaben fallen leicht erst spät auf, wenn schon am Angebot gearbeitet wird.",
+    "images": [
+      {
+        "file": "probe-ARC-1.webp",
+        "title": "Hauptseite",
+        "alt": "Links stehen die Einstellungen und das Hochladen, rechts der Überblick der gewählten Ausschreibung mit Einstufung RFP."
+      },
+      {
+        "file": "probe-ARC-2.webp",
+        "title": "Opportunity File mit Deckblatt",
+        "alt": "Oben steht das ausgefüllte Deckblatt mit Quellen, rechts der Chat, darunter beginnen die Abschnitte."
+      },
+      {
+        "file": "probe-ARC-3.webp",
+        "title": "Unterlagen hochladen",
+        "alt": "Unten links liegt das Feld zum Hochladen, darunter die Tabelle mit der fertigen Ausschreibung."
+      }
+    ]
+  },
+  "spotter-ARC": {
+    "complication": "Entdeckte Ausschreibungen liegen an verschiedenen Stellen. Warum ein Angebot abgegeben wurde oder nicht, lässt sich später kaum nachvollziehen.",
+    "images": [
+      {
+        "file": "spotter-ARC-1.webp",
+        "title": "Ausschreibung bewerten",
+        "alt": "Links steht die Liste der Ausschreibungen, rechts die gewählte mit den Rückmeldungen zweier Abteilungen. Alle Einträge sind erfunden."
+      },
+      {
+        "file": "spotter-ARC-2.webp",
+        "title": "Übersicht der Ausschreibungen",
+        "alt": "Tabelle mit Status, Phase, Rückmeldung und Abgabefrist. Alle Einträge sind erfunden."
+      }
+    ]
+  },
+  "leaper-ARC": {
+    "complication": "Angaben zu Geschäftspartnern sind verstreut. Wer zu welchem Konzern gehört und welcher Partner bei einem Thema Kompetenzen hat, ist nicht auf einen Blick zu sehen.",
+    "images": [
+      {
+        "file": "leaper-ARC-1.webp",
+        "title": "Tabelle der Geschäftspartner",
+        "alt": "Neun erfundene Partner mit Stufe, Art, Beschreibung und Kontakten. Rechts steht der Knopf Bearbeiten."
+      },
+      {
+        "file": "leaper-ARC-2.webp",
+        "title": "Radar der Kompetenzen",
+        "alt": "Punkte in Themen und Stufen. Rechts stehen die Sätze zum gewählten Partner."
+      },
+      {
+        "file": "leaper-ARC-3.webp",
+        "title": "Graph der Beziehungen",
+        "alt": "Ebenen von den Industrien bis zu den OPIDs. Gestrichelte Linien zeigen Beteiligungen mit ihrem Anteil."
+      }
+    ]
+  },
+  "bloodhound-F14": {
+    "complication": "Über viele Besprechungen geht der Überblick verloren: Was wurde beschlossen, was ist noch offen? Widersprüche und Wiederholungen fallen niemandem auf.",
+    "images": [
+      {
+        "file": "bloodhound-F14-1.webp",
+        "title": "Zeitachse",
+        "alt": "Oben stehen die Filter für Arten und Themen. Darunter zeigt die Zeitachse das Thema Database mit Ergebnissen, Wiederholungen und einem Widerspruch."
+      },
+      {
+        "file": "bloodhound-F14-2.webp",
+        "title": "Widersprüche unter der Zeitachse",
+        "alt": "Ein roter Kasten nennt die Zahl der Widersprüche. Darunter steht je Widerspruch eine Erklärung mit den beteiligten Ergebnissen."
+      },
+      {
+        "file": "bloodhound-F14-3.webp",
+        "title": "Verarbeitete Dokumente",
+        "alt": "Tabelle mit Name, Datum, Typ, Themen und Zusammenfassung je Dokument. Darüber liegt der Bereich zum Hochladen."
+      }
+    ]
+  },
+  "hornet-ARC": {
+    "complication": "Projektreferenzen liegen verstreut und sind unterschiedlich vollständig. Vorhandene Dokumente müssen abgetippt werden, dabei entstehen Fehler.",
+    "images": [
+      {
+        "file": "hornet-ARC-1.webp",
+        "title": "Liste der Projektreferenzen",
+        "alt": "Oben stehen Suche und Filter, darunter die Tabelle mit erfundenen Beispielprojekten."
+      },
+      {
+        "file": "hornet-ARC-2.webp",
+        "title": "Steckbrief neben der Liste",
+        "alt": "Rechts stehen alle Angaben zur gewählten Referenz und die Knöpfe zum Merken und Herunterladen."
+      },
+      {
+        "file": "hornet-ARC-3.webp",
+        "title": "Formular Neue Referenz",
+        "alt": "Oben ist das Feld für PDF oder Word. Darunter folgen die Abschnitte des Formulars."
+      }
+    ]
+  },
+  "firefly-ARC": {
+    "complication": "Lebensläufe veralten und müssen für jedes Angebot neu angepasst werden. Übertragen, Übersetzen und Korrigieren von Hand kostet Zeit.",
+    "images": [
+      {
+        "file": "firefly-ARC-1.webp",
+        "title": "Mein Profil",
+        "alt": "Links steht das Formular, rechts der fertige Lebenslauf einer erfundenen Person."
+      },
+      {
+        "file": "firefly-ARC-2.webp",
+        "title": "Projektreferenzen",
+        "alt": "Links stehen Filter und die Liste der Referenzen, rechts der Steckbrief des gewählten Projekts."
+      },
+      {
+        "file": "firefly-ARC-3.webp",
+        "title": "Vorschläge zum Formulieren",
+        "alt": "Unter dem Textfeld stehen drei Fassungen: Knapp, Sachlich und Professionell. Neben jeder steht der Knopf Übernehmen."
+      }
+    ]
+  },
+  "quackflow-F14": {
+    "complication": "Angaben aus vielen PDFs von Hand abzutippen ist mühsam und fehleranfällig.",
+    "images": [
+      {
+        "file": "quackflow-F14-1.webp",
+        "title": "Ergebnis einer Auswertung",
+        "alt": "Die Tabelle zeigt drei erfundene Rechnungen mit ihren Positionen. Rechts sind die gefundenen Werte im Dokument orange markiert."
+      },
+      {
+        "file": "quackflow-F14-2.webp",
+        "title": "Startseite von quackflow-F14",
+        "alt": "Links stehen Methode, Profile, Variablen und das Feld zum Hochladen. Rechts ist Platz für die Vorschau."
+      },
+      {
+        "file": "quackflow-F14-3.webp",
+        "title": "Variablen verwalten",
+        "alt": "Sechs Variablen mit Name, Typ, Vorkommen, Suchmuster und Hinweis für die KI."
+      }
+    ]
+  },
+  "KIMS-F14": {
+    "complication": "Ohne gemeinsames Inventar ist unklar, welche KI-Anwendungen es gibt, wie sie nach der KI-Verordnung einzuordnen sind und welche Risiken, Daten und Softwarebestandteile dazugehören.",
+    "images": [
+      {
+        "file": "KIMS-F14-1.webp",
+        "title": "Inventar der KI-Anwendungen",
+        "alt": "Oben stehen die Kennzahlen, darunter die Liste aller KI-Anwendungen mit Filtern."
+      },
+      {
+        "file": "KIMS-F14-2.webp",
+        "title": "Paketgraph",
+        "alt": "Punkte sind Anwendungen und Pakete. Linien zeigen, welche Anwendungen dasselbe Paket nutzen."
+      }
+    ]
+  },
+  "Microsoft Copilot Studio": {
+    "complication": "Eigene KI-Agenten zu entwickeln und mit den Systemen der Organisation zu verbinden, erfordert sonst viel Programmierung.",
+    "images": []
+  },
+  "Microsoft Copilot Chat": {
+    "complication": "Fragen klären, Texte schreiben und Inhalte zusammenfassen nimmt im Büroalltag viel Zeit in Anspruch.",
+    "images": []
+  }
+}

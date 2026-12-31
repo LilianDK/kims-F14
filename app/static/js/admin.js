@@ -51,6 +51,18 @@ function keep(text) {
   renderWhole();
 }
 
+/** Inhaltsverzeichnis aus den Überschriften, die für diese Rolle sichtbar sind */
+function renderNav() {
+  const heads = [...$("admin").querySelectorAll("h2")].filter((h) => !h.closest("[hidden]"));
+  $("admin-nav").innerHTML = `<p class="label-text">Inhalt</p><ul>${heads.map((h, i) => `<li><button type="button" class="secondary" data-go="${i}">${esc(h.textContent)}</button></li>`).join("")}</ul>`;
+  $("admin-nav").onclick = (e) => {
+    const head = heads[e.target.dataset.go];
+    if (!head) return;
+    head.scrollIntoView({ block: "start" });
+    head.focus({ preventScroll: true });
+  };
+}
+
 export async function openAdmin() {
   if (reads("admin.prompt")) prompts = await api.prompt();
   if (state.user.admin) { await openModel(); await openAccess(); }
@@ -58,6 +70,7 @@ export async function openAdmin() {
   $("admin").hidden = false;
   if (prompts) render();
   if (reads("admin.catalog")) await openCatalog();
+  renderNav();
 }
 
 export function initAdmin() {

@@ -3,6 +3,7 @@ import json
 import uuid
 
 import inventory
+import lineage
 import prompts
 import risks
 import sources
@@ -33,6 +34,19 @@ def save_prompt(key: str, version: int, text: str, user: str) -> dict:
 
 
 # ---------- Datenkatalog ----------
+def attribute_kinds() -> dict[str, str]:
+    with store.reading() as db:
+        return lineage.chosen(db)
+
+
+def save_attribute_kind(attribute_id: str, kind: str, user: str) -> None:
+    with store.writing() as db:
+        if kind:
+            db.execute("INSERT OR REPLACE INTO attribute_kinds VALUES (?, ?, ?, ?)", (attribute_id, kind, user, store.now()))
+        else:
+            db.execute("DELETE FROM attribute_kinds WHERE id = ?", (attribute_id,))
+
+
 def all_sources() -> list[dict]:
     with store.reading() as db:
         return sources.all_sources(db)
