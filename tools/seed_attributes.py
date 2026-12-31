@@ -5,6 +5,7 @@ Aufruf: python tools/seed_attributes.py ORDNER      ORDNER enthält die geklonte
 Gelesen werden Tabellen (CREATE TABLE und später ergänzte Spalten), Datenmodelle im Code (Pydantic, Dataclass), die Funktionen in RECORDS,
 die einen Datensatz als dict anlegen, und das beschriebene Modell von firefly. Der Code der Repositories wird dabei nicht ausgeführt.
 Erklärungen sind die Kommentare und Hinweise aus dem Code. Fehlt eine, bleibt sie leer. Nichts davon ist ausgedacht.
+Jedes Attribut ist [Name, Typ, Bedeutung, Art]. Die Art (fachlich oder technisch) steht in attribute_kinds.py und fehlt, wo sie unklar ist.
 """
 import ast
 import io
@@ -18,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+from attribute_kinds import TECHNICAL, kind
+
 APPS = ["docsi-F14", "emunutes-F14", "probe-ARC", "spotter-ARC", "leaper-ARC", "bloodhound-F14", "hornet-ARC", "firefly-ARC", "quackflow-F14"]
 RECORDS = {"emunutes-F14": {"new_meeting": "Besprechung", "iteration": "Kodierung"}, "quackflow-F14": {"_new_version": "Profilversion"}}
 YAML = {"firefly-ARC": "frontend/public/datenmodell.yaml"}
@@ -29,23 +32,32 @@ def comments(source: str) -> dict[int, str]:
     return {t.start[0]: t.string.lstrip("# ").strip() for t in tokenize.generate_tokens(io.StringIO(source).readline) if t.type == tokenize.COMMENT}
 
 
-def tables(tree: ast.AST) -> list[dict]:
-    """Tabellen in einer leeren Datenbank im Speicher anlegen und ihre Spalten lesen."""
-    db, notes = sqlite3.connect(":memory:"), {}
-    for text in (n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and "CREATE TABLE" in n.value):
+def tables(parsed: list[tuple[ast.AST, str]]) -> list[dict]:
+    """Tabellen in einer leeren Datenbank im Speicher anlegen und ihre Spalten lesen. Erklärung: der Kommentar hinter der Spalte."""
+    db, notes, said = sqlite3.connect(":memory:"), {}, {}
+    for text in (n.value for tree, _ in parsed for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and "CREATE TABLE" in n.value):
         for note, name, statement in re.findall(r"((?:^--[^\n]*\n)*)\s*CREATE TABLE IF NOT EXISTS (\w+)\s*(\((?:[^;']|'[^']*')*)", text, re.M):
             db.execute(f"CREATE TABLE IF NOT EXISTS {name} {statement}")
+            said |= {(name, column): words.strip() for column, words in re.findall(r"^\s*(\w+) [^\n]*?--([^\n]*)$", statement.lstrip("("), re.M)}
             notes[name] = " ".join(line.lstrip("- ").strip() for line in note.splitlines())
     found = {name: {c[1]: c[2] for c in db.execute(f"PRAGMA table_info({name})")} for name in notes}
-    for node in ast.walk(tree):         # spätere Spalten: (Tabelle, Spalte, Typ) in Tupeln und Aufrufen oder {Spalte: Typ} bei nur einer Tabelle
-        values = node.elts if isinstance(node, ast.Tuple) else node.args if isinstance(node, ast.Call) else []
-        words = [v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
-        if len(words) == 3 and words[0] in found and re.match(r"TEXT|INTEGER|REAL|BLOB", words[2]):
-            found[words[0]].setdefault(words[1], words[2].split()[0])
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_ADDED_COLUMNS":
-            for key, value in ast.literal_eval(node.value).items():
-                next(iter(found.values())).setdefault(key, value.split()[0])
-    return [{"name": name, "kind": TABLE, "text": notes[name], "attributes": [[k, t or "TEXT", ""] for k, t in columns.items()]} for name, columns in found.items()]
+    for tree, source in parsed:         # spätere Spalten: (Tabelle, Spalte, Typ) in Tupeln und Aufrufen oder {Spalte: Typ} bei nur einer Tabelle
+        behind, lines = comments(source), []
+        for node in ast.walk(tree):
+            values = node.elts if isinstance(node, ast.Tuple) else node.args if isinstance(node, ast.Call) else []
+            words = [v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+            if len(words) == 3 and words[0] in found and re.match(r"TEXT|INTEGER|REAL|BLOB", words[2]):
+                found[words[0]].setdefault(words[1], words[2].split()[0])
+                lines.append((node.end_lineno, words[0], words[1]))
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_ADDED_COLUMNS":
+                table = next(iter(found))
+                for key, value in zip(node.value.keys, node.value.values):
+                    found[table].setdefault(key.value, value.value.split()[0])
+                    lines.append((key.lineno, table, key.value))
+        for line, table, column in lines:
+            if sum(other == line for other, _, _ in lines) == 1:    # sonst ist unklar, zu welcher Spalte der Kommentar gehört
+                said.setdefault((table, column), behind.get(line, ""))
+    return [{"name": name, "kind": TABLE, "text": notes[name], "attributes": [[k, t or "TEXT", said.get((name, k), "")] for k, t in columns.items()]} for name, columns in found.items()]
 
 
 def hint(value: ast.AST | None, note: str) -> str:
@@ -97,8 +109,7 @@ def read(app: str, repo: Path) -> dict:
     trees = [(p, s, ast.parse(s)) for p, s in parsed]
     objects = described(repo / YAML[app]) if app in YAML else []
     if any("CREATE TABLE" in s for _, s in parsed):
-        whole = ast.Module([n for _, _, t in trees for n in t.body], [])
-        objects += tables(whole)
+        objects += tables([(t, s) for _, s, t in trees])
     known = {}
     for p, source, tree in trees:
         objects += records(tree, source, RECORDS.get(app, {}))
@@ -118,8 +129,14 @@ def read(app: str, repo: Path) -> dict:
     names = [name for _, name, _, _ in models]
     for p, name, found, text in models:      # gleiche Namen in mehreren Dateien: Datei dazuschreiben
         objects.append({"name": f"{p.parent.name}.{p.stem}.{name}" if names.count(name) > 1 else name, "kind": MODEL, "text": text, "attributes": found})
+    for o in objects:
+        o["attributes"] = [[*a, *filter(None, [kind(app, o["name"], a[0])])] for a in o["attributes"]]
     unique = {o["name"] for o in objects}
     assert len(unique) == len(objects), (app, sorted(o["name"] for o in objects if sum(x["name"] == o["name"] for x in objects) > 1))
+    known_names = {(o["name"], a[0]) for o in objects for a in o["attributes"]}
+    stale = [(o, a) for o, own in TECHNICAL.get(app, {}).items() for a in own.split() if a != "*" and (o, a.lstrip("-?")) not in known_names]
+    if stale:
+        print(app, "In attribute_kinds.py steht, was es im Code nicht gibt:", stale)
     commit = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h"], check=True, capture_output=True, text=True).stdout.strip()
     return {"commit": commit, "objects": objects}
 
