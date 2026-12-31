@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.14.1
+
+- Paketliste von bloodhound auf dem Stand der Version 0.2.2, ohne bekannte Lücken, für die es eine Korrektur gibt
+
 ## 0.14.0
 
 - Chat zum Inventar: In der Liste eine Frage eintippen und die Eingabetaste drücken. Zahlen, Tabellen und Quellen kommen aus KIMS, das Sprachmodell versteht nur die Frage und formuliert den Text. Ist etwas darin nicht belegt, erscheint nur die Tabelle

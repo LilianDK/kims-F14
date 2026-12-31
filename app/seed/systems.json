@@ -211,7 +211,7 @@
     "values": {
       "name": "bloodhound-F14",
       "provider": "Lilian (GitHub: LilianDK), Eigenentwicklung unter MIT-Lizenz. Ob die Organisation, für die entwickelt wird, Anbieter oder Betreiber im Sinne der KI-Verordnung ist, ist noch offen.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "safety": "nein",
       "safety_reason": "Vorschlag: Reine Büro- und Wissensanwendung. Sie steuert oder überwacht keine Maschine und kein Produkt nach Anhang I, ein Fehler gefährdet weder Gesundheit noch Sicherheit.",
       "risk": "begrenzt",
