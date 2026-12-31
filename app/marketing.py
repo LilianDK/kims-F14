@@ -80,7 +80,7 @@ def _values(db, system_id: str) -> dict:
 
 def _part(key: str) -> dict:
     if key not in slide.BY_KEY:
-        raise store.NotFound("Diesen Teil gibt es auf der Folie nicht.")
+        raise store.NotFound("Diesen Teil gibt es im Marketing Material nicht.")
     return slide.BY_KEY[key]
 
 
@@ -88,7 +88,7 @@ def _open(db, system_id: str, revision: int) -> tuple[dict, dict]:
     values = _values(db, system_id)
     now, own = slide.stored(db, system_id)
     if now != revision:
-        raise store.Conflict("Jemand hat die Folie inzwischen geändert. Bitte die Seite neu laden.")
+        raise store.Conflict("Jemand hat das Marketing Material inzwischen geändert. Bitte die Seite neu laden.")
     return values, own
 
 
@@ -98,7 +98,7 @@ def save_slide(system_id: str, revision: int, texts: dict[str, str], taken: dict
         new = slide.changed(own, values, texts, assist.drafts(db, system_id, {f"slide.{k}": v for k, v in taken.items()}), user, store.now())
         if new != own:
             slide.store_parts(db, system_id, revision, new)
-            store.log(db, system_id, user, SLIDE, ", ".join(p["title"] for p in slide.PARTS if own.get(p["key"]) != new.get(p["key"])))
+            store.log(db, system_id, user, SLIDE, ", ".join(p["title"] for p in slide.BY_KEY.values() if own.get(p["key"]) != new.get(p["key"])))
     return inventory.get(system_id)
 
 
@@ -118,9 +118,11 @@ def confirm_part(system_id: str, revision: int, key: str, user: str) -> dict:
 async def suggest(system_id: str, key: str, notes: str, user: str) -> dict:
     """Vorschlag der KI. Auf die Folie kommt er erst beim Speichern."""
     part = _part(key)
+    if not part["basis"]:
+        raise store.Invalid("Diesen Teil schreibt nur ein Mensch, im Factsheet steht nichts dazu.")
     with store.reading() as db:
         values = _values(db, system_id)
-        system = prompts.assemble(prompts.current(db, "slide")["text"], prompts.current(db, key)["text"], slide.answer_format())
+        system = prompts.assemble(prompts.current(db, "leaflet" if part in slide.LEAFLET else "slide")["text"], prompts.current(db, key)["text"], slide.answer_format(part if part in slide.LEAFLET else None))
     if not any(values.get(k) for k in part["basis"]):
         raise store.Invalid("Bitte zuerst die Zweckfelder im Factsheet ausfüllen, daraus entsteht der Vorschlag.")
     found = await slide.ask(part, system, values, notes.strip())
@@ -132,7 +134,8 @@ async def suggest(system_id: str, key: str, notes: str, user: str) -> dict:
 # ---------- Mitgeliefertes ----------
 def seed() -> None:
     """Bilder mit erfundenen Beispieldaten und ein Entwurf für „Complication“, je Anwendung genau einmal. Was schon da ist, bleibt."""
-    for name, entry in json.loads((SEED / "marketing.json").read_text(encoding="utf-8")).items():
+    entries = json.loads((SEED / "marketing.json").read_text(encoding="utf-8"))
+    for name, entry in entries.items():
         with store.writing() as db:
             if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"marketing:{name}",)).rowcount == 0:
                 continue
@@ -145,3 +148,17 @@ def seed() -> None:
             if not materials.of_system(db, system["id"]):
                 for image in entry["images"]:
                     materials.insert(db, system["id"], "image", image["title"], "Vorbelegung", now, image["alt"], image["file"], "image/webp", content=(SEED / image["file"]).read_bytes())
+    for name, entry in entries.items():
+        _seed_leaflet(name, entry["leaflet"])
+
+
+def _seed_leaflet(name: str, drafts: dict[str, str]) -> None:
+    """Entwürfe für den Zweiseiter, je Anwendung einmal. Teile, die schon jemand geschrieben hat, bleiben."""
+    with store.writing() as db:
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"leaflet:{name}",)).rowcount == 0:
+            return
+        system = next((r for r in db.execute("SELECT id, data FROM systems") if json.loads(r["data"])["name"] == name), None)
+        if system:
+            values, now, (revision, own) = json.loads(system["data"]), store.now(), slide.stored(db, system["id"])
+            drafted = {k: {"text": t, "origin": "ki", "model": "Claude", "user": "Vorbelegung", "at": now, "basis": slide.basis(slide.BY_KEY[k], values)} for k, t in drafts.items()}
+            slide.store_parts(db, system["id"], revision, drafted | own)

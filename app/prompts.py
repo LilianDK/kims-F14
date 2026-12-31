@@ -20,6 +20,8 @@ CHECKS = [{"id": "art3", "title": "KI-System nach Art. 3 Nr. 1 KI-Verordnung", "
                      [("domain", "Zweck: Anwendungsbereich"), ("goal", "Zweck: Ziel"), ("capability", "Zweck: Fähigkeit"), ("misuse", "Vorhersehbare Fehlanwendung"), ("risk", "Risikostufe")]]},
           {"id": "slide", "title": "Folie im Marketing Material", "common": slide.COMMON_PROMPT, "format": lambda keys: slide.answer_format(),
            "parts": [{"key": p["key"], "title": p["title"], "text": slide.PROMPTS[p["key"]]} for p in slide.PARTS]},
+          {"id": "leaflet", "title": "Zweiseiter im Marketing Material", "common": slide.LEAFLET_PROMPT, "format": lambda keys: slide.answer_format(slide.BY_KEY[keys[0]]),
+           "parts": [{"key": p["key"], "title": p["title"], "text": slide.PROMPTS[p["key"]]} for p in slide.LEAFLET if p["basis"]]},
           {"id": "chat", "title": "Chat zum Inventar", "common": chatprompts.COMMON, "format": lambda keys: chatprompts.fixed(keys[0]),
            "parts": [{"key": key, "title": title, "text": text} for key, title, text in chatprompts.PARTS]}]
 DEFAULTS = {key: text for check in CHECKS for key, text in [(check["id"], check["common"]), *((p["key"], p["text"]) for p in check["parts"])]}

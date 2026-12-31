@@ -1675,7 +1675,6 @@
 "Sicherheitsniveau": "Security level",
 "Zielobjekte": "Target objects",
 "Entspricht": "Corresponds to",
-"Ein Teil der Folie im Marketing Material: Situation, Complication, Solution. Ohne eigenen Text folgt er dem Factsheet.": "One part of the slide in the marketing material: situation, complication, solution. Without its own text it follows the factsheet.",
 "Teil": "Part",
 "aus dem Factsheet übernommen, KI-generiert, Human Control, offen": "taken from the factsheet, AI-generated, human control, open",
 "Bild, Datei, Link": "image, file, link",
@@ -1763,5 +1762,18 @@
 "Verarbeitete Dokumente": "Processed documents",
 "Mein Profil": "My profile",
 "Projektreferenzen": "Project references",
-"Variablen verwalten": "Manage variables"
+"Variablen verwalten": "Manage variables",
+"Kernbotschaft": "Key message",
+"Für wen": "Who it is for",
+"Der Nutzen": "The benefits",
+"So funktioniert es": "How it works",
+"Ein Beispiel": "An example",
+"Was die KI macht und was Menschen entscheiden": "What the AI does and what humans decide",
+"Kontakt": "Contact",
+"Zweiseiter": "Two-page leaflet",
+"Als ODT herunterladen": "Download as ODT",
+"Sprache der Folie": "Language of the slide",
+"Sprache des Zweiseiters": "Language of the leaflet",
+"Zwei Seiten A4 zum Mitgeben. Was offen ist, steht nicht darauf. ODT ist das offene Format für Texte, zum Beispiel für LibreOffice Writer.": "Two A4 pages to hand out. Anything still open is left out. ODT is the open format for texts, for example for LibreOffice Writer.",
+"Ein Teil der Folie oder des Zweiseiters im Marketing Material: Situation, Complication, Solution, Kernbotschaft, Für wen, Der Nutzen, So funktioniert es, Ein Beispiel, Was die KI macht und was Menschen entscheiden, Stand, Kontakt. Ohne eigenen Text folgt er dem Factsheet.": "A part of the slide or the leaflet in the marketing material: Situation, Complication, Solution, Key message, Who it is for, The benefits, How it works, An example, What the AI does and what humans decide, State, Contact. Without its own text, it follows the factsheet."
 }

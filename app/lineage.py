@@ -49,7 +49,9 @@ def used(object_id: str, key: str) -> list[str]:
     found = list(_USED.get((object_id, key), []))
     if object_id == "system":
         found += [f"Folie: {p['title']}" for p in slide.PARTS if key in p["auto"]]
+        found += [f"Zweiseiter: {p['title']}" for p in slide.LEAFLET if key in p["auto"]]
         found += [f"KI-Vorschlag für Folie: {p['title']}" for p in slide.PARTS if key in p["basis"] and key not in p["auto"]]
+        found += [f"KI-Vorschlag für Zweiseiter: {p['title']}" for p in slide.LEAFLET if key in p["basis"] and key not in p["auto"]]
         found += ["KI-Vorschlag für Merkmale, Risikostufe und Fehlanwendung"] if key in criteria.INPUTS else []
     return found
 

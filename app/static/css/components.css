@@ -603,6 +603,21 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .no-shots #shots { display: none; }
 
 /* ---------- Marketing Material ---------- */
+.sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-4); margin: var(--space-3) 0; }
+.sheet { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; min-height: 480px; padding: 7% 8.5% 4%; background: #fff; color: #1a2136; border: 1px solid #cbd2d3; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; hyphens: auto; }        /* sieht in hell und dunkel aus wie die Datei */
+.sheet h3, .sheet h4, .sheet-message { margin: 0; font-family: var(--font-display); font-weight: var(--weight-normal); color: #263c72; line-height: 1.2; }
+.sheet h3 { font-size: 28px; } .sheet h4 { font-size: 16px; margin-bottom: 4px; } .sheet .sheet-steps-title { font-size: 20px; margin: 0; }
+.sheet .sheet-message { font-size: 16px; color: #1a2136; }
+.sheet p { margin: 0; white-space: pre-line; } .sheet p.fact, .sheet footer { color: #535b66; } .sheet p.fact { font-size: inherit; }
+.sheet img { display: block; width: 100%; border: 1px solid #cbd2d3; }
+.sheet-row, .sheet-band ul, .sheet-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.sheet-halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sheet-row section, .sheet-steps li { border-top: 1px solid #a5751f; padding-top: 6px; }
+.sheet-band { padding: 14px; background: #263c72; color: #fff; } .sheet .sheet-band h4, .sheet .sheet-band .slide-mark { color: #fff; }
+.sheet-steps { counter-reset: step; } .sheet-steps li::before { counter-increment: step; content: counter(step); display: block; font: 26px/1.2 var(--font-display); color: #a5751f; }
+.sheet .slide-mark { position: static; display: block; margin-top: 4px; font-size: 10px; }
+.sheet footer { display: flex; justify-content: space-between; gap: 12px; margin-top: auto; font-size: 10px; }
+@container (max-width: 300px) { .sheet-row, .sheet-band ul, .sheet-steps { grid-template-columns: minmax(0, 1fr); } }
 .slide-frame { container-type: inline-size; margin: var(--space-3) 0; }
 .slide { display: flex; flex-direction: column; aspect-ratio: 16 / 9; padding: 4% 5% 3%; background: #fff; color: #1a2136; border: 1px solid #cbd2d3; overflow: hidden; }        /* sieht in hell und dunkel aus wie die Datei */
 .slide h3 { margin: 0 0 3%; font-family: var(--font-display); font-weight: var(--weight-normal); font-size: 3.6cqw; line-height: 1.2; color: #263c72; }

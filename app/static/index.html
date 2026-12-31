@@ -679,14 +679,27 @@
     <div id="pane-marketing" class="side" role="tabpanel" aria-labelledby="tab-marketing" hidden>
       <section class="panel" data-can="area.marketing">
         <div class="results-head"><h2>Folie</h2><span class="spacer"></span>
-          <a id="mk-odp" class="button primary" href="#" download>Als ODP herunterladen</a>
-          <a id="mk-pdf" class="button primary" href="#" download>Als PDF herunterladen</a></div>
+          <div class="switch mk-lang" role="group" aria-label="Sprache der Folie"><button type="button" class="ghost" data-mk-lang="de" data-raw lang="de">Deutsch</button><button type="button" class="ghost" data-mk-lang="en" data-raw lang="en">English</button></div>
+          <a class="button primary" data-mk-file="slide.odp" href="#" download>Als ODP herunterladen</a><a class="button primary" data-mk-file="slide.pdf" href="#" download>Als PDF herunterladen</a></div>
         <p class="hint">Entsteht aus dem Factsheet. ODP ist das offene Format für Präsentationen, zum Beispiel für LibreOffice Impress.</p>
-        <div id="mk-slide" class="slide-frame"></div>
+        <div id="mk-pending"></div>
+        <div id="mk-slide" data-raw></div>
         <div id="mk-editor"></div>
         <div id="mk-msg" class="msg" role="status"></div>
         <div><h3>Woher die Texte kommen</h3>
-          <table class="lineage-table"><thead><tr><th scope="col">Teil der Folie</th><th scope="col">Feld im Factsheet</th><th scope="col">Herkunft</th></tr></thead><tbody id="mk-lineage"></tbody></table></div>
+          <table class="lineage-table"><thead><tr><th scope="col">Teil</th><th scope="col">Feld im Factsheet</th><th scope="col">Herkunft</th></tr></thead><tbody id="mk-lineage"></tbody></table></div>
+      </section>
+      <section class="panel" data-can="area.marketing">
+        <div class="results-head"><h2>Zweiseiter</h2><span class="spacer"></span>
+          <div class="switch mk-lang" role="group" aria-label="Sprache des Zweiseiters"><button type="button" class="ghost" data-mk-lang="de" data-raw lang="de">Deutsch</button><button type="button" class="ghost" data-mk-lang="en" data-raw lang="en">English</button></div>
+          <a class="button primary" data-mk-file="leaflet.odt" href="#" download>Als ODT herunterladen</a><a class="button primary" data-mk-file="leaflet.pdf" href="#" download>Als PDF herunterladen</a></div>
+        <p class="hint">Zwei Seiten A4 zum Mitgeben. Was offen ist, steht nicht darauf. ODT ist das offene Format für Texte, zum Beispiel für LibreOffice Writer.</p>
+        <div id="mk-pending-2"></div>
+        <div id="mk-leaflet" data-raw></div>
+        <div id="mk-editor-2"></div>
+        <div id="mk-msg-2" class="msg" role="status"></div>
+        <div><h3>Woher die Texte kommen</h3>
+          <table class="lineage-table"><thead><tr><th scope="col">Teil</th><th scope="col">Feld im Factsheet</th><th scope="col">Herkunft</th></tr></thead><tbody id="mk-lineage-2"></tbody></table></div>
       </section>
       <section class="panel" data-can="area.marketing">
         <div class="results-head"><h2>Bilder</h2><span class="spacer"></span><button id="mk-image-add" data-can-edit="area.marketing" class="secondary" type="button">Bilder hochladen</button></div>

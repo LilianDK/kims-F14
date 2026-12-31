@@ -42,7 +42,7 @@ Aufbau:
   access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
   pdf.py        Auszug einer Anwendung als PDF
-  marketing.py  Marketing Material: slide.py die Folie, slidefile.py ihre Dateien, materials.py Bilder, Dateien und Links
+  marketing.py  Marketing Material: slide.py die Folie, slidefile.py ihre Dateien, leaflet.py der Zweiseiter, materials.py Bilder, Dateien und Links
   lineage.py    Woher jedes Attribut im Datenkatalog kommt
   static/       Oberfläche (Aussehen: static/css/theme.css)
 """
@@ -76,7 +76,6 @@ import risks
 import sbom
 import schema
 import settings
-import slide
 import sources
 import standardfeed
 import store
@@ -197,7 +196,7 @@ def get_schema(user: LoggedIn):
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(settings.get("llm_url")), "chat": chat.examples(user) if user.reads(access.CHAT) else [],
             "measure_states": measures.STATES if user.reads("area.risks") else {},
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
-            "materials": {"types": list(materials.TYPES), "slide_words": slide.MAX_WORDS},
+            "materials": {"types": list(materials.TYPES)},
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
             "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}

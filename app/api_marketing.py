@@ -1,11 +1,14 @@
 """Schnittstellen zum Marketing Material: Folie, Bilder, Dateien und Links"""
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 
 import access
 import inventory
+import lang
+import leaflet
 import marketing
 import materials
 import schema
@@ -18,7 +21,9 @@ from models import MaterialUpdate, NewLink, Revision, SlideUpdate, Suggest
 from web import LoggedIn, download
 
 api = APIRouter()
-EXPORTS = {"odp": (slidefile.odp, "application/vnd.oasis.opendocument.presentation"), "pdf": (slidefile.pdf, "application/pdf")}
+SLIDES = {"odp": (slidefile.odp, "application/vnd.oasis.opendocument.presentation"), "pdf": (slidefile.pdf, "application/pdf")}
+LEAFLETS = {"odt": (leaflet.odt, leaflet.ODT), "pdf": (leaflet.pdf, "application/pdf")}
+Language = Literal["", "de", "en"]
 
 
 def _editor(system_id: str, user: LoggedIn) -> Access:
@@ -116,12 +121,46 @@ def confirm_part(system_id: str, part: str, body: Revision, user: Editor):
     return access.view(user, marketing.confirm_part(system_id, body.revision, part, user.name))
 
 
-@api.get("/api/systems/{system_id}/slide.{kind}")
-def export_slide(system_id: str, kind: str, user: Reader):
-    """Marketing Material ist zum Weitergeben da: Wer den Reiter sieht, darf es herunterladen, auch ohne das Exportrecht."""
-    if kind not in EXPORTS:
+# ---------- Vorschau und Dateien, je Sprache ----------
+def _shown(system_id: str, user: Access, language: str) -> tuple[dict, list[str]]:
+    """Die Anwendung in der gewünschten Sprache, ohne Angabe in der Sprache der Anfrage. Dazu die Teile, deren Übersetzung noch aussteht. Gilt nur für diesen Aufruf."""
+    lang.use(language or lang.current())
+    system = access.view(user, inventory.get(system_id))
+    waiting, values = texts.WAITING[lang.current()], system["values"]
+    parts = (*system["marketing"]["slide"]["parts"], *system["marketing"]["slide"]["leaflet"])
+    pending = [p["key"] for p in parts if p["text"] in waiting or p["origin"] == "factsheet" and any(values.get(s["key"]) in waiting for s in p["sources"] if s["used"])]
+    return texts.show(system), pending
+
+
+def _file(kinds: dict, kind: str, system: dict, title: str, *what) -> Response:
+    make, type_ = kinds[kind]
+    return download(make(*what), type_, f"{system['number']}_{_plain(system['values']['name'])}_{title}_{lang.current()}.{kind}")
+
+
+def _known(kinds: dict, kind: str) -> None:
+    if kind not in kinds:
         raise HTTPException(404, "Diese Art von Datei gibt es nicht.")
-    system = texts.show(access.view(user, inventory.get(system_id)))
-    make, type_ = EXPORTS[kind]
-    name = system["values"]["name"]
-    return download(make(name, _foot(system), system["marketing"]["slide"]["parts"]), type_, f"{system['number']}_{_plain(name)}_{tr('Folie', 'slide')}.{kind}")
+
+
+@api.get("/api/systems/{system_id}/marketing")
+def preview(system_id: str, user: Reader, language: Annotated[Language, Query(alias="lang")] = ""):
+    """Folie und Zweiseiter so, wie sie in den Dateien stehen"""
+    system, pending = _shown(system_id, user, language)
+    slide_ = [{"title": lang.word(p["title"]), "text": p["text"], "origin": p["origin"]} for p in system["marketing"]["slide"]["parts"]]
+    return JSONResponse({"lang": lang.current(), "name": system["values"]["name"], "slide": slide_, "leaflet": leaflet.build(system, _foot(system)), "pending": pending})
+
+
+@api.get("/api/systems/{system_id}/slide.{kind}")
+def export_slide(system_id: str, kind: str, user: Reader, language: Annotated[Language, Query(alias="lang")] = ""):
+    """Marketing Material ist zum Weitergeben da: Wer den Reiter sieht, darf es herunterladen, auch ohne das Exportrecht."""
+    _known(SLIDES, kind)
+    system, _ = _shown(system_id, user, language)
+    return _file(SLIDES, kind, system, tr("Folie", "slide"), system["values"]["name"], _foot(system), system["marketing"]["slide"]["parts"])
+
+
+@api.get("/api/systems/{system_id}/leaflet.{kind}")
+def export_leaflet(system_id: str, kind: str, user: Reader, language: Annotated[Language, Query(alias="lang")] = ""):
+    _known(LEAFLETS, kind)
+    system, _ = _shown(system_id, user, language)
+    page = leaflet.build(system, _foot(system))
+    return _file(LEAFLETS, kind, system, tr("Zweiseiter", "leaflet"), page, [marketing.content(system_id, i["id"])["content"] for i in page["images"]])

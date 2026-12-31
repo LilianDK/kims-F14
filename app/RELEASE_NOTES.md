@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.25.0
+
+- Neu unter „Marketing Material“: ein Zweiseiter, zwei Seiten A4 zum Mitgeben. Er nennt Kernbotschaft, Zielgruppe, Problem, Lösung, Nutzen, drei Schritte, ein Beispiel, was die KI macht und was Menschen entscheiden, dazu Stand und Risikostufe
+- Folie und Zweiseiter gibt es immer auf Deutsch und auf Englisch, unabhängig von der Sprache der Oberfläche. Vorschau und Dateien folgen dem Umschalter, die Folie als ODP und PDF, der Zweiseiter als ODT und PDF
+- Für alle mitgelieferten Anwendungen liegt ein Entwurf bereit, als KI-generiert gekennzeichnet. Zu jedem Teil steht, aus welchen Feldern er kommt. Eigene Texte bleiben unverändert
+- Was offen ist, fehlt auf dem Zweiseiter und steht in KIMS als offen, zum Beispiel der Kontakt. Ungeprüfte Einstufungen und nicht bestätigte KI-Texte sind auf den Seiten so benannt
+
 ## 0.24.0
 
 - Schreiben auf Deutsch oder Englisch: KIMS übersetzt jeden frei geschriebenen Text mit eurem eigenen Sprachmodell in die andere Sprache. Wer einen Text ändert, dessen Fassung gilt, und die andere entsteht daraus neu

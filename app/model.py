@@ -249,7 +249,7 @@ def entities(own: list[dict]) -> dict:
         ("requirement", "Vorgabe", 4, 5, "Anforderung aus Grundschutz++ (geladen vom BSI) oder ISO/IEC 27001. Steht fest.",
          [("Nr.", "Kennung"), ("Standard", "fest", ", ".join(s["title"] for s in standards.STANDARDS.values())), ("Thema", "Text"), ("Titel", "Text"), ("Anforderung", "langer Text"), ("Hinweise", "langer Text"),
           ("Sicherheitsniveau", "Auswahl", "normal, erhöht"), ("Zielobjekte", "Text"), ("Entspricht", "Verweise", "Anhang A der ISO 27001 und Grundschutz++, nach der Zuordnung des BSI")]),
-        ("slide", "Folie", 1, 5, "Ein Teil der Folie im Marketing Material: " + ", ".join(p["title"] for p in slide.PARTS) + ". Ohne eigenen Text folgt er dem Factsheet.",
+        ("slide", "Folie", 1, 5, "Ein Teil der Folie oder des Zweiseiters im Marketing Material: " + ", ".join(p["title"] for p in slide.BY_KEY.values()) + ". Ohne eigenen Text folgt er dem Factsheet.",
          [("Teil", "fest"), ("Text", "langer Text"), ("Herkunft", "Auswahl", ", ".join(slide.WORDS.values())), ("Modell", "Text"), *_WHO]),
         ("material", "Material", 1, 6, "Bild, Datei oder Link im Marketing Material. Bilder stehen auch neben dem Factsheet.",
          [("Art", "Auswahl", ", ".join(materials.KINDS.values())), ("Titel", "Text", "Pflicht"), ("Beschreibung", "Text", "bei Bildern für Vorleseprogramme"), ("Datei", "Datei"), ("Größe", "Zahl"), ("Adresse", "Text", "nur bei Links"), *_WHO]),

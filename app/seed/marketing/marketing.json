@@ -12,7 +12,14 @@
         "title": "Anleitung mit Bildern",
         "alt": "Das Kapitel zur Bedienung zeigt Schritte und darunter ein Bild der beschriebenen Anwendung."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Dokumentation, die aktuell bleibt und jede Zielgruppe versteht.",
+      "benefit": "Weniger Schreibaufwand, weil die KI Entwürfe aus Code und vorhandenen Unterlagen vorbereitet.\nWidersprüche und veraltete Stellen fallen auf, bevor ein Stand weitergegeben wird.\nJede Zielgruppe bekommt ihr eigenes Buch, auf Wunsch auch auf Englisch.",
+      "steps": "Code, vorhandene Dokumentation und Ergebnisse aus Besprechungen einlesen.\nDie KI entwirft Abschnitte und nennt ihre Quellen.\nMenschen prüfen, ändern oder verwerfen die Entwürfe und geben den Stand als Release frei.",
+      "example": "Zum Beispiel: Ein Team hat eine Schnittstelle geändert. docsi zeigt, welche Stellen der Dokumentation dazu nicht mehr passen, und schlägt einen neuen Text vor. Das Team prüft ihn und übernimmt, was stimmt.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "emunutes-F14": {
     "complication": "Mitschreiben und Protokollieren kosten Zeit und lenken vom Gespräch ab. Später ist oft schwer nachzuvollziehen, wer was in welchem Zusammenhang gesagt hat.",
@@ -32,7 +39,14 @@
         "title": "Kodierprofil bearbeiten",
         "alt": "Das Profil Besprechung ist geöffnet. Je Kategorie gibt es Name, Darstellung, Definition, Ankerbeispiel und Kodierregel."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Im Gespräch zuhören statt mitschreiben, das Protokoll entsteht nebenbei.",
+      "benefit": "Weniger Aufwand für Mitschrift und Protokoll.\nJede Aussage führt zurück zu ihrer Stelle im Gespräch.\nBeschlüsse, Aufgaben und offene Fragen stehen geordnet an einem Ort.",
+      "steps": "Gespräch aufnehmen oder eine Audio- oder Videodatei hochladen.\nDie Anwendung schreibt mit, ordnet die Aussagen nach Themen und fasst sie zusammen.\nMenschen prüfen das Protokoll und geben es weiter.",
+      "example": "Zum Beispiel: Nach einem Auditgespräch ist unklar, was genau zugesagt wurde. Im Protokoll steht die Zusage mit einem Verweis auf die Stelle im Gespräch, und das Team liest dort den Zusammenhang nach.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "probe-ARC": {
     "complication": "Ausschreibungen bestehen aus vielen Unterlagen. Risiken, offene Fragen und Aufgaben fallen leicht erst spät auf, wenn schon am Angebot gearbeitet wird.",
@@ -52,7 +66,14 @@
         "title": "Unterlagen hochladen",
         "alt": "Unten links liegt das Feld zum Hochladen, darunter die Tabelle mit der fertigen Ausschreibung."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Früh wissen, worauf es in einer Ausschreibung ankommt.",
+      "benefit": "Risiken, offene Fragen und Aufgaben sind sichtbar, bevor die Arbeit am Angebot beginnt.\nZu jeder Antwort steht die Fundstelle in den Unterlagen.\nBieterfragen und Arbeitsliste liegen als Entwurf bereit.",
+      "steps": "Unterlagen als PDF, Word, Excel, Text oder ZIP hochladen.\nDie KI ordnet und fasst zusammen, markiert ungünstige Ziffern und schlägt Bieterfragen vor.\nDas Angebotsteam prüft die Ergebnisse und entscheidet, wie es weitergeht.",
+      "example": "Zum Beispiel: In den Unterlagen steckt eine Vertragsstrafe, die leicht zu übersehen ist. Die Auswertung markiert die Ziffer, zitiert sie und schlägt eine Frage an die Vergabestelle vor. Ob die Frage gestellt wird, entscheidet das Team.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "spotter-ARC": {
     "complication": "Entdeckte Ausschreibungen liegen an verschiedenen Stellen. Warum ein Angebot abgegeben wurde oder nicht, lässt sich später kaum nachvollziehen.",
@@ -67,7 +88,14 @@
         "title": "Übersicht der Ausschreibungen",
         "alt": "Tabelle mit Status, Phase, Rückmeldung und Abgabefrist. Alle Einträge sind erfunden."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Ausschreibungen gemeinsam bewerten und später noch wissen, warum.",
+      "benefit": "Alle entdeckten Ausschreibungen stehen an einer Stelle.\nZwei Abteilungen geben ihre Rückmeldung am selben Eintrag ab.\nEine Ampel zeigt nach festen Regeln, wo der Vertrag Risiken enthält.",
+      "steps": "Ausschreibung eintragen oder ihre Unterlagen hochladen.\nDie KI fasst zusammen, erkennt Themen und stuft Vertragsziffern ein.\nDie Abteilungen geben Rückmeldung, Menschen entscheiden über Bid oder No-Bid.",
+      "example": "Zum Beispiel: Eine Ausschreibung passt fachlich gut, die Ampel steht aber auf Gelb. Das Team öffnet die Auswertung, liest die betroffenen Ziffern und hält seine Entscheidung mit Rückmeldung beider Abteilungen fest.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "leaper-ARC": {
     "complication": "Angaben zu Geschäftspartnern sind verstreut. Wer zu welchem Konzern gehört und welcher Partner bei einem Thema Kompetenzen hat, ist nicht auf einen Blick zu sehen.",
@@ -87,7 +115,14 @@
         "title": "Graph der Beziehungen",
         "alt": "Ebenen von den Industrien bis zu den OPIDs. Gestrichelte Linien zeigen Beteiligungen mit ihrem Anteil."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Auf einen Blick sehen, welcher Partner zu welchem Thema passt.",
+      "benefit": "Angaben zu Partnern, Beteiligungen und Ansprechpartnern stehen an einer Stelle.\nEin Graph macht Konzernstrukturen sichtbar.\nEin Radar zeigt, wer bei welchem Thema Kompetenzen hat.",
+      "steps": "Partner mit Beschreibung, Notizen und Beteiligungen erfassen.\nDer Radar ordnet die Sätze daraus Themen zu und kennzeichnet unsichere Fälle.\nMenschen korrigieren Zuordnungen und wählen die Partner aus.",
+      "example": "Zum Beispiel: Für ein neues Vorhaben wird ein Partner mit Erfahrung bei Datenbanken gesucht. Der Radar zeigt die Partner zu diesem Thema und die Sätze, auf denen die Zuordnung beruht. Danach folgt das Gespräch mit den Ansprechpartnern.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "bloodhound-F14": {
     "complication": "Über viele Besprechungen geht der Überblick verloren: Was wurde beschlossen, was ist noch offen? Widersprüche und Wiederholungen fallen niemandem auf.",
@@ -107,7 +142,14 @@
         "title": "Verarbeitete Dokumente",
         "alt": "Tabelle mit Name, Datum, Typ, Themen und Zusammenfassung je Dokument. Darüber liegt der Bereich zum Hochladen."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Über viele Besprechungen hinweg den Überblick behalten.",
+      "benefit": "Entscheidungen, Aufgaben und offene Punkte stehen je Thema auf einer Zeitachse.\nWidersprüche und Wiederholungen zwischen Besprechungen fallen auf.\nJedes Ergebnis führt zurück zur Stelle im Protokoll.",
+      "steps": "Protokolle aus Confluence einlesen oder direkt schreiben.\nDie KI liest Ergebnisse aus, ordnet sie Themen zu und vergleicht sie mit früheren.\nDas Projektteam prüft die Befunde an der Quelle und klärt, was gilt.",
+      "example": "Zum Beispiel: Im März wurde eine Datenbank festgelegt, im Mai klingt ein Protokoll nach einer anderen. bloodhound zeigt beide Stellen nebeneinander und erklärt den Widerspruch. Das Team klärt ihn in der nächsten Besprechung.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "hornet-ARC": {
     "complication": "Projektreferenzen liegen verstreut und sind unterschiedlich vollständig. Vorhandene Dokumente müssen abgetippt werden, dabei entstehen Fehler.",
@@ -127,7 +169,14 @@
         "title": "Formular Neue Referenz",
         "alt": "Oben ist das Feld für PDF oder Word. Darunter folgen die Abschnitte des Formulars."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Projektreferenzen einmal erfassen und immer wiederfinden.",
+      "benefit": "Alle Referenzen sind an einer Stelle und gleich aufgebaut.\nVorhandene Dokumente müssen nicht abgetippt werden.\nFür ein Angebot gibt es den Steckbrief als Word-Datei.",
+      "steps": "Eine PDF- oder Word-Datei hochladen oder das Formular ausfüllen.\nDie KI füllt die Felder vor und schlägt Korrekturen für Schreibfehler vor.\nEin Mensch prüft und bestätigt, erst dann wird gespeichert.",
+      "example": "Zum Beispiel: Für ein Angebot wird eine passende Referenz gesucht. Über Suche und Filter findet sich das Projekt, der Steckbrief ist heruntergeladen, und niemand muss alte Unterlagen durchsuchen.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "firefly-ARC": {
     "complication": "Lebensläufe veralten und müssen für jedes Angebot neu angepasst werden. Übertragen, Übersetzen und Korrigieren von Hand kostet Zeit.",
@@ -147,7 +196,14 @@
         "title": "Vorschläge zum Formulieren",
         "alt": "Unter dem Textfeld stehen drei Fassungen: Knapp, Sachlich und Professionell. Neben jeder steht der Knopf Übernehmen."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Lebensläufe, die aktuell sind, wenn das Angebot sie braucht.",
+      "benefit": "Jede Person pflegt ihr Profil selbst, auf Deutsch und Englisch.\nFür ein Angebot entsteht daraus eine eigene Version.\nProjektreferenzen lassen sich mit dem Lebenslauf verknüpfen.",
+      "steps": "Lebenslauf als PDF oder Word-Datei hochladen oder das Formular ausfüllen.\nDie KI überträgt die Angaben in die Felder, übersetzt und schlägt Korrekturen vor.\nDie Person liest alles durch und speichert selbst.",
+      "example": "Zum Beispiel: Ein Angebot verlangt einen Lebenslauf auf Englisch. Die Person übernimmt ihr Profil in eine neue Version, prüft die Übersetzung und wählt die Projekte aus, die zum Angebot passen.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "quackflow-F14": {
     "complication": "Angaben aus vielen PDFs von Hand abzutippen ist mühsam und fehleranfällig.",
@@ -167,7 +223,14 @@
         "title": "Variablen verwalten",
         "alt": "Sechs Variablen mit Name, Typ, Vorkommen, Suchmuster und Hinweis für die KI."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Werte aus vielen PDFs holen, ohne sie abzutippen.",
+      "benefit": "Angaben aus gleichartigen Dokumenten stehen in einer Tabelle.\nJede Fundstelle ist im Dokument markiert und schnell geprüft.\nAuf Wunsch arbeitet die Anwendung ganz ohne KI, nur mit Suchmustern.",
+      "steps": "Festlegen, welche Werte gesucht sind, und die PDFs hochladen.\nDie KI liest die Werte aus und markiert die Fundstellen.\nMenschen prüfen die Tabelle und laden sie als Excel-Datei herunter.",
+      "example": "Zum Beispiel: Aus einem Stapel Rechnungen werden Nummer, Datum und Betrag gebraucht. quackflow liest die Werte aus, und bei jedem führt ein Klick zur markierten Stelle im Dokument.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "KIMS-F14": {
     "complication": "Ohne gemeinsames Inventar ist unklar, welche KI-Anwendungen es gibt, wie sie nach der KI-Verordnung einzuordnen sind und welche Risiken, Daten und Softwarebestandteile dazugehören.",
@@ -182,14 +245,33 @@
         "title": "Paketgraph",
         "alt": "Punkte sind Anwendungen und Pakete. Linien zeigen, welche Anwendungen dasselbe Paket nutzen."
       }
-    ]
+    ],
+    "leaflet": {
+      "message": "Alle KI-Anwendungen an einem Ort, eingeordnet, dokumentiert und nachvollziehbar.",
+      "benefit": "Ein gemeinsames Inventar zeigt, welche KI-Anwendungen es gibt und wie sie eingeordnet sind.\nRisiken, Datensätze und Softwarebestandteile stehen bei der Anwendung, zu der sie gehören.\nJede Änderung ist festgehalten und lässt sich zurückverfolgen.",
+      "steps": "Anwendung eintragen und ihren Zweck beschreiben.\nDie KI entwirft Begründungen zu den Merkmalen der KI-Verordnung und beantwortet Fragen mit Belegen.\nMenschen prüfen, ändern oder bestätigen und verantworten die Einordnung.",
+      "example": "Zum Beispiel: In einer Programmbibliothek wird eine Sicherheitslücke bekannt. KIMS zeigt, welche Anwendungen die Bibliothek enthalten und welche Abteilung zuständig ist, statt dass jemand herumfragen muss.",
+      "status": "Prototyp. Wir führen gerade nutzerzentrierte Tests durch."
+    }
   },
   "Microsoft Copilot Studio": {
     "complication": "Eigene KI-Agenten zu entwickeln und mit den Systemen der Organisation zu verbinden, erfordert sonst viel Programmierung.",
-    "images": []
+    "images": [],
+    "leaflet": {
+      "message": "Eigene KI-Agenten bauen, mit wenig Programmierung.",
+      "benefit": "Agenten entstehen mit wenig Programmierung.\nDaten und Systeme der Organisation lassen sich anbinden.\nFertige Agenten werden aus derselben Plattform veröffentlicht.",
+      "steps": "Festlegen, wobei der Agent helfen soll und welche Quellen er nutzt.\nDer Agent beantwortet Fragen oder löst angebundene Aktionen aus.\nMenschen geben ihn frei und bestätigen Aktionen mit großer Wirkung.",
+      "example": "Zum Beispiel: Beschäftigte fragen einen Agenten nach einer internen Regelung. Er sucht in den angebundenen Unterlagen und antwortet. Wer den Agenten baut, legt fest, welche Quellen er nutzen darf."
+    }
   },
   "Microsoft Copilot Chat": {
     "complication": "Fragen klären, Texte schreiben und Inhalte zusammenfassen nimmt im Büroalltag viel Zeit in Anspruch.",
-    "images": []
+    "images": [],
+    "leaflet": {
+      "message": "Fragen klären, Texte entwerfen und Inhalte zusammenfassen, in einem Chat.",
+      "benefit": "Entwürfe für Texte entstehen schneller.\nLange Inhalte lassen sich zusammenfassen.\nDer Chat ist dort, wo viele schon arbeiten, etwa in Outlook und Teams.",
+      "steps": "Eine Frage stellen, einen Text einfügen oder eine Datei hochladen.\nDas System sucht im Web und formuliert eine Antwort.\nDie Nutzenden prüfen das Ergebnis, bevor sie es weiterverwenden.",
+      "example": "Zum Beispiel: Ein langer Bericht soll in fünf Sätzen erklärt werden. Der Chat entwirft die Zusammenfassung, und die Person vergleicht sie mit dem Bericht, bevor sie sie verschickt."
+    }
   }
 }

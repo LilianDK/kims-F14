@@ -107,7 +107,8 @@ export const api = {
   saveSlide: (s, texts, ai) => request(`${system(s.id)}/slide`, "PUT", { revision: s.marketing.slide.revision, texts, ai }),
   suggestPart: (s, part, notes) => request(`${system(s.id)}/slide/${part}/suggest`, "POST", { notes }),
   confirmPart: (s, part) => request(`${system(s.id)}/slide/${part}/confirm`, "POST", { revision: s.marketing.slide.revision }),
-  slideUrl: (s, kind) => `${system(s.id)}/slide.${kind}`,
+  marketing: (s, lang) => request(`${system(s.id)}/marketing?lang=${lang}`),
+  marketingUrl: (s, file, lang) => `${system(s.id)}/${file}?lang=${lang}`,
   async addMaterial(s, file) {
     const r = await fetch(`${system(s.id)}/materials/${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
     return answer(r);

@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import zipfile
 from xml.dom import minidom
 
@@ -174,3 +175,66 @@ def test_catalogue_shows_lineage_and_kind(client):
     assert r["kind"] == "fachlich" and r["chosen"]
     assert not client.put("/api/sources/attributes/kind", json={"id": "docsi-F14.accounts.id", "kind": ""}).json()["chosen"]
     assert client.put("/api/sources/attributes/kind", json={"id": "gibt.es.nicht", "kind": "fachlich"}).status_code == 404
+
+
+# ---------- Zweiseiter ----------
+def _leaflet(client, i, kind, language):
+    r = client.get(f"/api/systems/{i}/leaflet.{kind}?lang={language}")
+    assert r.status_code == 200 and f"_{language}.{kind}" in r.headers["content-disposition"]
+    return r.content
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_leaflet_has_two_pages_in_both_languages_for_every_application(client, language):
+    for s in client.get("/api/systems").json():
+        assert len(re.findall(rb"/Type /Page\b", _leaflet(client, s["id"], "pdf", language))) == 2
+        assert client.get(f"/api/systems/{s['id']}/marketing?lang={language}").json()["pending"] == []
+
+
+def test_leaflet_stays_on_two_pages_with_the_longest_texts(client, first):
+    s = load(client, first)
+    texts = {p["key"]: "\n".join([" ".join(["Zusammenarbeiten"[:9]] * (p["most"] // (p["lines"] or 1)))] * (p["lines"] or 1)) for p in s["marketing"]["slide"]["leaflet"]}
+    r = client.put(f"/api/systems/{first}/slide", json={"revision": s["marketing"]["slide"]["revision"], "texts": texts})
+    assert r.status_code == 200, r.text
+    assert len(re.findall(rb"/Type /Page\b", _leaflet(client, first, "pdf", "de"))) == 2
+
+
+def test_leaflet_language_does_not_depend_on_the_interface(client, first):
+    german, english = (client.get(f"/api/systems/{first}/marketing?lang={x}").json() for x in ("de", "en"))
+    assert german["leaflet"]["parts"]["benefit"]["title"] == "Der Nutzen" and english["leaflet"]["parts"]["benefit"]["title"] == "The benefits"
+    assert german["leaflet"]["parts"]["message"]["text"] != english["leaflet"]["parts"]["message"]["text"]
+    assert client.get(f"/api/systems/{first}/marketing").json()["lang"] == "de"
+    assert client.get(f"/api/systems/{first}/marketing?lang=fr").status_code == 422
+    # Neu geschrieben, noch nicht übersetzt: Die andere Sprache sagt es
+    s = load(client, first)
+    client.put(f"/api/systems/{first}/slide", json={"revision": s["marketing"]["slide"]["revision"], "texts": {"message": "Ganz neu geschrieben."}})
+    assert client.get(f"/api/systems/{first}/marketing?lang=en").json()["pending"] == ["message"]
+
+
+def test_leaflet_shows_origin_and_leaves_out_what_is_open(client, first):
+    page = client.get(f"/api/systems/{first}/marketing?lang=de").json()["leaflet"]
+    assert page["open"] == ["contact"] and "contact" not in page["parts"] and "Kernbotschaft" in page["ai"]
+    assert "noch nicht geprüft" in page["trust"]["rows"][0][1]
+    file = zipfile.ZipFile(io.BytesIO(_leaflet(client, first, "odt", "de")))
+    assert file.infolist()[0].filename == "mimetype" and file.infolist()[0].compress_type == zipfile.ZIP_STORED
+    for name in ("content.xml", "styles.xml", "META-INF/manifest.xml"):
+        minidom.parseString(file.read(name))
+    assert "Kontakt" not in file.read("content.xml").decode() and "Mit KI entworfen" in file.read("styles.xml").decode()
+    assert client.get(f"/api/systems/{first}/leaflet.docx").status_code == 404
+
+
+def test_leaflet_limits_lines_and_people_write_status_themselves(client, first):
+    s = load(client, first)
+    r = client.put(f"/api/systems/{first}/slide", json={"revision": s["marketing"]["slide"]["revision"], "texts": {"benefit": "a\nb\nc\nd"}})
+    assert r.status_code == 400 and "3 Zeilen" in r.json()["detail"]
+    assert client.post(f"/api/systems/{first}/slide/contact/suggest", json={"notes": ""}).status_code == 400
+
+
+def test_an_update_brings_the_leaflet_without_touching_own_texts(client, first):
+    s = load(client, first)
+    client.put(f"/api/systems/{first}/slide", json={"revision": s["marketing"]["slide"]["revision"], "texts": {"message": "Von mir.", "benefit": ""}})
+    with store.writing() as db:
+        db.execute("DELETE FROM seeded WHERE key LIKE 'leaflet:%'")
+    marketing.seed()
+    parts = {p["key"]: p for p in load(client, first)["marketing"]["slide"]["leaflet"]}
+    assert parts["message"]["text"] == "Von mir." and parts["benefit"]["origin"] == "ki"

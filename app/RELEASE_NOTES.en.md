@@ -2,6 +2,13 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.25.0
+
+- New under "Marketing Material": a leaflet, two A4 pages to hand out. It covers key message, audience, problem, solution, benefits, three steps, an example, what the AI does and what humans decide, plus status and risk level
+- Slide and leaflet are always available in German and English, whatever the language of the interface. Preview and files follow the switch, the slide as ODP and PDF, the leaflet as ODT and PDF
+- Every supplied application comes with a draft, marked as AI-generated. Each part shows which fields it comes from. Your own texts stay unchanged
+- Anything still open is left out of the leaflet and listed as open in KIMS, for example the contact. Unchecked classifications and unconfirmed AI texts are named as such on the pages
+
 ## 0.24.0
 
 - Write in German or English: KIMS translates every freely written text into the other language with your own language model. Whoever changes a text makes their version the one that applies, and the other one is created again from it

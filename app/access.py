@@ -316,8 +316,8 @@ def _dataset(a: Access, d: dict) -> dict:
 def _marketing(a: Access, found: dict) -> dict:
     """Folie nur mit Teilen, deren Grundlage die Rolle lesen darf. Personen nur, wenn sie den Verlauf sieht."""
     named = a.reads("area.history")
-    parts = [{**p, "user": p["user"] if named else ""} for p in found["slide"]["parts"] if all(a.reads(f"field.{k}") for k in slide.BY_KEY[p["key"]]["basis"] if f"field.{k}" in BY_ID)]
-    return {"slide": {**found["slide"], "parts": parts}, "materials": [{**m, "user": m["user"] if named else ""} for m in found["materials"]]}
+    slides = {name: [{**p, "user": p["user"] if named else ""} for p in found["slide"][name] if all(a.reads(f"field.{k}") for k in slide.BY_KEY[p["key"]]["basis"] if f"field.{k}" in BY_ID)] for name in ("parts", "leaflet")}
+    return {"slide": {**found["slide"], **slides}, "materials": [{**m, "user": m["user"] if named else ""} for m in found["materials"]]}
 
 
 def _risk_check(a: Access, found: dict) -> dict:
