@@ -16,11 +16,11 @@ SIZE, SEED, LAYERS = 960, 21, 4
 IMG = Path(__file__).resolve().parent.parent / "app" / "static" / "img"
 # Blütenblätter in zwei Tönen, jeweils mit Rand, dazu Kontur, Staubfäden, Staubbeutel, Kelch und Ast
 # Bewusst Ton in Ton mit --bg in theme.css, damit das Muster hinter dem Inhalt zurücktritt
-COLORS = {"light": dict(a="#f4f8fc", a2="#ebf1f8", b="#eff4fa", b2="#e6edf6", line="#c3d1e4", thread="#cad7e7", dot="#bfcee1", calyx="#c8d5e6", branch="#cfdbea"),
-          "dark": dict(a="#14305c", a2="#122b53", b="#122c55", b2="#10274c", line="#234a86", thread="#22467f", dot="#2a5190", calyx="#0f2446", branch="#11284c")}
+COLORS = {"light": dict(a="#f8fafa", a2="#f0f3f3", b="#f4f6f6", b2="#ebefef", line="#c9d0d0", thread="#d0d6d6", dot="#c5cccc", calyx="#ced5d5", branch="#cfd8dd"),
+          "dark": dict(a="#202e59", a2="#1c2a52", b="#1e2c55", b2="#1a274c", line="#3a4f8c", thread="#374a85", dot="#41579a", calyx="#1a2648", branch="#1b284f")}
 # Blätter in zwei Tönen mit Rippe, ebenfalls nah an --bg
-LEAVES = {"light": {"summer": dict(a="#cfe0dc", b="#c6d9d6", line="#b1c9c6"), "autumn": dict(a="#e6d9c9", b="#ecd3bb", line="#d3bda4")},
-          "dark": {"summer": dict(a="#133a50", b="#11334a", line="#1f5064"), "autumn": dict(a="#3b3442", b="#47373a", line="#5f4a47")}}
+LEAVES = {"light": {"summer": dict(a="#dde3dc", b="#d5dcd5", line="#c0cac2"), "autumn": dict(a="#eee3c4", b="#f0dfae", line="#d6c18c")},
+          "dark": {"summer": dict(a="#24395a", b="#203352", line="#365470"), "autumn": dict(a="#3a3648", b="#453d44", line="#655a4a")}}
 LEAF = "M0 0C-2-4-9-8-10-16C-10.500-22-6-28 0-36C6-28 10.500-22 10-16C9-8 2-4 0 0Z"
 RIBS = "M0 2L0-32M0-8L-6-14M0-8L6-14M0-15L-7-21M0-15L7-21M0-22L-4-27M0-22L4-27"
 

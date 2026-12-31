@@ -3,6 +3,12 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.21.0
+
+- Neues Farbschema in hell und dunkel: Dunkelblau als Hauptfarbe, helles Blaugrau als zweite Farbe, Violett, Elfenbein und Khaki als Akzente. Es gilt auch für Hintergrund, Jahreszeiten, Diagramme, Graphen, Folie, PDF und Excel
+- Bewertungen von A bis G gehen von Blau über Grau und Khaki zu Rot, damit sie auch bei Rot-Grün-Schwäche unterscheidbar sind. Rot und Grün stehen sonst nur noch für Verbotenes, Kritisches und Erledigtes
+- Barrierefreiheit nach WCAG 2.2 AA: Alle Farbpaare werden bei jeder Änderung automatisch geprüft. Das Info-Symbol hat eine größere Klickfläche, die Kopfzeile bricht bei großem Textabstand um, und lange Werte im Änderungsprotokoll lassen sich mit der Tastatur scrollen
+
 ## 0.20.0
 
 - Der Chat steht jetzt oben auf der Startseite, mit Eingabefeld und Beispielfragen. Das Suchfeld der Liste nimmt weiter Fragen an

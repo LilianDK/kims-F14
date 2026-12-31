@@ -20,7 +20,7 @@ import vulns
 from datasets import ROLES
 
 FONTS = Path(__file__).parent / "fonts"
-NAVY, GREY, LINE, SOFT = (10, 42, 92), (81, 96, 122), (200, 209, 224), (238, 242, 249)
+NAVY, GREY, LINE, SOFT = (38, 60, 114), (83, 91, 102), (203, 210, 211), (240, 243, 243)
 LEVELS = {"niedrig": ((232, 239, 249), NAVY), "mittel": ((185, 208, 238), NAVY), "hoch": ((123, 166, 220), (11, 31, 61)), "sehr-hoch": ((23, 63, 125), (255, 255, 255))}
 
 

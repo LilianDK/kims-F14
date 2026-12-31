@@ -8,7 +8,7 @@ const FULL = 15 * 60, CALM = 60;                 // Sekunden ohne Eingabe: ab CA
 const EDGES = ".panel, .stat, .figure", TEXTS = ".page h1, .lead, .detail-head, .stats-head .hint, .figures";      // hinter Text auf dem Muster verblasst alles
 const PILE = 40, BIN = 4, HIGHEST = 24, BRUSH = 46, LAYERS = 6;     // Pixel, LAYERS = wie oft jede Stelle im Schnitt getroffen wird
 const GRIP = 30, HOLD = 70, LOOSE = 260, GRAVITY = 900, SWIPE = 260;      // Griffweite, Höchstzahl in der Hand und in der Luft, Fall je s², ab diesem Tempo fegt die Maus
-const AUTUMN = ["#c4691c", "#a83c22", "#d79a24", "#8c5a2b", "#b9801f"];
+const AUTUMN = ["#a5751f", "#8c5f10", "#d9bf6c", "#7a5a2c", "#bb8c3a"];
 const PETAL = new Path2D("M0 6C-4 4-6-1-5-5C-4-7-2-8-.5-6.500C0-6 0-6 .5-6.500C2-8 4-7 5-5C6-1 4 4 0 6Z");
 const LEAVES = [new Path2D("M0 9C-1 6-6 5-6-1C-6-5-2-8 0-11C2-8 6-5 6-1C6 5 1 6 0 9Z"),        // Buche
   new Path2D("M0 5L-5 6L-4 3L-10 1L-8-1L-10-5L-6-4L-5-7L-2-4L-3-10L0-13L3-10L2-4L5-7L6-4L10-5L8-1L10 1L4 3L5 6Z")];      // Ahorn

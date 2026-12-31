@@ -42,7 +42,7 @@ def _sheet(ws, title: str, rows: list[list[str]], wide: set[int]) -> None:
             cell.alignment = Alignment(vertical="top", wrap_text=True)
     for c, cell in enumerate(ws[1], start=1):
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="0A2A5C")
+        cell.fill = PatternFill("solid", fgColor="263C72")
         ws.column_dimensions[get_column_letter(c)].width = 50 if c in wide else 20
     ws.freeze_panes = "C2"
     ws.auto_filter.ref = ws.dimensions

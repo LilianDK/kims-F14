@@ -2,7 +2,7 @@
 
 .top-actions { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-sm); }
 .top-actions a { color: var(--topbar-text); }
-.nav { display: flex; gap: var(--space-5); margin: 0 auto 0 var(--space-6); font-size: var(--text-md); }
+.nav { display: flex; gap: var(--space-1) var(--space-5); margin: 0 auto 0 var(--space-6); font-size: var(--text-md); }
 .nav a { padding: var(--space-1) 0; color: var(--topbar-text); text-decoration: none; border-bottom: 2px solid transparent; }
 .nav a:hover, .nav a[aria-current] { border-bottom-color: currentColor; }
 .page { padding: var(--page-padding-y) var(--page-padding-x) var(--space-7); }
@@ -28,7 +28,7 @@ a { color: var(--link); }
 .sort:hover { color: var(--link); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin-bottom: var(--panel-gap); }
 .stat {
-  --tone: var(--risk-offen);
+  --tone: var(--tone-offen);
   position: relative; overflow: hidden; display: grid; align-content: start; padding: var(--space-3) var(--space-4); text-align: left; background: var(--panel); color: var(--text);
   border: var(--border-width) solid var(--line); border-radius: var(--radius-md); box-shadow: var(--panel-shadow);
 }
@@ -43,15 +43,10 @@ a { color: var(--link); }
 .stat strong { font-size: 2rem; line-height: 1.2; color: var(--heading); }
 .stat-name { font-size: var(--text-md); font-weight: var(--weight-bold); }
 .stat .sub { max-width: max(76px, calc(100% - 74px)); font-weight: var(--weight-normal); }
-.stat-verboten { --tone: var(--risk-verboten); }
-.stat-hoch { --tone: var(--risk-hoch); }
-.stat-begrenzt { --tone: var(--risk-begrenzt); }
-.stat-minimal { --tone: var(--risk-minimal); }
-:root[data-theme="dark"] .stat { --tone: #93a4bf; }
-:root[data-theme="dark"] .stat-verboten { --tone: #ef7276; }
-:root[data-theme="dark"] .stat-hoch { --tone: #f0925a; }
-:root[data-theme="dark"] .stat-begrenzt { --tone: #6ea6f5; }
-:root[data-theme="dark"] .stat-minimal { --tone: #62c07a; }
+.stat-verboten { --tone: var(--tone-verboten); }
+.stat-hoch { --tone: var(--tone-hoch); }
+.stat-begrenzt { --tone: var(--tone-begrenzt); }
+.stat-minimal { --tone: var(--tone-minimal); }
 
 /* ---------- Liste ---------- */
 .results-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -93,7 +88,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .nowrap { white-space: nowrap; }
 .sub { display: block; font-size: var(--text-sm); color: var(--muted); }
 
-.risk { white-space: nowrap; display: inline-block; padding: 1px var(--space-2); border-radius: 10px; background: var(--risk-offen); color: #fff; font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.risk { white-space: nowrap; display: inline-block; padding: 1px var(--space-2); border-radius: 10px; background: var(--risk-offen); color: var(--on-badge); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .risk-verboten { background: var(--risk-verboten); }
 .risk-hoch { background: var(--risk-hoch); }
 .risk-begrenzt { background: var(--risk-begrenzt); }
@@ -235,9 +230,9 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .versions dd { margin: 0; }
 
 /* ---------- Bewertung und Management-Report ---------- */
-.level { display: inline-block; min-width: 1.9em; padding: 1px 0; border-radius: var(--radius-sm); color: #fff; font-weight: var(--weight-bold); text-align: center; }
-.level-A { background: #1b7a3d; } .level-B { background: #47771c; } .level-C { background: #6b6b00; } .level-D { background: #876000; }
-.level-E { background: #9c4e00; } .level-F { background: #ab3a12; } .level-G { background: #9f1a1a; }
+.level { display: inline-block; min-width: 1.9em; padding: 1px 0; border-radius: var(--radius-sm); color: var(--on-badge); font-weight: var(--weight-bold); text-align: center; }
+.level-A { background: var(--grade-a); } .level-B { background: var(--grade-b); } .level-C { background: var(--grade-c); } .level-D { background: var(--grade-d); }
+.level-E { background: var(--grade-e); } .level-F { background: var(--grade-f); } .level-G { background: var(--grade-g); }
 .folds > details { border-top: var(--border-width) solid var(--line); padding: var(--space-2) 0; }
 .folds > details > summary { cursor: pointer; }
 .folds > details > summary .sub { display: inline; margin-left: var(--space-2); }
@@ -317,8 +312,8 @@ fieldset.field legend + * { clear: both; }
 .origin { margin-top: var(--space-1); font-size: var(--text-sm); }
 .origin .sub { display: inline; }
 .origin .stale { display: block; margin-top: 2px; color: var(--text); }
-.flag { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #fff; font-weight: var(--weight-bold); }
-.flag-ai { background: #6a3fb5; } .flag-human { background: #1b7a3d; }
+.flag { display: inline-block; padding: 1px 8px; border-radius: 999px; color: var(--on-badge); font-weight: var(--weight-bold); }
+.flag-ai { background: var(--ai); } .flag-human { background: var(--human); }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
 .plain summary, .folded summary { cursor: pointer; }
 .plain pre, .folded pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
@@ -419,8 +414,8 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .matrix-tools .hint { margin: 0; }
 .matrix-tools [aria-pressed="true"] { box-shadow: inset 0 calc(-1 * var(--accent-bar)) 0 var(--primary); }
 .matrix-wrap { overflow-x: auto; }
-.matrix { width: 100%; max-width: 860px; table-layout: fixed; border-spacing: 2px; }
-.matrix th, .matrix td { position: static; border: 0; background: none; padding: var(--space-1); white-space: normal; overflow-wrap: anywhere; font-weight: var(--weight-normal); vertical-align: middle; }
+.matrix { width: 100%; max-width: 860px; table-layout: fixed; border-spacing: 2px; hyphens: auto; }
+.matrix th, .matrix td { position: static; border: 0; background: none; padding: var(--space-1); white-space: normal; overflow-wrap: break-word; font-weight: var(--weight-normal); vertical-align: middle; }
 .matrix thead th, .matrix .axis { text-align: center; }
 .matrix tr > :first-child { width: 21%; text-align: left; }
 .matrix tbody tr { cursor: default; background: none; }
@@ -605,15 +600,15 @@ span.right { display: inline-block; border-color: transparent; background: trans
 
 /* ---------- Marketing Material ---------- */
 .slide-frame { container-type: inline-size; margin: var(--space-3) 0; }
-.slide { display: flex; flex-direction: column; aspect-ratio: 16 / 9; padding: 4% 5% 3%; background: #fff; color: #111827; border: 1px solid #c8d1e0; overflow: hidden; }        /* sieht in hell und dunkel aus wie die Datei */
-.slide h3 { margin: 0 0 2.5%; font-size: 3cqw; line-height: 1.2; color: #0a2a5c; }
+.slide { display: flex; flex-direction: column; aspect-ratio: 16 / 9; padding: 4% 5% 3%; background: #fff; color: #1a2136; border: 1px solid #cbd2d3; overflow: hidden; }        /* sieht in hell und dunkel aus wie die Datei */
+.slide h3 { margin: 0 0 2.5%; font-size: 3cqw; line-height: 1.2; color: #263c72; }
 .slide-parts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2%; min-height: 0; }
-.slide-parts section { position: relative; padding: 5% 5% 12%; background: #eef2f9; border: 1px solid #c8d1e0; }
-.slide h4 { margin: 0 0 6%; font-size: 1.9cqw; color: #0a2a5c; }
+.slide-parts section { position: relative; padding: 5% 5% 12%; background: #f0f3f3; border: 1px solid #cbd2d3; }
+.slide h4 { margin: 0 0 6%; font-size: 1.9cqw; color: #263c72; }
 .slide p { margin: 0; white-space: pre-line; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }
-.slide p.open { color: #51607a; }
+.slide p.open { color: #535b66; }
 .slide-big p { font-size: 1.8cqw; } .slide-middle p { font-size: 1.55cqw; } .slide-small p { font-size: 1.35cqw; } .slide-tiny p { font-size: 1.12cqw; }
-.slide-mark { position: absolute; left: 5%; bottom: 2%; font-size: max(1cqw, 10px); color: #51607a; }
+.slide-mark { position: absolute; left: 5%; bottom: 2%; font-size: max(1cqw, 10px); color: #535b66; }
 @container (max-width: 640px) {
   .slide { aspect-ratio: auto; }
   .slide h3 { font-size: 1.4rem; } .slide h4 { font-size: 1.1rem; margin-bottom: var(--space-1); } .slide p { font-size: 0.95rem; }

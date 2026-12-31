@@ -5,7 +5,7 @@
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between;
-  height: var(--topbar-height);
+  min-height: var(--topbar-height); flex-wrap: wrap; gap: 0 var(--space-4);
   padding: 0 var(--page-padding-x);
   background: var(--topbar);
   color: var(--topbar-text);
@@ -16,13 +16,12 @@
 /* Info-Symbol genau so hoch wie die Versionsnummer */
 .version-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
 .info-btn {
-  box-sizing: border-box; width: 1.3em; height: 1.3em; padding: 0; border-radius: 50%;
-  border: 1px solid var(--topbar-muted); background: transparent; color: var(--topbar-muted);
-  position: relative; font: italic 700 0.8em/1 Georgia, serif; display: inline-grid; place-items: center; cursor: pointer;
+  box-sizing: border-box; width: 24px; height: 24px; margin: -6px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--topbar-muted);
+  position: relative; font: italic 700 0.8em/1 Georgia, serif; display: inline-grid; place-items: center; cursor: pointer;      /* 24 px Klickfläche, das Zeichen selbst ist kleiner */
 }
-.info-btn::after { content: ""; position: absolute; inset: -9px; }     /* Klickfläche mindestens 24 px */
+.info-btn::before { content: ""; position: absolute; width: 1.3em; height: 1.3em; border: 1px solid currentcolor; border-radius: 50%; }
 .topbar :focus-visible { outline-color: #fff; }
-.info-btn:hover { color: var(--topbar-text); border-color: var(--topbar-text); }
+.info-btn:hover { color: var(--topbar-text); }
 
 /* ---------- Release Notes ---------- */
 .notes-dialog {
@@ -63,6 +62,6 @@
 }
 
 /* Hinweis zum Prototyp: in Hell und Dunkel gleich, nicht wegklickbar */
-.prototype { position: relative; z-index: 1; padding: var(--space-2) var(--space-4); background: #ffd54a; color: #1a1a1a; text-align: center; font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.prototype { position: relative; z-index: 1; padding: var(--space-2) var(--space-4); background: var(--notice); color: var(--on-notice); text-align: center; font-size: var(--text-sm); font-weight: var(--weight-bold); }
 .prototype p { margin: 0; }
 @media print { .prototype { display: none; } }

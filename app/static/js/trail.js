@@ -23,7 +23,7 @@ function filters() {
 
 /** Zeitpunkte lesbar, alles andere wie gespeichert */
 const nice = (value) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?\+00:00$/.test(value) ? when(value) : value);
-const rows = (list) => list.map((c) => `<tr><th scope="row">${esc(c.field)}</th><td><div tabindex="${c.old.length > 400 ? 0 : -1}">${esc(nice(c.old)) || "–"}</div></td><td><div tabindex="${c.new.length > 400 ? 0 : -1}">${esc(nice(c.new)) || "–"}</div></td></tr>`).join("");
+const rows = (list) => list.map((c) => `<tr><th scope="row">${esc(c.field)}</th><td><div tabindex="${c.old.length > 100 ? 0 : -1}">${esc(nice(c.old)) || "–"}</div></td><td><div tabindex="${c.new.length > 100 ? 0 : -1}">${esc(nice(c.new)) || "–"}</div></td></tr>`).join("");
 const table = (list) => `<table><thead><tr><th scope="col">${tr("Angabe", "Item")}</th><th scope="col">${tr("Alter Wert", "Old value")}</th><th scope="col">${tr("Neuer Wert", "New value")}</th></tr></thead><tbody>${rows(list)}</tbody></table>`;
 
 function entryHtml(e) {

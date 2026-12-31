@@ -2,6 +2,12 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.21.0
+
+- New colour scheme in light and dark: dark blue as the main colour, light blue grey as the second, with violet, ivory and khaki as accents. It also applies to the background, seasons, charts, graphs, slide, PDF and Excel
+- Ratings from A to G run from blue through grey and khaki to red, so they can be told apart with red-green colour blindness. Otherwise red and green only stand for prohibited, critical and done
+- Accessibility following WCAG 2.2 AA: all colour pairs are checked automatically with every change. The info icon has a larger target, the header wraps with wide text spacing, and long values in the change log can be scrolled with the keyboard
+
 ## 0.20.0
 
 - The chat is now at the top of the start page, with an input field and example questions. The search field of the list still accepts questions

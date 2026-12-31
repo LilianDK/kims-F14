@@ -53,7 +53,7 @@
   --radius-md: 8px;           /* Boxen */
   --border-width: 1px;
   --accent-bar: 3px;          /* farbiger Balken links (Statusmeldung, Auswahl, Treffer) */
-  --panel-shadow: 0 2px 12px rgba(15, 31, 56, 0.12);
+  --panel-shadow: 0 2px 12px rgba(26, 33, 54, 0.12);
   --panel-blur: 8px;          /* Weichzeichner hinter den Boxen */
 
   /* ---------- 4. Layout ---------- */
@@ -62,96 +62,122 @@
 
 }
 
-/* ---------- 5. Farben hell ---------- */
-:root, :root[data-theme="light"] {
-  color-scheme: light;
-  --topbar: #0b1f3d;          /* Kopfzeile */
-  --topbar-text: #ffffff;
-  --topbar-muted: #8ea3c0;
-
-  --bg: #dde6f2;              /* Seitenhintergrund */
-  --pattern-0: url("../img/pattern-light-0.svg");
-  --pattern-strength: 0.65;   /* Muster: 1 = kräftig, 0 = unsichtbar */
-  --petal: #ffffff; --petal-line: #a9bcd8; --snow: #ffffff; --snow-line: #b4c4da;   /* Jahreszeiten */
-  --panel: rgba(255, 255, 255, 0.97); /* Boxen; letzter Wert = Deckkraft */
-  --surface: #ffffff;
-  --surface-2: #f6f8fc;       /* leicht abgesetzte Flächen (Tabellenkopf, Upload) */
-
-  --stripe: #e9eff8;          /* jede zweite Tabellenzeile */
-  --row-hover: #d5e2f5;       /* Zeile unter dem Mauszeiger */
-
-  --heading: #0b1f3d;
-  --text: #0f1f38;
-  --muted: #51607a;           /* gedämpfter Text */
-  --on-pattern: #2f3d55;      /* Text direkt auf dem Hintergrundmuster */
-  --control-line: #74839c;    /* Rand von Eingabefeldern und Knöpfen, mindestens 3:1 */
-  --line: #dde4ee;            /* Trennlinien und Rahmen */
-
-  --primary: #1f5fbf;         /* Hauptfarbe: Buttons, Pfeile, Auswahl */
-  --primary-hover: #174c9a;
-  --on-primary: #ffffff;
-  --link: #1f5fbf;
-
-  --input: #e8eef7;           /* Hintergrund von Eingabefeldern */
-  --input-focus: #ffffff;
-
-  --warn: #c58a00;            /* Warnungen */
-  --severe: #b3261e;          /* kritische Sicherheitslücken, nie ohne Text oder Zeichen */
-  --on-severe: #ffffff;
-  --risk-verboten: #a4161a;   /* Einstufung: Fläche der Marken, Schrift darauf ist weiß */
-  --risk-hoch: #b34700;
-  --risk-begrenzt: #1f5fbf;
-  --risk-minimal: #2b7a3d;
-  --risk-offen: #5b6b82;
-
-  --level-1: #e8eff9; --level-2: #b9d0ee; --level-3: #7ba6dc; --level-4: #173f7d;   /* Risikomatrix: niedrig bis sehr hoch */
-  --on-level: #0b1f3d; --on-level-4: #ffffff;
-
-  --graph-model: #a35a00;     /* KI-Modelle im Paketgraph */
-  --graph-edge: #b9c5d6;      /* Verbindungen, solange nichts ausgewählt ist */
+/* ---------- 5. Farbschema ----------
+   Nach einer Karte aus einem japanischen Farbbuch, aus dem Foto geschätzt und auf Tageslicht korrigiert.
+   Blau ist die Hauptfarbe, das helle Blaugrau die zweite, die übrigen drei sind Akzente.
+   Alle anderen Farben sind Abstufungen davon. Rot und Grün stehen nur für Verbotenes, Kritisches und Erledigtes. */
+:root {
+  --blue: #263c72;            /* Gunjō-iro, Deep Lyons Blue */
+  --gray: #a2adb2;            /* Ginnezu, Neutral Gray */
+  --violet: #7b6c8c;          /* Fuji-nando, Dull Blue Violet */
+  --ivory: #e5cf87;           /* Shiracha, Ivory Buff */
+  --khaki: #a5751f;           /* Kicha, Khaki */
 }
 
-/* ---------- 6. Farben dunkel ---------- */
+/* ---------- 6. Farben hell ---------- */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --topbar: var(--blue);      /* Kopfzeile */
+  --topbar-text: #ffffff;
+  --topbar-muted: #c6cecf;
+
+  --bg: #dfe5e9;              /* Seitenhintergrund */
+  --pattern-0: url("../img/pattern-light-0.svg");
+  --pattern-strength: 0.65;   /* Muster: 1 = kräftig, 0 = unsichtbar */
+  --petal: #ffffff; --petal-line: var(--gray); --snow: #ffffff; --snow-line: #b9c1c2;   /* Jahreszeiten */
+  --panel: rgba(255, 255, 255, 0.97); /* Boxen; letzter Wert = Deckkraft */
+  --surface: #ffffff;
+  --surface-2: #f6f8f8;       /* leicht abgesetzte Flächen (Tabellenkopf, Upload) */
+
+  --stripe: #ecf0f2;          /* jede zweite Tabellenzeile */
+  --row-hover: #dce2e6;       /* Zeile unter dem Mauszeiger */
+
+  --heading: var(--blue);
+  --text: #1a2136;
+  --muted: #535b66;           /* gedämpfter Text */
+  --on-pattern: #323a4b;      /* Text direkt auf dem Hintergrundmuster */
+  --control-line: #737c80;    /* Rand von Eingabefeldern und Knöpfen, mindestens 3:1 */
+  --line: #d6dde0;            /* Trennlinien und Rahmen */
+
+  --primary: var(--blue);     /* Hauptfarbe: Buttons, Pfeile, Auswahl */
+  --primary-hover: #1a2b56;
+  --on-primary: #ffffff;
+  --link: var(--blue);
+
+  --input: #edf1f3;           /* Hintergrund von Eingabefeldern */
+  --input-focus: #ffffff;
+
+  --notice: var(--ivory);     /* Hinweis zum Prototyp */
+  --on-notice: #1a2136;
+  --warn: #845809;            /* Warnungen */
+  --severe: #a4261d;          /* kritische Sicherheitslücken, nie ohne Text oder Zeichen */
+  --on-severe: #ffffff;
+  --ai: #695a7a;              /* von der KI erzeugt, von einem Menschen bestätigt */
+  --human: #3c6a4a;
+  --risk-verboten: #a4261d;   /* Einstufung: Fläche der Marken */
+  --risk-hoch: #8c5f10;
+  --risk-begrenzt: var(--blue);
+  --risk-minimal: #3c6a4a;
+  --risk-offen: #5d6669;
+  --tone-verboten: var(--risk-verboten); --tone-hoch: var(--khaki); --tone-begrenzt: var(--blue); --tone-minimal: var(--risk-minimal); --tone-offen: #7f898b;   /* Kacheln der Übersicht */
+  --grade-a: #263c72; --grade-b: #445682; --grade-c: #5d6669; --grade-d: #75652a; --grade-e: #8c5f10; --grade-f: #93420f; --grade-g: #8f1d1d;   /* Bewertung A bis G */
+
+  --on-badge: #ffffff;        /* Schrift auf Marken, Stufen und Kennzeichen */
+
+  --level-1: #e6eaeb; --level-2: #bcc6d2; --level-3: #8b9cc2; --level-4: var(--blue);   /* Risikomatrix: niedrig bis sehr hoch */
+  --on-level: #1a2136; --on-level-4: #ffffff;
+
+  --graph-model: #8c5f10;     /* KI-Modelle im Paketgraph */
+  --graph-edge: #bcc4c5;      /* Verbindungen, solange nichts ausgewählt ist */
+}
+
+/* ---------- 7. Farben dunkel ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --topbar: #06122a;
+  --topbar: #101a36;
   --topbar-text: #ffffff;
-  --topbar-muted: #7f93b3;
+  --topbar-muted: var(--gray);
 
-  --bg: #0a1a36;
+  --bg: #151f3f;
   --pattern-0: url("../img/pattern-dark-0.svg");
   --pattern-strength: 0.65;
-  --petal: #7da3e4; --petal-line: #4a72b8; --snow: #dfeaff; --snow-line: transparent;
-  --panel: rgba(12, 30, 62, 0.97);
-  --surface: #0f2448;
-  --surface-2: #0c1f40;
+  --petal: #8499cc; --petal-line: #566a9f; --snow: #e6eaeb; --snow-line: transparent;
+  --panel: rgba(27, 40, 77, 0.97);
+  --surface: #1f2d57;
+  --surface-2: #1a274b;
 
-  --stripe: #17315d;
-  --row-hover: #234478;
+  --stripe: #26376a;
+  --row-hover: #334680;
 
   --heading: #ffffff;
-  --text: #e9f0fb;
-  --muted: #a3b5d0;
-  --on-pattern: #d3def0;
-  --control-line: #7189b3;
-  --line: #1f3a66;
+  --text: #edf0f1;
+  --muted: #b7c0c1;
+  --on-pattern: #d9dede;
+  --control-line: #8d98a5;
+  --line: #34446f;
 
-  --primary: #5b98ee;
-  --primary-hover: #7fb0f5;
-  --on-primary: #06122a;
-  --link: #7fb4ff;
+  --primary: #a3b6e6;
+  --primary-hover: #c0cef0;
+  --on-primary: #101a36;
+  --link: #b4c4ee;
 
-  --input: #132c55;
-  --input-focus: #173462;
+  --input: #243463;
+  --input-focus: #2a3c70;
 
-  --level-1: #1a3157; --level-2: #2b4f86; --level-3: #3f70b5; --level-4: #b3d0fa;
-  --on-level: #ffffff; --on-level-4: #0b1f3d;
+  --on-badge: #101a36;        /* im Dunkeln helle Marken mit dunkler Schrift, sonst verschwinden sie im Blau */
+  --risk-verboten: #f28f86; --risk-hoch: #d9a548; --risk-begrenzt: #a3b6e6; --risk-minimal: #8cc09b; --risk-offen: var(--gray);
+  --grade-a: #a3b6e6; --grade-b: #b3bfdc; --grade-c: #bcc4c5; --grade-d: var(--ivory); --grade-e: #d9a548; --grade-f: #e89a6a; --grade-g: #f28f86;
+  --ai: #c3b3d6; --human: #8cc09b;
 
-  --graph-model: #e0a050;
-  --graph-edge: #34507f;
+  --level-1: #2b3b69; --level-2: #40558f; --level-3: #596fae; --level-4: #c3d0f2;
+  --on-level: #ffffff; --on-level-4: #101a36;
 
-  --warn: #e0a526;
-  --severe: #ff7a5c;
-  --on-severe: #10131a;
+  --graph-model: var(--ivory);
+  --graph-edge: #4a5b8a;
+
+  --warn: var(--ivory);
+  --severe: #ffa491;
+  --on-severe: #101a36;
+  --tone-hoch: var(--risk-hoch); --tone-begrenzt: var(--risk-begrenzt); --tone-offen: var(--risk-offen);
   --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
