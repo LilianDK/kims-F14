@@ -10,6 +10,7 @@ import tempfile
 import uuid
 import zipfile
 from datetime import datetime, timezone
+from itertools import batched
 from pathlib import Path
 
 import yaml
@@ -185,8 +186,6 @@ def _objects(db, scope: set[str] | None) -> dict[str, list[dict]]:
         columns = {c["name"] for c in db.execute(f'PRAGMA main.table_info("{table}")')}
         if scope is None or table == "systems" or "system_id" in columns:
             found[OBJECTS.get(table, table)] = _records(db, table, scope)
-    boms = {r["id"]: r["system_id"] for r in found.get("sbom", [])}
-    found["component"] = [_record("components", r) for r in db.execute("SELECT * FROM components ORDER BY sbom_id, kind, name, version") if r["sbom_id"] in boms]
     used: dict[str, list[str]] = {}
     for r in found.get("source_systems", []):
         used.setdefault(r["source_id"], []).append(r["system_id"])
@@ -209,6 +208,11 @@ def _objects(db, scope: set[str] | None) -> dict[str, list[dict]]:
     return found
 
 
+def _components(db, boms: set[str]):
+    """Einzeln, denn das sind mit Abstand die meisten Datensätze: bei tausend Anwendungen über hunderttausend"""
+    return (_record("components", r) for r in db.execute("SELECT * FROM components ORDER BY sbom_id, kind, name, version") if r["sbom_id"] in boms)
+
+
 # ---------- Paket ----------
 class _Zip:
     def __init__(self, file):
@@ -217,6 +221,30 @@ class _Zip:
     def add(self, path: str, content: bytes, media_type: str, **about) -> None:
         self.zip.writestr(path, content)
         self.entries.append({"path": path, "sha256": hashlib.sha256(content).hexdigest(), "size": len(content), "media_type": media_type, **about})
+
+    def stream(self, path: str, parts, media_type: str, **about) -> None:
+        """Wie add(), aber Stück für Stück, damit nie eine ganze Datei im Speicher liegt"""
+        digest, size = hashlib.sha256(), 0
+        with self.zip.open(path, "w", force_zip64=True) as file:
+            for part in parts:
+                file.write(part)
+                digest.update(part)
+                size += len(part)
+        self.entries.append({"path": path, "sha256": digest.hexdigest(), "size": size, "media_type": media_type, **about})
+
+    def records(self, name: str, records) -> int:
+        """data/<Objekt>.yaml, zurück kommt die Zahl der Datensätze"""
+        count = 0
+
+        def parts():
+            nonlocal count
+            for some in batched(records, 500):
+                yield (b"" if count else f"object: {name}\nrecords:\n".encode()) + to_yaml(list(some))
+                count += len(some)
+            if not count:
+                yield to_yaml({"object": name, "records": []})
+        self.stream(f"data/{name}.yaml", parts(), "application/yaml", object=name)
+        return count
 
 
 def _files(db, pack: _Zip, found: dict, scope: set[str] | None) -> list[dict]:
@@ -267,13 +295,15 @@ def build(content: dict, system: dict | None, user: str) -> tempfile.SpooledTemp
         pack.add("catalog.yaml", to_yaml(content), "application/yaml")
         for name, contract in odcs(content):
             pack.add(f"odcs/{name}", to_yaml(contract), "application/yaml")
-        for name, records in sorted(found.items()):
-            pack.add(f"data/{name}.yaml", to_yaml({"object": name, "records": records}), "application/yaml", object=name)
+        licensed, counts = bool(found.get("requirement")), {}
+        found["component"] = _components(db, {r["id"] for r in found["sbom"]})
+        for name in sorted(found):
+            counts[name] = pack.records(name, found.pop(name))
         log = db.execute("SELECT * FROM log.trail WHERE ? = '' OR system_id = ? ORDER BY seq", (system["id"] if system else "",) * 2)
-        pack.add("log/changes.jsonl", "".join(json.dumps(dict(r), ensure_ascii=False) + "\n" for r in log).encode(), "application/x-ndjson", object="trail")
+        pack.stream("log/changes.jsonl", ((json.dumps(dict(r), ensure_ascii=False) + "\n").encode() for r in log), "application/x-ndjson", object="trail")
         pack.add("README.txt", README.encode(), "text/plain")
-        manifest = {**_head(), "scope": {"type": "system", "id": system["id"], "number": system["number"], "name": system["values"]["name"]} if system else {"type": "all"}, "objects": {k: len(v) for k, v in sorted(found.items())}, "files": pack.entries, "gaps": gaps,
-                    "left_out": LEFT_OUT, "notes": ["Requirements of Grundschutz++ come from the German Federal Office for Information Security (BSI), licence CC BY-SA 4.0."] if found.get("requirement") else []}
+        manifest = {**_head(), "scope": {"type": "system", "id": system["id"], "number": system["number"], "name": system["values"]["name"]} if system else {"type": "all"}, "objects": counts, "files": pack.entries, "gaps": gaps,
+                    "left_out": LEFT_OUT, "notes": ["Requirements of Grundschutz++ come from the German Federal Office for Information Security (BSI), licence CC BY-SA 4.0."] if licensed else []}
         manifest_bytes = to_yaml(manifest)
         pack.zip.writestr("manifest.yaml", manifest_bytes)
         pack.zip.close()
@@ -284,5 +314,5 @@ def build(content: dict, system: dict | None, user: str) -> tempfile.SpooledTemp
 
 def note(user: str, kind: str, scope: str, records: int, files: int, digest: str) -> None:
     """Jeder Export steht im Änderungsprotokoll"""
-    with store.writing() as db:
+    with store.writing(quiet=True) as db:
         db.execute("INSERT INTO exports VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (uuid.uuid4().hex, store.now(), user, kind, scope, records, files, digest))

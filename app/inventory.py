@@ -17,6 +17,7 @@ import chatlog
 import criteria
 import datasets
 import fields
+import lang
 import lineage
 import llm
 import materials
@@ -162,7 +163,7 @@ def _latest_chapters(db, system_id: str = "") -> dict[str, dict[str, sqlite3.Row
     return result
 
 
-def list_all() -> list[dict]:
+def _list() -> list[dict]:
     with store.reading() as db:
         chapters = _latest_chapters(db)
         tests, packages = datasets.test_counts(db), sbom.package_counts(db)
@@ -173,20 +174,50 @@ def list_all() -> list[dict]:
                 for row in db.execute("SELECT * FROM systems ORDER BY number")]
 
 
+_kept = store.Kept(_list, most=2)
+
+
+def list_all() -> list[dict]:
+    """Alle Anwendungen für die Liste, ohne Rechte einer Person. Bleibt je Sprache im Speicher, bis jemand speichert: nur lesen."""
+    return _kept(lang.current())
+
+
 def get(system_id: str) -> dict:
     """Eine Anwendung mit Texten der Dokumentation und Protokoll."""
     with store.reading() as db:
-        row = find(db, system_id)
-        latest = _latest_chapters(db, system_id).get(system_id, {})
-        history = [dict(h) for h in db.execute("SELECT at, user, action, detail FROM audit WHERE system_id = ? ORDER BY id DESC", (system_id,))]
-        linked = datasets.of_system(db, system_id)
-        assessment, risk_check = _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id)
-        return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
-                        sbom.package_counts(db, system_id).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
-                "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"])}, "measures": measures.of_system(db, system_id),
-                "marketing": {"slide": slide.view(db, system_id, json.loads(row["data"])), "materials": materials.of_system(db, system_id)},
-                "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],
-                "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
+        history = [_event(h) for h in db.execute("SELECT at, user, action, detail FROM audit WHERE system_id = ? ORDER BY id DESC", (system_id,))]
+        return _full(db, find(db, system_id), _latest_chapters(db, system_id).get(system_id, {}), history, datasets.of_system(db, system_id), sbom.package_counts(db, system_id).get(system_id, 0),
+                     _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id), risks.catalog(db), measures.of_system(db, system_id), slide.stored(db, system_id),
+                     materials.of_system(db, system_id), sbom.of_system(db, system_id))
+
+
+def each():
+    """Alle Anwendungen nacheinander, je wie get(). Jede Tabelle wird nur einmal gelesen, sonst dauern Graph und Exporte bei vielen Anwendungen Minuten."""
+    with store.reading() as db:
+        db.execute("BEGIN")         # ein Stand für alle Tabellen
+        chapters, linked, counts, catalog, names = _latest_chapters(db), datasets.by_system(db), sbom.package_counts(db), risks.catalog(db), causes.all_data(db)
+        ratings, checks = ({r["system_id"]: _entry(r) for r in db.execute(f"SELECT * FROM {table}")} for table in ("assessments", "risk_checks"))
+        history = store.grouped(db.execute("SELECT system_id, at, user, action, detail FROM audit ORDER BY id DESC"), _event)
+        planned, slides, files, boms = measures.by_system(db), slide.all_stored(db), materials.by_system(db), sbom.by_system(db)
+        rows = db.execute("SELECT * FROM systems ORDER BY number").fetchall()
+        db.rollback()               # ab hier wartet niemand mehr, der speichern will
+        for row in rows:
+            i = row["id"]
+            yield _full(db, row, chapters.pop(i, {}), history.pop(i, []), linked.pop(i, []), counts.get(i, 0), ratings.pop(i, None) or _entry(None), checks.pop(i, None) or _entry(None), catalog,
+                        planned.pop(i, []), slides.pop(i, (0, {})), files.pop(i, []), boms.pop(i, []), names)
+
+
+def _event(row) -> dict:
+    return {k: row[k] for k in ("at", "user", "action", "detail")}
+
+
+def _full(db, row, latest: dict, history: list[dict], linked: list[dict], packages: int, assessment: dict, risk_check: dict, catalog: list[dict], planned: list[dict],
+          slides: tuple[int, dict], files: list[dict], boms: list[dict], names: dict[str, str] | None = None) -> dict:
+    return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked), packages, assessment["entries"], risk_check["entries"], catalog),
+            "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"], names)}, "measures": planned,
+            "marketing": {"slide": slide.view(*slides, json.loads(row["data"])), "materials": files},
+            "datasets": linked, "sboms": boms, "history": history, "changed_at": history[0]["at"],
+            "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
 
 
 def _origins(before: dict, values: dict, old: dict, user: str, origin: str = "mensch", model: str = "", found: dict | None = None) -> dict:
@@ -554,7 +585,10 @@ def entries(db, table: str) -> dict[str, dict]:
 
 
 def _stand(db, table: str, system_id: str) -> dict:
-    row = db.execute(f"SELECT * FROM {table} WHERE system_id = ?", (system_id,)).fetchone()
+    return _entry(db.execute(f"SELECT * FROM {table} WHERE system_id = ?", (system_id,)).fetchone())
+
+
+def _entry(row) -> dict:
     return {"revision": row["revision"], "entries": json.loads(row["data"]), "user": row["user"], "at": row["at"]} if row \
         else {"revision": 0, "entries": {}, "user": "", "at": ""}
 

@@ -8,6 +8,7 @@ import json
 import re
 from collections import Counter
 
+import sbom
 import versions
 
 SEVERITIES = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "gering", "unknown": "ohne Angabe"}
@@ -91,13 +92,33 @@ def _places(c) -> tuple[list[tuple[str, str, str, str, str]], str]:
     return [], {"model": "", "os": "", "container": ""}.get(kind, "Bestandteile ohne Paketquelle")
 
 
+PACKAGE = ("kind", "name", "version", "source", "distro")
+
+
 def _components(db) -> list[dict]:
-    return [dict(r) for r in db.execute("""SELECT DISTINCT s.system_id, c.kind, c.name, c.version, c.source, c.distro
-                                           FROM components c JOIN sboms s ON s.id = c.sbom_id""")]
+    """Jedes Paket einmal, mit allen Anwendungen, in denen es steckt. Bei vielen Anwendungen wiederholen sich fast alle."""
+    owner = dict(db.execute("SELECT id, system_id FROM sboms").fetchall())
+    result: dict[tuple, dict] = {}
+    cursor = db.cursor()
+    cursor.row_factory = None           # einfache Tupel, hier kommen schnell eine Million Zeilen
+    for sbom_id, *package in cursor.execute(f"SELECT sbom_id, {', '.join(PACKAGE)} FROM components"):
+        if sbom_id in owner:
+            result.setdefault(tuple(package), {})[owner[sbom_id]] = None
+    return [{**dict(zip(PACKAGE, package)), "systems": list(systems)} for package, systems in result.items()]
+
+
+_wanted: tuple = ("", {})
 
 
 def wanted(db) -> dict[str, set[tuple[str, str]]]:
-    """Je Liste die Pakete, zu denen Einträge gebraucht werden. Bleibt in der App."""
+    """Je Liste die Pakete, zu denen Einträge gebraucht werden. Bleibt in der App, und bis sich eine SBOM ändert auch im Speicher: nur lesen."""
+    global _wanted
+    if _wanted[0] != (now := sbom.stamp(db)):
+        _wanted = (now, _read_wanted(db))
+    return _wanted[1]
+
+
+def _read_wanted(db) -> dict[str, set[tuple[str, str]]]:
     result: dict[str, set] = {KEV: set(), CERT: set()}
     for c in _components(db):
         for feed, area, name, _, _ in _places(c)[0]:
@@ -219,16 +240,41 @@ def _within(short: list[str], long: list[str]) -> bool:
     return all(w in rest for w in short)
 
 
+_known: tuple = (None, {}, {})      # Stand der Meldungen, Produkte daraus und Treffer je Name
+
+
 def notices(db) -> dict[str, list[dict]]:
     """Anwendungen ohne SBOM, meist eingekaufte, lassen sich nur nach dem Namen vergleichen. Ob die eigene Version betroffen ist, bleibt offen."""
-    names = {r["id"]: _words(json.loads(r["data"])["name"]) for r in db.execute("SELECT id, data FROM systems WHERE id NOT IN (SELECT system_id FROM sboms)")}
-    result: dict[str, list] = {}
-    for a in advisories(db) if names else []:
-        products = {p for p in map(tuple, map(_words, a["products"])) if len(p) > 1}       # ein einzelnes Wort trifft zu viel
-        for system_id, name in names.items():
-            if len(name) > 1 and any(_within(p, name) or _within(name, p) for p in products):
-                result.setdefault(system_id, []).append({k: a[k] for k in ("id", "title", "severity", "url", "updated")})
-    return {i: sorted(found, key=lambda a: a["updated"], reverse=True) for i, found in result.items()}
+    global _known
+    names = {r["id"]: tuple(_words(json.loads(r["data"])["name"])) for r in db.execute("SELECT id, data FROM systems WHERE id NOT IN (SELECT system_id FROM sboms)")}
+    feed = db.execute("SELECT checked_at, data_at FROM vuln_feeds WHERE feed = ?", (CERT,)).fetchone()
+    stamp = (tuple(feed or ()), db.execute("PRAGMA database_list").fetchone()["file"])
+    if _known[0] != stamp:
+        _known = (stamp, _products(advisories(db)), {})
+    _, products, found = _known
+    for name in {n for n in names.values() if len(n) > 1} - found.keys():
+        found[name] = _about(name, products)
+    return {i: list(found[name]) for i, name in names.items() if found.get(name)}
+
+
+def _products(advisories_: list[dict]) -> dict[str, dict[tuple, list[dict]]]:
+    """Meldungen je Produkt, zu finden über jedes Wort des Produktnamens"""
+    products: dict[tuple, list[dict]] = {}
+    for a in advisories_:
+        for p in {p for p in map(tuple, map(_words, a["products"])) if len(p) > 1}:       # ein einzelnes Wort trifft zu viel
+            products.setdefault(p, []).append({k: a[k] for k in ("id", "title", "severity", "url", "updated")})
+    result: dict[str, dict[tuple, list[dict]]] = {}
+    for p, meant in products.items():
+        for word in p:
+            result.setdefault(word, {})[p] = meant
+    return result
+
+
+def _about(name: tuple, products: dict[str, dict[tuple, list[dict]]]) -> list[dict]:
+    """Meldungen zu einem Namen, neueste zuerst. Wer passt, hat mindestens ein Wort gemeinsam."""
+    near = {p: meant for word in name for p, meant in products.get(word, {}).items()}
+    hits = {a["id"]: a for p, meant in near.items() if _within(p, name) or _within(name, p) for a in meant}
+    return sorted(sorted(hits.values(), key=lambda a: a["id"]), key=lambda a: a["updated"], reverse=True)
 
 
 def cleared(db) -> dict[tuple, dict]:
@@ -259,8 +305,8 @@ _cache: tuple = (None, None)
 def result(db) -> dict:
     """{"findings", "unchecked"} über alle Anwendungen. Gerechnet wird nur, wenn sich SBOMs, Listen oder Handeinträge geändert haben."""
     global _cache
-    stamp = json.dumps([[tuple(r) for r in db.execute(q)] for q in ("SELECT id FROM sboms ORDER BY id", "SELECT feed, checked_at, error FROM vuln_feeds ORDER BY feed",
-                                                                    "SELECT * FROM vuln_manual ORDER BY id")]) + str(db.execute("PRAGMA database_list").fetchone()["file"])
+    stamp = json.dumps([[tuple(r) for r in db.execute(q)] for q in ("SELECT feed, checked_at, error FROM vuln_feeds ORDER BY feed",
+                                                                    "SELECT * FROM vuln_manual ORDER BY id")]) + sbom.stamp(db)
     if _cache[0] != stamp:
         _cache = (stamp, _match(db))
     return _cache[1]
@@ -283,10 +329,9 @@ def _merge(found: dict, key: str, c: dict, fixed: str, source: str, severity: st
     for value, into in ((source, f["sources"]), (manual_id, f["manual"])):
         if value and value not in into:
             into.append(value)
-    hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": []})
+    hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": {}})
     hit["fixed"] = hit["fixed"] or fixed
-    if c["system_id"] not in hit["systems"]:
-        hit["systems"].append(c["system_id"])
+    hit["systems"].update(dict.fromkeys(c["systems"]))        # wie eine Liste ohne Doppelte, auch bei tausenden schnell
 
 
 def _manual_hit(m: dict, c: dict) -> tuple[bool, str]:
@@ -334,26 +379,26 @@ def _match(db) -> dict:
 
     for c in _components(db):
         places, reason = _places(c)
-        reasons = unchecked.setdefault(c["system_id"], Counter())
-        if reason:
-            reasons[reason] += 1
+        reasons = [reason] if reason else []
         for place in places:
             label = LABELS[place[0]]
             if place[0] not in loaded:
-                reasons[f"{label}: noch nicht geladen"] += 1
+                reasons.append(f"{label}: noch nicht geladen")
             elif hits(place) is None:
-                reasons["Version nicht lesbar"] += 1
+                reasons.append("Version nicht lesbar")
             else:
-                checked[c["system_id"]] += 1
+                checked.update(c["systems"])
                 for record, d, fixed in hits(place):
                     for key in _names(record, d):
                         known = scores.get(key, {}) if d["severity"] == "unknown" else {}
                         _merge(found, key, c, fixed, label, known.get("severity", d["severity"]), known.get("score", d["score"]), d["summary"], d["published"])
+        for i in c["systems"] if reasons else ():
+            unchecked.setdefault(i, Counter()).update(reasons)
         for m in manual:
             inside, fixed = _manual_hit(m, c)
             if inside:
                 _merge(found, m["cve"], c, fixed, "von Hand", m["severity"], None, m["summary"], m["at"][:10], m["id"])
-    findings = [{**f, "hits": list(f["hits"].values()), "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
+    findings = [{**f, "hits": [{**h, "systems": list(h["systems"])} for h in f["hits"].values()], "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
     for f in findings:
         if f["severity"] == "unknown" and f["cert"]:
             f["severity"] = min((a["severity"] for a in f["cert"]), key=RANK.get)

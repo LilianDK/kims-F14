@@ -3,6 +3,14 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.26.0
+
+- Schneller bei vielen KI-Anwendungen: Chat, Wissensgraph, Datenkatalog, Excel-Export und Sicherheitslücken lesen den Bestand in einem Rutsch statt jede Anwendung einzeln. Was sich nicht geändert hat, bleibt im Speicher
+- Die Liste zeigt 100 KI-Anwendungen je Seite, zum Blättern stehen Knöpfe darunter. Suche, Filter, Sortierung und Zahlen gelten weiter für alle
+- Der Paketgraph zeigt höchstens 40 KI-Anwendungen und 150 Knoten für Pakete und sagt dazu, wie viele fehlen. Tabelle und Excel-Datei enthalten alles
+- Lange Aufzählungen von KI-Anwendungen hören nach 50 Namen auf und nennen, wie viele noch kommen
+- Der Gesamtexport braucht nur noch einen Bruchteil des Arbeitsspeichers, und KIMS startet schneller
+
 ## 0.25.0
 
 - Neu unter „Marketing Material“: ein Zweiseiter, zwei Seiten A4 zum Mitgeben. Er nennt Kernbotschaft, Zielgruppe, Problem, Lösung, Nutzen, drei Schritte, ein Beispiel, was die KI macht und was Menschen entscheiden, dazu Stand und Risikostufe

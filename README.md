@@ -173,7 +173,7 @@ Conversations are not stored. The log of questions (`app/chatlog.py`) holds pers
 
 The limits are in `app/settings.py` with default, range and explanation, the prompts in `app/chatprompts.py`. Only the check of the evidence is fixed.
 
-KIMS builds the graph in memory for every question, from data already limited to the rights of the person. With a few thousand applications this becomes too slow and needs a graph that stays in memory.
+KIMS builds the graph in memory, from data already limited to the rights of the person. It keeps the last two graphs until someone saves something (`store.Kept`). People with the same role, the same applications and the same language share one.
 
 The text search looks for words. With `EMBED_BASE_URL` (OpenAI-compatible, `/embeddings`) it also searches by meaning, and with `RERANK_BASE_URL` (`/rerank` as in vLLM) another model sorts the hits. In the cluster both are under `search` in the values, keys as `EMBED_API_KEY` and `RERANK_API_KEY` in the secret.
 

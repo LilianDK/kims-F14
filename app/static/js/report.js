@@ -1,6 +1,6 @@
 // Management-Report: wird bei jedem Öffnen aus der Liste der KI-Anwendungen berechnet, ohne eigene Daten
 import { $, esc, moment, riskTag } from "./dom.js";
-import { bought, classified, reads, resultLabel, resultOf, results, state } from "./state.js";
+import { bought, classified, reads, resultLabel, resultOf, results, some, state } from "./state.js";
 import { levelOf, renderMatrix, score } from "./matrix.js";
 import { affected, allRisks } from "./risks.js";
 import { levelTag } from "./vcio.js";
@@ -62,7 +62,7 @@ function catalog() {
   $("r-risk-table").hidden = !hits.length;
   $("r-risk-empty").hidden = !!hits.length;
   $("r-risk-rows").innerHTML = hits.map(([r, apps]) => `<tr><td class="mono nowrap">${r.id}</td><td><strong>${esc(word(r.title))}</strong><span class="sub">${esc(r.text)}</span></td>
-    <td class="number">${apps.length}</td><td>${apps.map(link).join(", ")}</td></tr>`).join("");
+    <td class="number">${apps.length}</td><td>${some(apps, link)}</td></tr>`).join("");
 }
 
 export function openReport() {

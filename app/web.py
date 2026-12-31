@@ -42,7 +42,9 @@ def visible(user: Access) -> list[dict]:
 
 def detailed(user: Access) -> list[dict]:
     """Wie visible(), dazu Dokumentation, Datensätze, Risikoprüfung, Maßnahmen und Verlauf"""
-    return texts.show([access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])])
+    if user.scope == "all":
+        return texts.show([access.view(user, s) for s in inventory.each()])
+    return texts.show([access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])])       # hier sind es wenige
 
 
 def download(content: bytes, media_type: str, filename: str) -> Response:

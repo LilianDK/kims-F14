@@ -2,6 +2,14 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.26.0
+
+- Faster with many AI applications: chat, knowledge graph, data catalogue, Excel export and vulnerabilities read all data in one go instead of each application separately. Whatever has not changed stays in memory
+- The list shows 100 AI applications per page, with buttons below it to move between pages. Search, filters, sorting and figures still cover all of them
+- The package graph shows at most 40 AI applications and 150 package nodes, and says how many are missing. The table and the Excel file contain everything
+- Long lists of AI applications stop after 50 names and say how many more there are
+- The complete export needs only a fraction of the memory, and KIMS starts faster
+
 ## 0.25.0
 
 - New under "Marketing Material": a leaflet, two A4 pages to hand out. It covers key message, audience, problem, solution, benefits, three steps, an example, what the AI does and what humans decide, plus status and risk level

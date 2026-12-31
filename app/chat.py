@@ -88,7 +88,7 @@ async def understand(user: access.Access, question: str, earlier: list[Earlier])
 
 
 async def by_rules(user: access.Access, question: str, reason: str) -> tuple[Query, graph.Result, tuple, tuple]:
-    query = rules.understand(await asyncio.to_thread(graph.Graph, user), question)
+    query = rules.understand(await asyncio.to_thread(graph.of, user), question)
     try:
         result = await graph.run(user, query)
     except store.Invalid:
@@ -203,5 +203,5 @@ def examples(user: access.Access) -> list[dict]:
 async def refresh() -> None:
     """Im Hintergrund nach einer Frage: Vektoren für neue und geänderte Texte holen, über alle Anwendungen"""
     if settings.get("embed_url"):
-        everything = graph.Graph(access.Access("KIMS", access.ADMIN, "Admin", {}))
+        everything = await asyncio.to_thread(graph.of, access.Access("KIMS", access.ADMIN, "Admin", {}))
         await textsearch.refresh(graph.passages(everything))

@@ -37,12 +37,17 @@ def _review(system: dict) -> str:
 def _sheet(ws, title: str, rows: list[list[str]], wide: set[int], stored: tuple = ()) -> None:
     """stored: Spalten mit gespeicherten Werten als Nachweis, die bleiben auch auf Englisch im Wortlaut"""
     ws.title = written(title)[:31]
+    look = None         # Aussehen aller Zellen unter der Überschrift. Eines für alle, sonst rechnet openpyxl für jede Zelle dasselbe
     for r, row in enumerate(rows, start=1):
         for c, value in enumerate(row, start=1):
             cell = ws.cell(row=r, column=c)
             cell.value = ILLEGAL_CHARACTERS_RE.sub("", value if c in stored and r > 1 else written(value))
             cell.data_type = "s"  # immer Text: Eingaben mit "=" am Anfang werden nie zur Formel
-            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if r == 1 or not look:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                look = cell._style if r > 1 else None
+            else:
+                cell._style = look
     for c, cell in enumerate(ws[1], start=1):
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="263C72")

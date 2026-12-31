@@ -1,13 +1,13 @@
 // Sicherheitslücken: Tabelle der Lücken in den Paketen, Stand der Listen und Erfassung von Hand
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
-import { edits, fieldOf, nameOf, reads, state } from "./state.js";
+import { edits, fieldOf, nameOf, reads, some, state, systemOf } from "./state.js";
 import { tr, word } from "./lang.js";
 
 const MAX_ROWS = 200, OLD_AFTER = 3 * 24 * 3600 * 1000;        // ab drei Tagen gelten die Listen als veraltet
 const HIGH = ["critical", "high"];
 const none = { findings: [], feeds: [], unchecked: {}, checked: {}, notices: {}, manual: [], cleared: [], auto: false, running: false, step: "" };
-let data = none, byPackage = new Map(), shownIds = [], changed = () => {}, timer = 0, clearing = null;
+let data = none, byPackage = new Map(), bySystem = new Map(), shownIds = [], changed = () => {}, timer = 0, clearing = null;
 
 export const mayVulns = () => reads("area.vulns") && reads("area.sbom");
 export const severity = (f) => `<span class="severity severity-${esc(f.severity)}">${esc(state.schema.severities[f.severity])}${f.score == null ? "" : ` ${String(f.score.toFixed(1)).replace(".", ",")}`}</span>`;
@@ -15,13 +15,15 @@ export const systemsOf = (f) => [...new Set(f.hits.flatMap((h) => h.systems))];
 export const findingOf = (id) => data.findings.find((f) => f.id === id);
 /** Lücken eines Pakets, schwerste zuerst */
 export const vulnsOf = (p) => byPackage.get(`${p.kind}/${p.name}`) ?? [];
-export const vulnsOfSystem = (id) => data.findings.filter((f) => f.hits.some((h) => h.systems.includes(id)));
+export const vulnsOfSystem = (id) => bySystem.get(id) ?? [];
 export const worst = (list) => list.some((f) => f.exploited || f.severity === "critical") ? "critical" : list.some((f) => f.severity === "high") ? "high" : list.length ? "medium" : "";
 
 function accept(next) {
   data = next;
   byPackage = new Map();
   for (const f of data.findings) for (const key of new Set(f.hits.map((h) => `${h.kind}/${h.name}`))) (byPackage.get(key) ?? byPackage.set(key, []).get(key)).push(f);
+  bySystem = new Map();
+  for (const f of data.findings) for (const id of systemsOf(f)) (bySystem.get(id) ?? bySystem.set(id, []).get(id)).push(f);
 }
 
 export async function loadVulns() {
@@ -37,7 +39,7 @@ export const exploitedHtml = (f) => (f.exploited ? `<span class="severity severi
 function departments(ids) {
   const field = fieldOf("department");
   if (!field) return "";
-  const of = ids.map((id) => state.systems.find((s) => s.id === id)?.values.department ?? "");
+  const of = ids.map((id) => systemOf(id)?.values.department ?? "");
   const names = field.options.filter((o) => of.some((v) => v.split(",").includes(o.id))).map((o) => o.label);
   return [...names, ...(of.some((v) => !v) ? [tr("ohne Abteilung", "no department")] : [])].join(", ");
 }
@@ -54,7 +56,7 @@ const certHtml = (list) => (list.length ? `<span class="sub">CERT-Bund: ${list.s
 
 const row = (f) => { const ids = systemsOf(f); return `<tr><td>${idHtml(f)}${f.manual.length ? tr('<span class="sub">von Hand erfasst</span>', '<span class="sub">recorded by hand</span>') : ""}</td>
   <td>${severity(f)} ${exploitedHtml(f)}</td><td>${hitsHtml(f)}<span class="sub clamp" title="${esc(f.summary)}">${esc(f.summary)}</span>${certHtml(f.cert)}</td><td>${fixedHtml(f)}</td>
-  <td>${ids.map((id) => `<a href="#${esc(id)}">${esc(nameOf(id))}</a>`).join(", ")}</td><td>${esc(departments(ids))}</td>
+  <td>${some(ids, (id) => `<a href="#${esc(id)}">${esc(nameOf(id))}</a>`)}</td><td>${esc(departments(ids))}</td>
   <td><button type="button" class="secondary nowrap" data-graph="${esc(f.id)}">${tr("Im Graph", "In the graph")}<span class="visually-hidden">: ${esc(f.id)}</span></button>${edits("area.vulns") ? `<button type="button" class="ghost nowrap" data-clear="${esc(f.id)}">${tr("Nicht betroffen …", "Not affected …")}<span class="visually-hidden">: ${esc(f.id)}</span></button>` : ""}</td></tr>`; };
 
 /** Wie alt die Listen sind. Veraltete oder fehlende Daten müssen auffallen, sonst wirkt „keine Lücke“ sicherer, als es ist. */
@@ -69,8 +71,9 @@ function renderState() {
     failed.length ? `<strong>${tr("Letzter Versuch fehlgeschlagen:", "Last attempt failed:")}</strong> ${esc(failed.map((f) => `${f.label} (${f.error})`).join(" "))}` : "",
     data.auto ? "" : tr("<strong>Das automatische Laden ist abgeschaltet.</strong>", "<strong>Automatic loading is switched off.</strong>")].filter(Boolean).join("<br>");
   $("v-feeds").innerHTML = data.feeds.map((f) => `<tr><td>${esc(word(f.label))}</td><td>${f.data_at ? esc(moment(f.data_at)) : ""}</td><td>${f.checked_at ? esc(moment(f.checked_at)) : tr("noch nie", "never")}</td><td>${esc(f.error)}</td></tr>`).join("");
-  $("v-gaps").innerHTML = state.systems.map((s) => { const reasons = Object.entries(data.unchecked[s.id] ?? {});
+  $("v-gaps").innerHTML = state.systems.slice(0, MAX_ROWS).map((s) => { const reasons = Object.entries(data.unchecked[s.id] ?? {});
     return `<tr><td><a href="#${esc(s.id)}">${esc(s.values.name)}</a></td><td class="number">${data.checked[s.id] ?? 0}</td><td>${s.packages ? reasons.map(([why, count]) => `<div>${esc(why)}${count > 1 ? ` (${count})` : ""}</div>`).join("") || "nichts" : tr("<strong>nicht prüfbar, es gibt keine SBOM</strong>", "<strong>cannot be checked, there is no SBOM</strong>")}</td></tr>`; }).join("");
+  $("v-gaps-more").textContent = state.systems.length > MAX_ROWS ? tr(`Gezeigt werden die ersten ${MAX_ROWS}. Die Excel-Tabelle enthält alle ${state.systems.length}.`, `Showing the first ${MAX_ROWS}. The Excel file contains all ${state.systems.length}.`) : "";
   const noticed = Object.entries(data.notices);
   $("v-cert").hidden = !noticed.length;
   $("v-cert-rows").innerHTML = noticed.flatMap(([id, list]) => list.map((a) => `<tr><td><a href="#${esc(id)}">${esc(nameOf(id))}</a></td><td>${certLink(a)}</td><td>${esc(word(a.title))}</td><td>${severity({ severity: a.severity })}</td><td>${esc(a.updated.split("-").reverse().join("."))}</td></tr>`)).join("");

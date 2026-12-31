@@ -22,7 +22,7 @@ def expire(db) -> None:
 
 def add(user: str, step: str, art: str, question: str, how: dict, hits: int) -> None:
     mode = settings.get("chat_log")
-    with store.writing() as db:
+    with store.writing(quiet=True) as db:
         expire(db)
         if mode != "aus":
             db.execute("INSERT INTO chat_log (at, user, step, art, question, way, seconds, hits, settings, prompts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -30,7 +30,7 @@ def add(user: str, step: str, art: str, question: str, how: dict, hits: int) -> 
 
 
 def view() -> dict:
-    with store.writing() as db:
+    with store.writing(quiet=True) as db:
         expire(db)
         rows = [dict(r) for r in db.execute("SELECT * FROM chat_log ORDER BY id DESC LIMIT ?", (SHOWN,))]
         return {"rows": rows, "total": db.execute("SELECT COUNT(*) FROM chat_log").fetchone()[0]}

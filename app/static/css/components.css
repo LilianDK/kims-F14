@@ -52,6 +52,9 @@ a { color: var(--link); }
 /* ---------- Liste ---------- */
 .results-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .count { font-size: var(--text-md); color: var(--muted); }
+.pages { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.pages span { min-width: 16em; text-align: center; font-variant-numeric: tabular-nums; }
+.pages [aria-disabled="true"] { cursor: default; border-style: dashed; color: var(--muted); }
 .count strong { color: var(--text); }
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: 10px; }
 .filters > .input[type=search] { flex: 1 1 320px; width: auto; }

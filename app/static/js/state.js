@@ -11,8 +11,17 @@ export const reads = (key) => !!state.user.rights[key];
 export const edits = (key) => ["edit", "yes"].includes(state.user.rights[key]);
 /** Die Einstufung setzt sich aus drei Feldern zusammen. Fehlt eines, wäre jede Aussage dazu falsch. */
 export const classified = () => ["eu_ai", "exclusion", "risk"].every((k) => reads(`field.${k}`));
+let places = new Map();         // Kennung zu Platz in state.systems
+/** Eine KI-Anwendung nach ihrer Kennung. Ohne Verzeichnis würde jede Suche alle durchgehen, bei tausend Anwendungen steht die Seite dann still. */
+export const systemOf = (id) => {
+  const at = () => { const s = state.systems[places.get(id)]; return s?.id === id ? s : undefined; };
+  if (!at() && places.of !== state.systems.length + (state.systems[0]?.id ?? "")) { places = new Map(state.systems.map((s, i) => [s.id, i])); places.of = state.systems.length + (state.systems[0]?.id ?? ""); }
+  return at() ?? state.systems.find((s) => s.id === id);
+};
 /** Name einer KI-Anwendung, leer bei fremden */
-export const nameOf = (id) => state.systems.find((s) => s.id === id)?.values.name ?? "";
+export const nameOf = (id) => systemOf(id)?.values.name ?? "";
+/** Aufzählung, die auch bei tausend Einträgen lesbar bleibt: die ersten und wie viele noch kommen */
+export const some = (list, make = (x) => x, most = 50) => list.slice(0, most).map(make).join(", ") + (list.length > most ? tr(` und ${list.length - most} weitere`, ` and ${list.length - most} more`) : "");
 export const fieldOf = (key) => state.schema.fields.find((f) => f.key === key);
 
 export const excluded = (s) => !["", "keiner"].includes(s.values.exclusion);
