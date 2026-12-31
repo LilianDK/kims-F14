@@ -24,6 +24,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-gemma4}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      PROTOTYPE_BANNER: ${PROTOTYPE_BANNER:-true}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
       LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
       EMBED_BASE_URL: ${EMBED_BASE_URL:-}

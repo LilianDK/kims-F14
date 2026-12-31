@@ -19,6 +19,7 @@ data:
   VULN_CERT_URL: {{ .Values.vulnerabilities.certUrl | quote }}
   LLM_BASE_URL: {{ .Values.llm.baseUrl | quote }}
   LLM_MODEL: {{ .Values.llm.model | quote }}
+  PROTOTYPE_BANNER: {{ .Values.prototypeBanner | quote }}
   LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}
   LLM_JSON_MODE: {{ .Values.llm.jsonMode | quote }}
   EMBED_BASE_URL: {{ .Values.search.embedUrl | quote }}

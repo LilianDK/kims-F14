@@ -14,7 +14,8 @@ import { initStandards, loadStandards, openStandards } from "./standards.js";
 import { initReport, openReport } from "./report.js";
 import { discardAccess, accessDirty, initAccess } from "./access.js";
 import { discardPrompt, initAdmin, openAdmin, promptDirty } from "./admin.js";
-import { fieldsHtml, readFields } from "./fields.js";
+import { readFields } from "./fields.js";
+import { initSections, newSheetHtml } from "./sheet.js";
 
 function upsert(system) {
   const i = state.systems.findIndex((s) => s.id === system.id);
@@ -68,12 +69,13 @@ async function route() {
 function initNew() {
   const dialog = $("new-dialog"), form = $("new-form");
   $("new-open").addEventListener("click", () => {
-    $("new-fields").innerHTML = fieldsHtml();
+    $("new-fields").innerHTML = newSheetHtml();
     $("new-msg").textContent = "";
     dialog.showModal();
   });
   dialog.addEventListener("close", () => { $("new-fields").innerHTML = ""; });      // gleiche Kennungen wie im Factsheet, nie beide zugleich
   dialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dialog.close()));
+  initSections($("new-fields"));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -103,6 +105,7 @@ function initLocalRole() {
 
 async function start() {
   const info = await api.info();
+  $("prototype").hidden = !info.prototype;
   $("version").textContent = `v${info.version}`;
   $("portal-link").href = info.portal_url;
   try {

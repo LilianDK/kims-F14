@@ -1,7 +1,7 @@
 """Ist es ein KI-System nach KI-Verordnung? Prüfung der Merkmale aus Art. 3 Nr. 1, das Ergebnis ergibt sich daraus.
 
 Sechs Merkmale sind Pflicht, die Anpassungsfähigkeit ist es nicht ("anpassungsfähig sein kann"). Zu jedem Merkmal gibt es ein
-Ergebnis und eine Begründung. Beides kann eine KI entwerfen (app/llm.py), Eingabe sind nur die Felder 6 bis 8 des Factsheets.
+Ergebnis und eine Begründung. Beides kann eine KI entwerfen (app/llm.py), Eingabe sind nur die drei Zweckfelder des Factsheets.
 Zu jedem Merkmal ist gespeichert, von wem der heutige Text stammt: "ki" (KI-generiert) oder "mensch" (Human Control).
 """
 import hashlib
@@ -27,7 +27,7 @@ CRITERIA = [{"id": i, "title": title, "wording": wording, "required": required, 
 ]]
 IDS = [c["id"] for c in CRITERIA]
 REQUIRED = [c["id"] for c in CRITERIA if c["required"]]
-INPUTS = ["domain", "goal", "capability"]   # Felder 6 bis 8, mehr bekommt die KI nicht
+INPUTS = ["domain", "goal", "capability"]   # Zweckfelder, mehr bekommt die KI nicht
 
 # Prompts: ein gemeinsamer Teil und je Merkmal ein eigener, beides in der Verwaltung änderbar (app/prompts.py).
 # Grundlage: Art. 3 Nr. 1 und Erwägungsgrund 12 der KI-Verordnung, dazu die Leitlinien der Kommission zur Definition eines KI-Systems
@@ -170,7 +170,7 @@ def conclusion(values: dict) -> str:
 
 
 def basis(values: dict) -> str:
-    """Kennzahl der Felder 6 bis 8, um spätere Änderungen daran zu erkennen."""
+    """Kennzahl der Zweckfelder, um spätere Änderungen daran zu erkennen."""
     return hashlib.sha256(json.dumps([values.get(k, "") for k in INPUTS]).encode()).hexdigest()[:16]
 
 

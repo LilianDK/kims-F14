@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 import access
+import assist
 import catalogs
 import causes
 import config
@@ -18,7 +19,7 @@ import sbom
 import schema
 import vulnfeeds
 from access import Access, current_access
-from models import Assessment, ChapterText, DatasetUpdate, Generate, MeasureUpdate, NewDataset, NewMeasure, NewSystem, Revision, RiskChecks, SystemUpdate, TestResults
+from models import Assessment, Assist, ChapterText, DatasetUpdate, Generate, MeasureUpdate, NewDataset, NewMeasure, NewSystem, Revision, RiskChecks, SystemUpdate, TestResults
 from portal import current_user
 from web import LoggedIn, VERSION, detailed, download, editable, excel, visible
 
@@ -54,7 +55,7 @@ def update_system(system_id: str, body: SystemUpdate, user: LoggedIn):
     editable(user, "field", values)
     if not values:
         raise HTTPException(403, f"Die Rolle „{user.role}“ darf hier nichts ändern.")
-    return access.view(user, inventory.update(system_id, body.revision, values, user.name))
+    return access.view(user, inventory.update(system_id, body.revision, values, user.name, body.ai))
 
 
 @api.post("/api/systems/{system_id}/review")
@@ -89,6 +90,26 @@ def confirm_criterion(system_id: str, criterion: str, body: Revision, user: Logg
     if criterion in criteria.IDS:
         user.need(f"field.{criterion}", f"field.{criterion}_reason")
     return access.view(user, inventory.confirm_criterion(system_id, body.revision, criterion, user.name))
+
+
+@api.post("/api/systems/{system_id}/assist/{field}")
+async def assist_field(system_id: str, field: str, body: Assist, user: LoggedIn):
+    """Vorschlag oder Einschätzung der KI zu einem Feld. Gespeichert wird erst mit dem Factsheet."""
+    user.enter(system_id)
+    user.need("action.generate", *[f"field.{k}" for k in assist.FIELDS.get(field, ())])
+    if field not in assist.KINDS or (body.mode == "check" and assist.KINDS[field] != "text"):
+        raise HTTPException(404, "Dafür gibt es keine KI-Hilfe.")
+    for key in criteria.INPUTS:         # die KI bekommt nur, was die Person selbst lesen darf
+        user.need_read(f"field.{key}")
+    editable(user, "field", body.values)
+    return await inventory.assist_field(system_id, field, body, user.fields(), user.name)
+
+
+@api.post("/api/systems/{system_id}/assist/{field}/confirm")
+def confirm_field(system_id: str, field: str, body: Revision, user: LoggedIn):
+    user.enter(system_id)
+    user.need("action.confirm", *[f"field.{k}" for k in assist.FIELDS.get(field, ())])
+    return access.view(user, inventory.confirm_field(system_id, body.revision, field, user.name))
 
 
 # ---------- Dokumentation ----------

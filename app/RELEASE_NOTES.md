@@ -11,6 +11,21 @@
 - Zu jedem Risiko lassen sich Ursachen angeben: KI-Modelle und Pakete aus der SBOM, Datensätze und Einträge im Datenkatalog
 - Im Datenmodell hat jede Beziehung einen Namen, wo es passt nach der AI Risk Ontology (AIRO)
 
+## 0.13.4
+
+- Hinweis auf jeder Seite, dass KIMS ein Prototyp ist. Abschalten mit `PROTOTYPE_BANNER=false`
+
+## 0.13.3
+
+- Neuer Aufbau einer KI-Anwendung: fünf Reiter und im Factsheet fünf Abschnitte mit höchstens fünf Angaben. Texte stehen zum Lesen da, Eingabefelder kommen mit „Bearbeiten“
+- Zweckfelder: Aus groben Stichpunkten schreibt die KI einen Text, auch in mehreren Runden. Sie sagt dazu, ob der Inhalt zum Feld passt, und fragt nach, was fehlt
+- Zweckfelder haben höchstens 150 Wörter. Längere Texte von früher bleiben, bis sie jemand ändert
+- Risikostufe: Die KI schlägt Stufe und Begründung vor, aus dem Zweck und der Prüfung nach Art. 3 Nr. 1
+- Vorhersehbare Fehlanwendung: Die KI macht mehrere Vorschläge, übernommen wird, was angekreuzt ist
+- Kennzeichnung „KI-generiert“ an diesen Feldern. Ändert oder bestätigt ein Mensch den Text, steht dort „Human Control“. Auch in Excel, Markdown und PDF
+- Texte aus der Vorbelegung sind als KI-generiert gekennzeichnet, solange sie niemand geändert hat
+- Die Nummern im Factsheet folgen der neuen Reihenfolge. Die Nummer aus dem OSF-Wiki steht im Datenmodell
+
 ## 0.13.2
 
 - Jedes Merkmal nach Art. 3 Nr. 1 KI-Verordnung hat einen eigenen Prompt, dazu kommt ein gemeinsamer Teil. Beides ist in der Verwaltung einzeln änderbar, mit früheren Versionen und Standard

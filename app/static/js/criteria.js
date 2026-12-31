@@ -4,15 +4,15 @@ import { api } from "./api.js";
 import { edits, shown, state } from "./state.js";
 
 const LABELS = { ja: "Ja", nein: "Nein" };
-const INPUTS = ["domain", "goal", "capability"];      // Felder 6 bis 8
+const INPUTS = ["domain", "goal", "capability"];      // Zweckfelder
 
-function flag(origin) {
+export function flag(origin) {
   if (!origin) return "";
-  const who = `${origin.user}, ${moment(origin.at)}`;
+  const who = origin.at ? `${origin.user}, ${moment(origin.at)}` : "";      // Namen nur mit Recht auf den Verlauf
   return `<div class="origin">${origin.origin === "ki"
-    ? `<span class="flag flag-ai">KI-generiert</span> <span class="sub">${esc(origin.model)}, ${esc(who)}</span>`
+    ? `<span class="flag flag-ai">KI-generiert</span> <span class="sub">${esc([origin.model, who].filter(Boolean).join(", "))}</span>`
     : `<span class="flag flag-human">Human Control</span> <span class="sub">${esc(who)}</span>`}
-    ${origin.stale ? '<span class="sub stale">Die Felder 6 bis 8 wurden danach geändert, der Text kann veraltet sein.</span>' : ""}</div>`;
+    ${origin.stale ? '<span class="sub stale">Die Zweckfelder wurden danach geändert, der Text kann veraltet sein.</span>' : ""}</div>`;
 }
 
 const fieldFor = (key) => state.schema.criteria_fields.find((f) => f.key === key);     // fehlt ohne Leserecht
@@ -34,11 +34,10 @@ function row(c, n, values, system) {
 }
 
 /** Warum die KI gerade nichts erzeugen kann */
-const blocked = (values) => (!state.schema.ai ? "Es ist noch kein Sprachmodell eingerichtet." : INPUTS.some((k) => values[k]) ? "" : "Bitte zuerst die Felder 6 bis 8 im Factsheet ausfüllen und speichern.");
+const blocked = (values) => (!state.schema.ai ? "Es ist noch kein Sprachmodell eingerichtet." : INPUTS.some((k) => values[k]) ? "" : "Bitte zuerst die Zweckfelder im Factsheet ausfüllen und speichern.");
 
 /** Im Factsheet steht nur das Ergebnis, geprüft wird in Kapitel A1 */
-export const resultHtml = (f, values, system) => `<div class="field"><span class="label-text">${esc(f.label)}</span><p class="hint">${system ? esc(f.hint) : "Ergibt sich nach dem Anlegen aus der Prüfung in Kapitel A1."}</p>
-    ${system ? `<div class="input derived" id="eu-ai-result">${LABELS[values.eu_ai] ?? "offen"}</div>${state.schema.chapters.some((c) => c.id === "A1") && state.schema.criteria_fields.length ? '<button type="button" class="expand" id="criteria-open">Zur Prüfung in Kapitel A1</button>' : ""}` : ""}</div>`;
+export const resultHtml = (values) => `<span id="eu-ai-result">${LABELS[values.eu_ai] ?? "offen"}</span> ${state.schema.chapters.some((c) => c.id === "A1") && state.schema.criteria_fields.length ? '<button type="button" class="link" id="criteria-open">Zur Prüfung in Kapitel A1</button>' : ""}`;
 
 export function showResult(values) { if ($("eu-ai-result")) $("eu-ai-result").textContent = LABELS[values.eu_ai] ?? "offen"; }
 
@@ -47,7 +46,7 @@ export function renderCriteria(system) {
   const { values } = system, why = blocked(values), all = state.schema.criteria.every((c) => editable(c.id)) && edits("action.generate");
   $("criteria-all").hidden = !all;
   $("criteria-all-button").disabled = !!why;
-  $("criteria-hint").textContent = why || "Die KI liest nur die Felder 6 bis 8. Texte unter Human Control bleiben dabei unverändert.";
+  $("criteria-hint").textContent = why || "Die KI liest nur die Zweckfelder. Texte unter Human Control bleiben dabei unverändert.";
   $("criteria-rows").innerHTML = state.schema.criteria.map((c, i) => row(c, i + 1, values, system)).join("");
   $("criteria-result").textContent = system.criteria.conclusion;
   $("criteria-result").hidden = !system.criteria.conclusion;

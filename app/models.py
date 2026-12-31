@@ -19,6 +19,16 @@ class Revision(Strict):
 
 class SystemUpdate(Revision):
     values: dict[str, str]
+    ai: dict[str, str] = {}     # übernommene Vorschläge der KI: Feld und Kennung des Vorschlags
+
+
+class Assist(Strict):
+    """Bitte an die KI-Hilfe. Nichts davon wird im Factsheet gespeichert."""
+    mode: Literal["write", "check"] = "write"
+    notes: str = Field("", max_length=4000)      # Stichpunkte
+    draft: str = Field("", max_length=10000)     # letzter Vorschlag, wenn es eine weitere Runde ist
+    wish: str = Field("", max_length=4000)
+    values: dict[str, str] = {}                  # Eingaben im Formular, die noch nicht gespeichert sind
 
 
 class Generate(Revision):

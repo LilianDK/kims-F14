@@ -9,6 +9,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+import assist
 import criteria
 import measures
 import model
@@ -109,6 +110,9 @@ def workbook(systems: list[dict], user, setup: dict) -> bytes:
                   {"ki": "KI-generiert", "mensch": "Human Control"}.get(s["criteria"]["origins"].get(c["id"], {}).get("origin"), "")]
                  for s in systems for c in asked]
         _sheet(wb.create_sheet(), "Art. 3 Nr. 1 KI-VO", rows, {5, 8})
+    marked = [[s["number"], s["values"]["name"], f["label"], note] for s in systems for f in fields if (note := assist.mark(s, f["key"]))]
+    if marked:
+        _sheet(wb.create_sheet(), "Herkunft der Texte", [["Nr.", "KI-Anwendung", "Feld", "Herkunft"], *marked], {3})
     if user.reads("area.vcio"):
         parts = [(v["id"], v["title"], "values") for v in vcio.MODEL] + [(c["id"], c["title"], "criteria") for v in vcio.MODEL for c in v["criteria"]]
         rows = [["Nr.", "KI-Anwendung", "Indikatoren bearbeitet", *[f"{key} {label}" for key, label, _ in parts]]]
@@ -230,7 +234,8 @@ def markdown(system: dict, user, setup: dict) -> str:
     fields, labels = _readable(user)
     parts = [f"# {values['name']}", f"{system['number']} · Factsheet: {_review(system)}", "## [A] Factsheet"]
     for f in fields:
-        parts += [f"### {schema.title(f)}", schema.shown(f, values)]
+        note = assist.mark(system, f["key"])
+        parts += [f"### {schema.title(f)}", schema.shown(f, values) + (f"\n\n[{note}]" if note else "")]
     if labels:
         parts.append("## Datensätze")
         for d in system["datasets"]:

@@ -10,6 +10,7 @@ import sqlite3
 import uuid
 from pathlib import Path
 
+import assist
 import config
 import causes
 import criteria
@@ -34,6 +35,7 @@ SEED_SBOMS = Path(__file__).parent / "seed" / "sboms"   # erzeugt mit tools/seed
 MAX_CHAPTER = 100_000
 PARALLEL = 3                    # so viele Merkmale gehen gleichzeitig an das Sprachmodell
 TESTS_TAKEN = "Testergebnisse übernommen"
+AI_TAKEN, AI_CONFIRMED = "KI-Vorschlag übernommen", "KI-Text bestätigt"
 
 
 def init() -> None:
@@ -56,7 +58,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -66,6 +68,7 @@ def init() -> None:
     _add_new_fields()
     _renew_sboms()
     _seed()
+    _mark_delivered()
 
 
 def _delivered() -> dict[tuple[str, str], dict]:
@@ -104,6 +107,22 @@ def _seed() -> None:
                     sbom.replace(db, system_id, uuid.uuid4().hex, entry_sbom["name"], entry_sbom, entry_sbom["note"], "Vorbelegung", store.now())
 
 
+def _mark_delivered() -> None:
+    """Mitgelieferte Texte als KI-generiert kennzeichnen, einmalig. Was jemand inzwischen geändert hat, bleibt ohne Angabe."""
+    delivered = {e["values"]["name"]: e["values"] for e in json.loads(SEED.read_text(encoding="utf-8"))}
+    with store.writing() as db:
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('herkunft-ki-felder')").rowcount == 0:
+            return
+        for row in db.execute("SELECT id, data, origins FROM systems").fetchall():
+            values, old = json.loads(row["data"]), json.loads(row["origins"])
+            new = delivered.get(values["name"])
+            if not new:
+                continue
+            at = db.execute("SELECT MIN(at) AS at FROM audit WHERE system_id = ?", (row["id"],)).fetchone()["at"]
+            marks = {k: o for k, o in assist.seeded(values, at).items() if k not in old and all(values.get(f, "") == new.get(f, "") for f in assist.FIELDS[k])}
+            db.execute("UPDATE systems SET origins = ? WHERE id = ?", (json.dumps({**old, **marks}), row["id"]))
+
+
 def find(db, system_id: str) -> sqlite3.Row:
     row = db.execute("SELECT * FROM systems WHERE id = ?", (system_id,)).fetchone()
     if not row:
@@ -118,7 +137,8 @@ def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, rating
     return {"id": row["id"], "number": f"KI-{row['number']:03d}", "revision": row["revision"], "values": values,
             "open": schema.open_fields(values), "chapters": filled, "test_datasets": tests, "packages": packages, "vcio": vcio.summary(ratings),
             "risks": risks.summary(checks, catalog), "criteria": {"conclusion": criteria.conclusion(values), "report": criteria.report(values, origins),
-            "origins": {k: {**{x: o[x] for x in ("origin", "model", "user", "at")}, "stale": o["basis"] != criteria.basis(values)} for k, o in origins.items()}},
+            "origins": {k: {**{x: o[x] for x in ("origin", "model", "user", "at")}, "stale": o["basis"] != criteria.basis(values)} for k, o in origins.items() if k in criteria.IDS}},
+            "ai": assist.shown(values, origins),
             "reviewed_by": row["reviewed_by"],
             "reviewed_at": row["reviewed_at"], "updated_by": row["updated_by"], "updated_at": row["updated_at"]}
 
@@ -157,9 +177,9 @@ def get(system_id: str) -> dict:
                 "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
 
 
-def _origins(before: dict, values: dict, old: dict, user: str, origin: str = "mensch", model: str = "") -> dict:
-    """Herkunft je Merkmal. Wer Ergebnis oder Begründung ändert, übernimmt das Merkmal. Leere Merkmale haben keine Herkunft."""
-    result = {}
+def _origins(before: dict, values: dict, old: dict, user: str, origin: str = "mensch", model: str = "", found: dict | None = None) -> dict:
+    """Herkunft je Merkmal und je Feld mit KI-Hilfe. found: übernommene Vorschläge. Wer Ergebnis oder Begründung ändert, übernimmt das Merkmal. Leere Merkmale haben keine Herkunft."""
+    result = assist.origins(before, values, old, user, found or {})
     for i in criteria.IDS:
         keys = (i, f"{i}_reason")
         if not any(values[k] for k in keys):
@@ -183,7 +203,9 @@ def _clean(values: dict, before: dict | None = None) -> dict:
     """before: bisheriger Datensatz. Werte stillgelegter Felder daraus bleiben unverändert erhalten."""
     parked = {k: v for k, v in (before or {}).items() if k not in schema.LIMITS}
     with store.checked():
-        return {**parked, **schema.clean({k: v for k, v in values.items() if k not in parked})}
+        cleaned = schema.clean({k: v for k, v in values.items() if k not in parked})
+        schema.check_words(cleaned, before or {})
+        return {**parked, **cleaned}
 
 
 def _by_hand(sent: dict, before: dict) -> dict:
@@ -205,8 +227,8 @@ def _current(db, system_id: str, revision: int) -> sqlite3.Row:
     return row
 
 
-def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
-    """Nur die mitgeschickten Felder ändern. Prüfen und Zusammenführen gehören in dieselbe Transaktion."""
+def update(system_id: str, revision: int, sent: dict, user: str, taken: dict | None = None) -> dict:
+    """Nur die mitgeschickten Felder ändern. taken: übernommene Vorschläge der KI. Prüfen und Zusammenführen gehören in dieselbe Transaktion."""
     with store.writing() as db:
         row = _current(db, system_id, revision)
         before = json.loads(row["data"])
@@ -217,7 +239,11 @@ def update(system_id: str, revision: int, sent: dict, user: str) -> dict:
         values = _clean(merged, before)
         changed = [f["label"] for f in schema.ALL_FIELDS if before[f["key"]] != values[f["key"]]]
         if changed:
-            _store(db, system_id, values, _origins(before, values, json.loads(row["origins"]), user), user, "Factsheet geändert", ", ".join(changed))
+            old = json.loads(row["origins"])
+            origins = _origins(before, values, old, user, found=assist.drafts(db, system_id, taken or {}))
+            _store(db, system_id, values, origins, user, "Factsheet geändert", ", ".join(changed))
+            if by_ai := [k for k in assist.KINDS if origins.get(k, {}).get("origin") == "ki" and origins[k] != old.get(k)]:
+                store.log(db, system_id, user, AI_TAKEN, _labels(by_ai))
     return get(system_id)
 
 
@@ -272,7 +298,7 @@ def _titles(ids: list[str]) -> str:
 
 
 async def generate_criteria(system_id: str, revision: int, ids: list[str] | None, user: str) -> dict:
-    """Merkmale nach Art. 3 Nr. 1 aus den Feldern 6 bis 8 entwerfen lassen, jedes mit eigenem Prompt. Scheitert eines, wird nichts übernommen. Ohne ids alle, die nicht unter Human Control stehen."""
+    """Merkmale nach Art. 3 Nr. 1 aus den Zweckfeldern entwerfen lassen, jedes mit eigenem Prompt. Scheitert eines, wird nichts übernommen. Ohne ids alle, die nicht unter Human Control stehen."""
     with store.reading() as db:
         row = _current(db, system_id, revision)
         common, own = prompts.current(db, "art3"), {i: prompts.current(db, i) for i in criteria.IDS}
@@ -284,7 +310,7 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
     if not ids or set(ids) - set(criteria.IDS):
         raise store.Invalid("Unbekanntes Merkmal.")
     if not any(before[k] for k in criteria.INPUTS):
-        raise store.Invalid("Bitte zuerst die Felder 6 bis 8 ausfüllen, daraus entstehen die Texte.")
+        raise store.Invalid("Bitte zuerst die Zweckfelder ausfüllen, daraus entstehen die Texte.")
     labels = {f["key"]: f["label"] for f in schema.FIELDS}
     material = "\n\n".join(f"{labels[k]}:\n{before[k] or '(keine Angabe)'}" for k in criteria.INPUTS)
     slots = asyncio.Semaphore(PARALLEL)
@@ -325,6 +351,48 @@ def confirm_criterion(system_id: str, revision: int, criterion: str, user: str) 
             raise store.Invalid("Zu diesem Merkmal gibt es noch nichts zu bestätigen.")
         origins[criterion] = {"origin": "mensch", "model": "", "user": user, "at": store.now(), "basis": criteria.basis(values)}
         _store(db, system_id, values, origins, user, "Von Hand bestätigt", _titles([criterion]))
+    return get(system_id)
+
+
+def _labels(keys: list[str]) -> str:
+    return ", ".join(f["label"] for f in schema.FIELDS if f["key"] in keys)
+
+
+async def assist_field(system_id: str, key: str, body, readable: list[str], user: str) -> dict:
+    """KI-Hilfe zu einem Feld (assist.py). Am Factsheet ändert sich nichts."""
+    with store.reading() as db:
+        row = find(db, system_id)
+        common, own = prompts.current(db, "assist"), prompts.current(db, key)
+    unknown = body.values.keys() - schema.LIMITS.keys()
+    if unknown or any(len(v) > schema.LIMITS[k] for k, v in body.values.items()):
+        raise store.Invalid("Unbekanntes oder zu langes Feld.")
+    saved = json.loads(row["data"])
+    values = {k: v for k, v in {**saved, **{k: v.strip() for k, v in body.values.items()}}.items() if k in readable}
+    if key == "risk" and not schema.has_risk(saved):
+        raise store.Invalid("Eine Risikostufe gibt es nur für KI-Systeme im Anwendungsbereich der KI-Verordnung. Diese Anwendung ist kein KI-System oder ausgenommen.")
+    if assist.KINDS[key] != "text" and not any(values[k] for k in criteria.INPUTS):
+        raise store.Invalid("Bitte zuerst die Zweckfelder ausfüllen, daraus entsteht der Vorschlag.")
+    if body.mode == "check" and not values[key]:
+        raise store.Invalid("Das Feld ist noch leer.")
+    if assist.KINDS[key] == "text" and body.mode == "write" and not (body.notes.strip() or body.draft.strip() or values[key]):
+        raise store.Invalid("Bitte erst ein paar Stichpunkte eingeben.")
+    found = await assist.ask(key, body.mode, common["text"], own["text"], assist.material(key, values, body.notes.strip(), body.draft.strip(), body.wish.strip()))
+    if body.mode == "check":
+        return found
+    with store.writing() as db:
+        find(db, system_id)         # inzwischen gelöscht?
+        return {"id": assist.keep(db, system_id, key, found, criteria.basis(values), user), "model": config.LLM_MODEL, **found}
+
+
+def confirm_field(system_id: str, revision: int, key: str, user: str) -> dict:
+    """Einen Text der KI unverändert übernehmen. Danach steht das Feld unter Human Control."""
+    with store.writing() as db:
+        row = _current(db, system_id, revision)
+        values, origins = json.loads(row["data"]), json.loads(row["origins"])
+        if key not in assist.KINDS or key not in origins:
+            raise store.Invalid("Zu diesem Feld gibt es nichts zu bestätigen.")
+        origins[key] = assist.by_human(values, user)
+        _store(db, system_id, values, origins, user, AI_CONFIRMED, _labels([key]))
     return get(system_id)
 
 

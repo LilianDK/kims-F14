@@ -570,3 +570,9 @@ def test_update_renews_delivered_sboms_but_keeps_own_uploads(client):
     assert sizes["app.cdx.json"] > 20 and sizes["extractor.cdx.json"] == 1
     inventory.init()        # beim nächsten Start ändert sich nichts mehr
     assert [h["action"] for h in client.get(f"/api/systems/{system['id']}").json()["history"]].count("SBOM erneuert") == 1
+
+
+def test_prototype_banner_can_be_switched_off(client, monkeypatch):
+    assert client.get("/api/info").json()["prototype"] is True and "DIES IST EIN PROTOTYP UND KEINE VOLLWERTIGE ANWENDUNG." in client.get("/").text
+    monkeypatch.setattr(config, "PROTOTYPE_BANNER", False)
+    assert client.get("/api/info").json()["prototype"] is False

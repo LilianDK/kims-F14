@@ -21,6 +21,7 @@ Aufbau:
   vulnfeeds.py  Listen dafür herunterladen: OSV.dev, NVD, CISA
   vcio.py       Bewertung nach VDE SPEC 90012, Grundlage des Management-Reports
   criteria.py   Prüfung der Merkmale nach Art. 3 Nr. 1 KI-Verordnung
+  assist.py     KI-Hilfe beim Ausfüllen: Texte, Risikostufe, Fehlanwendungen
   llm.py        Aufruf des On-Prem-LLM
   prompts.py    Prompt dafür, von Admins änderbar
   risks.py      Risikokatalog mit den Gruppen Macro, MITRE und Additional Risks
@@ -126,7 +127,7 @@ def healthz():
 @app.get("/api/info")
 def info():
     """Ohne Anmeldung erreichbar: nur, was die Seite für Kopfzeile und Portal-Link braucht."""
-    return {"version": VERSION, "portal_url": config.PORTAL_PUBLIC_URL}
+    return {"version": VERSION, "portal_url": config.PORTAL_PUBLIC_URL, "prototype": config.PROTOTYPE_BANNER}
 
 
 @app.get("/api/me")
@@ -160,7 +161,7 @@ def get_schema(user: LoggedIn):
         return [{**x, "editable": user.edits(f"{prefix}.{x[key]}")} for x in items if user.reads(f"{prefix}.{x[key]}")]
     may = user.reads("area.risks") or user.reads("admin.catalog")
     setup = catalogs.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
-    return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": {**sources.LIMITS, **schema.LIMITS}, "source_fields": allowed(sources.FIELDS, "source"), "source_groups": sources.GROUPS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
+    return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "sections": schema.sections([f["key"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")]), "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": {**sources.LIMITS, **schema.LIMITS}, "source_fields": allowed(sources.FIELDS, "source"), "source_groups": sources.GROUPS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
             "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL), "chat": chat.examples(user) if config.LLM_BASE_URL and user.reads(access.CHAT) else [],
             "measure_states": measures.STATES if user.reads("area.risks") else {},

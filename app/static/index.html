@@ -19,6 +19,7 @@
 <canvas id="cover" aria-hidden="true" hidden></canvas>
 <button id="cover-clear" class="primary" type="button" hidden>Alles wegwischen (Esc)</button>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<section id="prototype" class="prototype" aria-label="Hinweis zum Prototyp"><p role="note">DIES IST EIN PROTOTYP UND KEINE VOLLWERTIGE ANWENDUNG. GEGENWÄRTIG FÜHREN WIR GERADE NUTZERZENTRIERTE TESTS DURCH.</p></section>
 <header class="topbar">
   <div class="brand">
     <span class="brand-name">KIMS-F14</span>
@@ -425,7 +426,7 @@
   </section>
   <form id="prompt-form" class="panel" data-can="admin.prompt">
     <h2>Prompts</h2>
-    <p class="hint">Jedes Merkmal aus Art. 3 Nr. 1 KI-Verordnung hat einen eigenen Prompt, dazu kommt ein gemeinsamer Teil. Die Texte stützen sich auf Erwägungsgrund 12 und die nicht bindenden <a href="https://ai-act-service-desk.ec.europa.eu/sites/default/files/2025-08/commission_guidelines_on_the_definition_of_an_artificial_intelligence_system_established_by_regulation_eu_20241689_ai_actenglish_nf2skcqfrtjdfggjavcodopcwz4_112455.PDF" target="_blank" rel="noopener noreferrer">Leitlinien der Kommission<span class="visually-hidden"> (englisch, neues Fenster)</span></a> und sind juristisch nicht geprüft. Sprachmodell: <span id="prompt-model"></span></p>
+    <p class="hint">Jedes Merkmal aus Art. 3 Nr. 1 KI-Verordnung und jedes Feld mit KI-Hilfe hat einen eigenen Prompt, dazu kommt je Gruppe ein gemeinsamer Teil. Die Texte stützen sich auf Erwägungsgrund 12 und die nicht bindenden <a href="https://ai-act-service-desk.ec.europa.eu/sites/default/files/2025-08/commission_guidelines_on_the_definition_of_an_artificial_intelligence_system_established_by_regulation_eu_20241689_ai_actenglish_nf2skcqfrtjdfggjavcodopcwz4_112455.PDF" target="_blank" rel="noopener noreferrer">Leitlinien der Kommission<span class="visually-hidden"> (englisch, neues Fenster)</span></a> und sind juristisch nicht geprüft. Sprachmodell: <span id="prompt-model"></span></p>
     <div class="field"><label for="prompt-part">Prompt für</label><select id="prompt-part" class="input"></select></div>
     <p id="prompt-note" class="hint"></p>
     <textarea id="prompt-text" class="input" rows="20" maxlength="20000" aria-label="Text des Prompts" aria-describedby="prompt-note" required></textarea>
@@ -434,7 +435,7 @@
     <div class="panel-foot"><button id="prompt-default" class="ghost" type="button">Standard einsetzen</button><span class="spacer"></span>
       <button class="primary" type="submit">Prompt speichern</button></div>
     <details class="folded"><summary id="prompt-whole-title"></summary>
-      <p class="hint">So geht er an das Sprachmodell. Das Antwortformat am Ende ist fest, damit KIMS die Antwort lesen kann. Als Eingabe kommen nur die Felder 6 bis 8 des Factsheets dazu.</p>
+      <p class="hint">So geht er an das Sprachmodell. Das Antwortformat am Ende ist fest, damit KIMS die Antwort lesen kann. Dazu kommen die Zweckfelder des Factsheets, bei der Hilfe zum Ausfüllen auch die Stichpunkte.</p>
       <pre id="prompt-whole"></pre></details>
     <h3>Frühere Versionen</h3>
     <div id="prompt-versions" class="plain"></div>
@@ -462,7 +463,15 @@
     <h1 tabindex="-1"><span id="detail-number" class="mono"></span> <span id="detail-title"></span></h1>
     <p class="lead"><span id="detail-risk"></span> <span id="detail-state"></span> <a id="detail-docsi" target="_blank" rel="noopener">In docsi öffnen</a></p>
   </div>
-  <div class="columns">
+  <div id="tabs" class="tabs" role="tablist" aria-label="Bereiche">
+    <button type="button" role="tab" id="tab-sheet" aria-controls="pane-sheet">Factsheet</button>
+    <button type="button" role="tab" id="tab-data" aria-controls="pane-data">Daten und Pakete<span id="tab-data-note" class="tab-note"></span></button>
+    <button type="button" role="tab" id="tab-risks" aria-controls="pane-risks">Risiken</button>
+    <button type="button" role="tab" id="tab-standards" aria-controls="pane-standards">Vorgaben</button>
+    <button type="button" role="tab" id="tab-docs" aria-controls="pane-docs">Dokumentation</button>
+  </div>
+  <div class="panes">
+    <div id="pane-sheet" class="side" role="tabpanel" aria-labelledby="tab-sheet">
     <form id="sheet" class="panel">
       <div class="results-head"><h2>Factsheet</h2><span class="spacer"></span>
         <a id="detail-pdf" data-can="action.export" class="button" href="#" download>Als PDF herunterladen</a>
@@ -474,11 +483,11 @@
           <button id="remove-yes" class="secondary" type="button">Endgültig löschen</button>
           <button id="remove-cancel" class="ghost" type="button">Abbrechen</button></div>
         <div class="panel-foot"><button id="remove" class="ghost" type="button">Löschen</button><span class="spacer"></span>
-          <button id="review" class="secondary" type="button">Als geprüft kennzeichnen</button>
-          <button id="sheet-save" class="primary" type="submit">Speichern</button></div>
+          <button id="review" class="secondary" type="button">Als geprüft kennzeichnen</button></div>
       </div>
     </form>
-    <div class="side">
+    </div>
+    <div id="pane-data" class="side" role="tabpanel" aria-labelledby="tab-data" hidden>
       <section id="ds-panel" class="panel">
         <div class="results-head"><h2>Datensätze</h2><span class="spacer"></span>
           <button id="ds-add" data-can-edit="dataset.dataset_name" class="secondary" type="button">+ Testdatensatz</button></div>
@@ -488,10 +497,6 @@
         <div class="results-head"><h2>Genutzte Daten</h2><span class="spacer"></span><a href="#daten">Zum Datenkatalog</a></div>
         <div id="used-sources" class="ds"></div>
       </section>
-      <section class="panel" data-can="area.standards">
-        <div class="results-head"><h2>Vorgaben</h2><span class="spacer"></span><a id="standards-link" href="#vorgaben">Bearbeiten und ansehen</a></div>
-        <div id="used-standards" class="ds"></div>
-      </section>
       <section class="panel" data-can="area.sbom">
         <div class="results-head"><h2>SBOM</h2><span class="spacer"></span><a href="#pakete">Zur Paketansicht</a>
           <button id="sbom-add" data-can-edit="area.sbom" class="secondary" type="button">SBOM hochladen</button></div>
@@ -500,6 +505,8 @@
         <div id="sboms" class="ds"></div>
         <p class="hint" data-can-edit="area.sbom">CycloneDX oder SPDX als JSON. Eine Datei mit gleichem Namen ersetzt die ältere.</p>
       </section>
+    </div>
+    <div id="pane-risks" class="side" role="tabpanel" aria-labelledby="tab-risks" hidden>
       <section class="panel" data-can="area.risks">
         <div class="results-head"><h2>Risiken</h2></div>
         <div id="risk-matrix"></div>
@@ -526,6 +533,14 @@
           <div class="panel-foot" data-can-edit="area.vcio"><button class="primary" type="submit">Bewertung speichern</button></div>
         </form>
       </section>
+    </div>
+    <div id="pane-standards" class="side" role="tabpanel" aria-labelledby="tab-standards" hidden>
+      <section class="panel" data-can="area.standards">
+        <div class="results-head"><h2>Vorgaben</h2><span class="spacer"></span><a id="standards-link" href="#vorgaben">Bearbeiten und ansehen</a></div>
+        <div id="used-standards" class="ds"></div>
+      </section>
+    </div>
+    <div id="pane-docs" class="side" role="tabpanel" aria-labelledby="tab-docs" hidden>
       <section id="doc-panel" class="panel">
         <h2>Dokumentation</h2>
         <div id="chapters" class="chapters"></div>

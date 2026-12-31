@@ -56,10 +56,10 @@ def test_every_route_is_closed_for_a_role_without_rights(client, world):
         for method in route.methods:
             if (route.path in OPEN and method == "GET") or route.path in ("/api/local-role", "/") or (route.path == "/api/systems/{system_id}" and method == "GET"):
                 continue
-            path = route.path.format(system_id=world[0], chapter="A1", dataset_id="x", sbom_id="x", name="x", criterion="art3_1", role_id="guest", risk_id="AR-01", key="status", entry_id="x", mark_id="x", system="KI-001", source_id="x", requirement_id="x", measure_id="x")
+            path = route.path.format(system_id=world[0], chapter="A1", dataset_id="x", sbom_id="x", name="x", criterion="art3_1", role_id="guest", risk_id="AR-01", key="status", entry_id="x", mark_id="x", system="KI-001", source_id="x", requirement_id="x", measure_id="x", field="goal")
             if "{" in path or not path.startswith("/api"):
                 continue
-            body = {"values": {"name": "x"}} if route.path == "/api/systems" else {**bodies.get(route.path, {}), **({"revision": 1} if route.path not in ("/api/systems/{system_id}/measures", "/api/chat", "/api/chat/text", "/api/chat/table", "/api/sources", "/api/standards/checks", "/api/interface/evaluation/{system}/tests", "/api/access/roles", "/api/access/people", "/api/prompt/{key}", "/api/risks", "/api/model/fields", "/api/packages/export", "/api/vulnerabilities/export", "/api/vulnerabilities/manual", "/api/vulnerabilities/cleared") and "chapters" not in route.path and not (route.path.endswith("/datasets")) else {})}
+            body = {"values": {"name": "x"}} if route.path == "/api/systems" else {**bodies.get(route.path, {}), **({"revision": 1} if route.path not in ("/api/systems/{system_id}/measures", "/api/chat", "/api/chat/text", "/api/chat/table", "/api/sources", "/api/standards/checks", "/api/interface/evaluation/{system}/tests", "/api/access/roles", "/api/access/people", "/api/prompt/{key}", "/api/systems/{system_id}/assist/{field}", "/api/risks", "/api/model/fields", "/api/packages/export", "/api/vulnerabilities/export", "/api/vulnerabilities/manual", "/api/vulnerabilities/cleared") and "chapters" not in route.path and not (route.path.endswith("/datasets")) else {})}
             path += "?revision=1" if (method, route.path) == ("DELETE", "/api/model/fields/{key}") else ""
             r = client.request(method, path, json=body if method in ("POST", "PUT") else None)
             assert r.status_code == 403, (method, route.path, r.status_code, r.text[:200])

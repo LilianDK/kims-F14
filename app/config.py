@@ -28,6 +28,9 @@ RERANK_BASE_URL = os.getenv("RERANK_BASE_URL", "").strip().rstrip("/")
 RERANK_MODEL = os.getenv("RERANK_MODEL", "bge-reranker-v2-m3").strip()
 RERANK_API_KEY = os.getenv("RERANK_API_KEY", "").strip()
 
+# Hinweis „Dies ist ein Prototyp“ ganz oben auf jeder Seite. Abschalten, wenn die Anwendung regulär läuft.
+PROTOTYPE_BANNER = os.getenv("PROTOTYPE_BANNER", "true").strip().lower() != "false"
+
 # Schnittstelle für Testergebnisse aus der Evaluation: Schlüssel, mit dem sich das Programm anmeldet. Leer = nur angemeldete Personen mit dem Recht dazu.
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
 MIN_TOKEN = 32
