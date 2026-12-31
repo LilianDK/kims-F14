@@ -12,13 +12,14 @@ PLAN = """Du übersetzt die Frage in eine Abfrage. Du beantwortest sie nicht sel
 Hinweise:
 - Fragen nach einer einzelnen Angabe zu genau einer Anwendung sind ein "steckbrief".
 - „Wie viele“ und „welche Anwendungen“ sind eine "liste", auch mit einem Filter.
-- Ist nach hohen Risiken ohne Maßnahme gefragt, setze "unbehandelt" auf true. Hohe und sehr hohe Risiken stehen nie in "filter", sondern in "stufe".
+- Ist nach hohen Risiken ohne Maßnahme gefragt, setze "unbehandelt" auf true.
 - Ist nach verpassten Terminen gefragt, setze "ueberfaellig" auf true.
 
 Beispiele:
 „Welche Anwendungen nutzen gemma4?“ {"art": "auswirkung", "thema": "gemma4"}
 „Wer ist von CVE-2024-3094 betroffen?“ {"art": "auswirkung", "thema": "CVE-2024-3094"}
 „Welche hohen Risiken sind ohne Maßnahme?“ {"art": "risiken", "unbehandelt": true}
+„Was ist docsi?“ {"art": "steckbrief", "thema": "docsi"}
 „Welche Risiken sind mindestens mittel?“ {"art": "risiken", "stufe": "mittel"}
 „Welche Maßnahmen sind noch in Arbeit?“ {"art": "massnahmen", "stand": "arbeit"}
 „Was muss Kim Muster noch erledigen?“ {"art": "massnahmen", "thema": "Kim Muster"}"""
@@ -35,7 +36,7 @@ _PLAN_FORMAT = """Antworte nur mit einem JSON-Objekt, ohne weiteren Text. Seine 
 - "art": eine der Abfragen unten (Pflicht)
 - Die Frage kann deutsch oder englisch sein, die Schlüssel und Werte der Abfrage bleiben immer wie hier beschrieben
 - "thema": Name, um den es geht, genau wie in der Frage geschrieben, sonst ""
-- "filter": Liste von {"feld", "wert", "nicht"} mit Feldern aus der Liste unten, bei "liste" und sonst nur, wenn die Frage eine bestimmte Abteilung oder einen anderen Feldwert nennt
+- "filter": Liste von {"feld", "wert", "nicht"} mit Feldern aus der Liste unten, bei "liste" und sonst nur, wenn die Frage eine bestimmte Abteilung oder einen anderen Feldwert nennt. Hohe und sehr hohe Risiken stehen nie in "filter", sondern in "stufe"
 - "gruppe": Feld, nach dem gezählt wird, nur bei "liste"
 - "stufe", "stand", "unbehandelt", "ueberfaellig": siehe Abfragen
 

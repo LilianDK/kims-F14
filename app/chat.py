@@ -59,6 +59,17 @@ def _read(answer: str) -> Query:
     return Query.model_validate(tidy(_json(answer)))
 
 
+def _grounded(q: Query, question: str) -> Query:
+    """Einschränkungen streichen, die das Modell dazuerfindet und die eine Antwort fälschlich leer machen: Hochrisiko nach KI-Verordnung statt hoher Stufe,
+    und ein Stand bei überfälligen Maßnahmen."""
+    text = question.casefold()
+    if q.art == "risiken" and not re.search(r"hochrisiko|high-risk|ki-verordnung|ai act|risikostufe|risk level", text):
+        q = q.model_copy(update={"filter": [f for f in q.filter if f.feld != "risk"]})
+    if q.art == "massnahmen" and q.ueberfaellig and not re.search(r"offen|arbeit|open|progress", text):
+        q = q.model_copy(update={"stand": "", "filter": [f for f in q.filter if f.feld != "stand"]})
+    return q
+
+
 async def understand(user: access.Access, question: str, earlier: list[Earlier]) -> tuple[Query, graph.Result, tuple, tuple]:
     """Frage in eine Abfrage übersetzen und ausführen, dazu der Weg und die Versionen der Prompts. Nach einem Fehler bekommt das Modell ihn gesagt, am Ende sucht KIMS im Text."""
     system, versions = _prompt("chat_plan", _fields(user))
@@ -68,7 +79,7 @@ async def understand(user: access.Access, question: str, earlier: list[Earlier])
     for _ in range(settings.get("chat_tries")):
         answer = await llm.complete(system, ask, settings.get("chat_length"))
         try:
-            query = _read(answer)
+            query = _grounded(_read(answer), question)
             return query, await graph.run(user, query), way, versions
         except ValueError as exc:         # auch store.Invalid und Prüffehler von pydantic
             ask += f"\n\nDeine letzte Antwort war nicht brauchbar: {str(exc)[:500]}\nBitte noch einmal, nur das JSON-Objekt."

@@ -137,6 +137,8 @@ def test_every_restriction_counts_or_is_named(client):
     assert sum(int(r["cells"][1]) for r in ask(client, art="liste", gruppe="status", filter=[{"feld": "status", "wert": ""}])["rows"]) == len(ids)
     everyone = ask(client, art="auswirkung", thema="gemma4", filter=[{"feld": "department", "wert": ""}])
     assert len(everyone["rows"]) == 7 and "Ohne diese Einschränkung sind es 7 von 12" in str(ask(client, art="auswirkung", thema="gemma4", **bought)["notes"])
+    twice = {"filter": [{"feld": "name", "wert": "Gemma4"}]}
+    assert len(ask(client, art="auswirkung", thema="gemma4", **twice)["rows"]) == 7
     assert ask(client, art="suche", thema="docsi")["understood"].startswith("Steckbrief")
     assert len(ask(client, art="fehlt", thema="Status", **bought)["rows"]) == 2
     assert len(ask(client, art="risiken", unbehandelt=False, filter=[{"feld": "risk", "wert": "Hoch"}])["rows"]) == 2
@@ -212,6 +214,12 @@ def test_question_becomes_a_query_then_a_text_with_evidence(client, model):
     assert len(a["rows"]) == 7
     t = client.post("/api/chat/text", json={"question": "Wer nutzt gemma4?", "query": a["query"]}).json()
     assert t["sentences"] == [{"text": "Betroffen sind 7 von 12 KI-Anwendungen.", "facts": [1]}] and t["facts"][0].startswith("KI-Modell gemma4")
+
+
+def test_invented_restrictions_are_dropped(client, model):
+    model.answers = [{"art": "risiken", "unbehandelt": True, "filter": [{"feld": "risk", "wert": "Hochrisiko"}]}, {"art": "massnahmen", "ueberfaellig": True, "filter": [{"feld": "stand", "wert": "offen"}]}, {"art": "risiken", "filter": [{"feld": "risk", "wert": "Hochrisiko"}]}]
+    asked = [client.post("/api/chat", json={"question": q}).json()["query"] for q in ("Welche hohen Risiken haben noch keine Maßnahme?", "Welche Maßnahmen sind überfällig?", "Welche Risiken haben Hochrisiko-Systeme?")]
+    assert [len(q["filter"]) for q in asked] == [0, 0, 1] and asked[0]["unbehandelt"] and asked[1]["ueberfaellig"]
 
 
 def test_unusable_queries_are_repeated_once_then_the_text_is_searched(client, model):

@@ -616,7 +616,10 @@ GRADES = {("risiken", "stufe"): dict(risks.LEVELS), ("luecken", "stufe"): {**vul
 def _tidy(q: Query) -> tuple[Query, list[str]]:
     """Zusätze an die richtige Stelle bringen und prüfen. Dazu die, mit denen diese Abfrage nichts anfangen kann: Die Antwort nennt sie."""
     change, ignored = {"filter": []}, []
+    named = {q.thema.casefold(), " ".join(q.thema.casefold().split()[:-1])} - {""}
     for f in q.filter:
+        if f.wert.strip().casefold() in named and not f.nicht:
+            continue                         # Modelle nennen das Thema gern noch einmal als Filter, das würde „0 betroffen“ ergeben
         if (q.art, f.feld) in GRADES and not f.nicht:
             change[f.feld] = f.wert
         elif q.art == "risiken" and f.feld == "risk" and f.wert.casefold() in {x.casefold() for level in risks.LEVELS for x in (*level, WORDS[level[1]])}:
