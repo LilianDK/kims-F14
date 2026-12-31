@@ -3,6 +3,33 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.18.0
+
+- Der Chat steht jetzt oben auf der Startseite, mit Eingabefeld und Beispielfragen. Das Suchfeld der Liste nimmt weiter Fragen an
+- Ohne Sprachmodell antwortet der Chat trotzdem: Er versteht Fragen dann nach festen Regeln und zeigt Zahlen und Tabellen, aber keinen Text der KI. Das gilt auch, wenn das Modell gerade nicht erreichbar ist
+- Unter jeder Antwort steht, wie sie zustande kam: Abfrage, Suchverfahren, Modell, Versionen der Prompts und Stand der Einstellungen
+- Neue Seite „Wissensgraph“: der Weg von der Frage zur Antwort mit den aktuellen Werten, die Ontologie als Bild, der Graph mit euren Daten zum Durchklicken und alle Abfragen mit Beispielen
+- Verwaltung, neuer Abschnitt „KI und Suche“: Adresse, Modell und Temperatur des Sprachmodells, Embeddings, Reranker, Trefferzahl, Suchtiefe, Schwellen und Länge der Antworten, mit Standardwerten zum Zurücksetzen und einem Test der Verbindung. Jede Änderung steht im Änderungsprotokoll
+- API-Schlüssel zeigt KIMS nie an. Sie stehen nicht in der Datenbank und gelten nur für die Adresse, für die sie eingetragen wurden
+- Die Prompts des Chats lassen sich in der Verwaltung ändern, mit Versionen wie die anderen
+- Protokoll der Fragen für Admins: wer wann welche Art von Frage gestellt hat, zum Start ohne Wortlaut und mit Löschung nach 90 Tagen
+- Treffer der Textsuche bringen ihren Zusammenhang aus dem Graphen mit
+- Chat, Wissensgraph und „KI und Suche“ gibt es auch auf Englisch, der Umschalter dafür folgt
+- Neues Recht „KI, Textsuche, Graph und Chat einstellen“, zum Start nur für Admins
+
+## 0.17.0
+
+- Änderungsprotokoll: Jede Änderung an jedem Eintrag ergibt eine neue Version, mit Person, Zeitpunkt, Rolle, Quelle, altem und neuem Wert. Das gilt für alles in KIMS, auch für Dateien, Rollen, Prompts, das Datenmodell und Löschungen
+- Es liegt in einer eigenen Log-Datenbank und lässt sich nur ergänzen. Prüfsummen zeigen, ob jemand nachträglich etwas geändert hat. Lässt sich das Protokoll nicht schreiben, speichert KIMS auch die Änderung nicht
+- Admins können frühere Stände wiederherstellen, zum Start die letzten 10 je Eintrag. Die Zahl steht in der Verwaltung. Gelöschte Anwendungen kommen mit allem zurück, was dabei gelöscht wurde
+- Filtern nach Anwendung, Bereich, Person, Quelle und Zeitraum, Suche in allen Werten, Export als Excel und als Rohdaten
+- Der Bestand steht ab diesem Update als erster Eintrag im Protokoll. Was davor geändert wurde, ist weiter nur im Verlauf zu sehen
+- Neues Recht „Änderungsprotokoll sehen“, zum Start nur für Admins
+
+## 0.16.2
+
+- Marketing Material: Wer den Reiter sieht, kann Folie, Bilder und Dateien jetzt auch herunterladen. Das Recht „Exportieren“ ist dafür nicht mehr nötig, für Berichte und Listen gilt es weiter
+
 ## 0.16.1
 
 - Datenkatalog: Die Attribute von KIMS und den neun vorbelegten Anwendungen haben jetzt eine kurze Bedeutung

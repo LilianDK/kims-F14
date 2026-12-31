@@ -36,7 +36,7 @@ ITEMS = {
     "chat_facts": ("Facts per answer", ""),
     "chat_fact_length": ("Characters per fact", ""),
     "chat_material": ("Characters for all facts", "Must fit into the context window of the model."),
-    "chat_tokens": ("Maximum length of an answer in tokens", ""),
+    "chat_length": ("Maximum length of an answer in tokens", ""),
     "chat_rows": ("Table rows in the chat", "The Excel download always contains all of them."),
     "chat_log": ("What is recorded?", "Questions can contain names of persons. Only switch on the wording if this is agreed with data protection and the works council."),
     "chat_log_days": ("Delete after days", "")}

@@ -5,6 +5,7 @@ API-Schlüssel stehen nie in der Datenbank und verlassen den Server nicht: Sie k
 Ein Schlüssel gehört zu der Adresse, für die er gesetzt wurde. Mit einer neuen Adresse geht er nicht mit, sonst könnte ihn jemand an einen fremden Server leiten.
 """
 import json
+import logging
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -64,14 +65,15 @@ SPECS = {s["key"]: s for s in [
     _spec("chat_facts", "chat", "Fakten je Antwort", "int", 40, least=1, most=200),
     _spec("chat_fact_length", "chat", "Zeichen je Fakt", "int", 1200, least=100, most=10_000),
     _spec("chat_material", "chat", "Zeichen für alle Fakten", "int", 14_000, hint="Muss in das Kontextfenster des Modells passen.", least=1000, most=200_000),
-    _spec("chat_tokens", "chat", "Höchstlänge einer Antwort in Tokens", "int", 1500, least=200, most=20_000),
+    _spec("chat_length", "chat", "Höchstlänge einer Antwort in Tokens", "int", 1500, least=200, most=20_000),
     _spec("chat_rows", "chat", "Zeilen der Tabelle im Chat", "int", 200, hint="Der Download als Excel enthält immer alle.", least=10, most=2000),
     _spec("chat_log", "log", "Was wird festgehalten?", "choice", "ohne", hint="Fragen können Namen von Personen enthalten. Den Wortlaut nur einschalten, wenn das mit Datenschutz und Betriebsrat geklärt ist.", options=LOG),
     _spec("chat_log_days", "log", "Löschen nach Tagen", "int", 90, least=1, most=3650)]}
 PAIRS = {"llm_url": "llm_api_key", "embed_url": "embed_api_key", "rerank_url": "rerank_api_key"}      # Adresse und der Schlüssel dazu
 MAX_KEY = 4000
+_WRITE = "INSERT INTO settings VALUES (?, ?, ?, ?, 1) ON CONFLICT (key) DO UPDATE SET value = excluded.value, user = excluded.user, at = excluded.at, revision = revision + 1"
 _own: dict[str, object] = {}
-_keys: dict[str, str] = {}
+_keys: dict[str, dict] = {}         # Schlüssel und die Adresse, für die er gilt
 
 
 def label(key: str) -> str:
@@ -89,7 +91,12 @@ def _file() -> Path:
 def load(db) -> None:
     global _own, _keys
     _own = {r["key"]: json.loads(r["value"]) for r in db.execute("SELECT key, value FROM settings WHERE value IS NOT NULL") if r["key"] in SPECS}
-    _keys = json.loads(_file().read_text(encoding="utf-8")) if _file().exists() else {}
+    try:
+        found = json.loads(_file().read_text(encoding="utf-8")) if _file().exists() else {}
+        _keys = {k: {"key": v["key"], "url": v["url"]} for k, v in found.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):       # lieber ohne Schlüssel starten als gar nicht
+        logging.getLogger("uvicorn.error").warning("%s ist nicht lesbar, bitte die API-Schlüssel neu eintragen.", _file())
+        _keys = {}
 
 
 def _standard(key: str):
@@ -102,9 +109,9 @@ def get(key: str):
     s = SPECS[key]
     if s["kind"] != "secret":
         return _own.get(key, _standard(key))
-    if key in _keys:
-        return _keys[key]
     url = next(u for u, k in PAIRS.items() if k == key)
+    if key in _keys and _keys[key]["url"] == get(url):
+        return _keys[key]["key"]
     return _standard(key) if get(url) == _standard(url) else ""
 
 
@@ -161,7 +168,8 @@ def _word(s: dict, value) -> str:
 
 
 def revision(db) -> int:
-    return db.execute("SELECT COALESCE(MAX(revision), 0) FROM settings").fetchone()[0]
+    """Stand aller Einstellungen. Jede Zeile zählt ihre Änderungen, die Summe steigt deshalb auch beim Wiederherstellen."""
+    return db.execute("SELECT COALESCE(SUM(revision), 0) FROM settings").fetchone()[0]
 
 
 def current_revision() -> int:
@@ -169,7 +177,7 @@ def current_revision() -> int:
         return revision(db)
 
 
-def _write_keys(keys: dict[str, str]) -> None:
+def _write_keys(keys: dict[str, dict]) -> None:
     """Erst eine neue Datei, die nur dieses Konto lesen darf, dann umbenennen"""
     new = _file().with_suffix(".neu")
     new.unlink(missing_ok=True)
@@ -185,8 +193,7 @@ def save(seen: int, values: dict, user: str) -> None:
         raise store.Invalid(tr("Diese Einstellung gibt es nicht.", "This setting does not exist."))
     values = {k: None if v is None or SPECS[k]["kind"] == "secret" and v == "" else _checked(SPECS[k], v) for k, v in values.items()}
     with store.writing() as db:
-        now = revision(db)
-        if now != seen:
+        if revision(db) != seen:
             raise store.Conflict(tr("Jemand hat die Einstellungen inzwischen geändert. Bitte die Seite neu laden.", "Someone has changed the settings in the meantime. Please reload the page."))
         before, keys = {k: get(k) for k in SPECS}, dict(_keys)
         for key, value in values.items():
@@ -195,15 +202,16 @@ def save(seen: int, values: dict, user: str) -> None:
                 if value is None:
                     keys.pop(key, None)
                 else:
-                    keys[key] = value
+                    url = next(u for u, k in PAIRS.items() if k == key)
+                    keys[key] = {"key": value, "url": before[url] if url not in values else _standard(url) if values[url] is None else values[url]}
                 if keys.get(key) != _keys.get(key):
                     store.log_catalog(db, user, f"Einstellung „{s['label']}“: {'entfernt' if value is None else 'gesetzt'}")
-                    db.execute("INSERT OR REPLACE INTO settings VALUES (?, NULL, ?, ?, ?)", (key, user, store.now(), now + 1))
+                    db.execute(_WRITE, (key, None, user, store.now()))
                 continue
             if value == _own.get(key):
                 continue
             after = _standard(key) if value is None else value
-            db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?, ?, ?, ?)", (key, None if value is None else json.dumps(value, ensure_ascii=False), user, store.now(), now + 1))
+            db.execute(_WRITE, (key, None if value is None else json.dumps(value, ensure_ascii=False), user, store.now()))
             store.log_catalog(db, user, f"Einstellung „{s['label']}“: {_word(s, before[key])} → {_word(s, after)}{' (Standard)' if value is None else ''}")
             if key in PAIRS and after != before[key] and values.get(PAIRS[key]) is None and keys.pop(PAIRS[key], None):
                 store.log_catalog(db, user, f"Einstellung „{SPECS[PAIRS[key]]['label']}“: entfernt, weil sich die Adresse geändert hat")

@@ -133,7 +133,10 @@ def test_rights(client, first, monkeypatch):
     assert len(seen["marketing"]["slide"]["parts"]) == 3 and seen["marketing"]["materials"]
     assert client.put(f"/api/systems/{first}/slide", json={"revision": s["marketing"]["slide"]["revision"], "texts": {"situation": "x"}}).status_code == 403
     assert client.put(f"/api/systems/{first}/materials/a.png", content=PNG).status_code == 403
+    assert client.get(f"/api/systems/{first}/slide.odp").status_code == client.get(f"/api/systems/{first}/slide.pdf").status_code == 200        # ohne Exportrecht
+    assert client.get(f"/api/systems/{first}/export").status_code == 403
     as_role(client, "guest")
+    assert client.get(f"/api/systems/{first}/slide.pdf").status_code == 403
     assert "marketing" not in load(client, first)
     m = s["marketing"]["materials"][0]
     assert client.get(f"/api/systems/{first}/materials/{m['id']}/content").status_code == 403

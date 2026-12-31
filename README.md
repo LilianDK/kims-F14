@@ -68,6 +68,18 @@ Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in
 
 Wer sich zum ersten Mal anmeldet, ist „just another dude“. Der Server prüft jede Anfrage (`app/access.py`), die Oberfläche blendet nur aus. Neue Ansichten sind gesperrt, bis ein Admin sie freigibt. Die Rechte an neuen Feldern wählt der Admin beim Anlegen. Drucken über den Browser lässt sich technisch nicht verhindern. Mit `LOCAL_USER` erscheint oben „Ansicht als“, um Rollen auszuprobieren.
 
+## Change log and versions
+
+Every change to every record becomes a new version: who, when, role, source (human, AI, import, interface, automatic sync, update), old and new value. This covers all tables of the application, including files, SBOMs, roles, prompts, the data model and deletions. New tables are covered automatically, the few exceptions and their reasons are listed in `EXEMPT` in `app/trail.py`.
+
+- **Separate log database:** the log lives in `kims-log.db`, by default next to `kims.db`, or in the folder given by `LOG_DIR`. Both files are written in one transaction. If the log cannot be written, the change is not saved either.
+- **Tamper-evident:** the log can only be appended to. Every entry holds the SHA-256 checksum of the previous one, and the latest checksum is also stored in `kims.db` and written to the container log. Administration shows whether the chain is intact. On start, KIMS compares all records with the log and records anything that was changed directly in the database. Someone with full access to both files, the container log and all backups could still rebuild the chain, so keep an export or the container log elsewhere.
+- **Restoring:** administrators can restore the last 10 versions of each record, the number can be changed under administration. A restored version is saved as a new version. Restoring something deleted also brings back everything that was deleted with it.
+- **Export:** Excel with one row per changed value, or raw JSON lines that let you recompute the chain outside KIMS.
+- **Backup:** always back up `kims.db` and `kims-log.db` together while KIMS is stopped, or with a snapshot of the whole volume. If only one file is restored, KIMS keeps running and records the gap.
+- **Secrets:** values of fields named like a key, password or token are never written to the log.
+- **Personal data:** names and earlier texts stay in the log even after a record is deleted. A complete log and a duty to erase personal data can conflict. Clarify retention with your data protection officer before productive use.
+
 ## Testergebnisse aus der Evaluation
 
 Ein Programm wie MLflow oder eine CI-Pipeline meldet je Anwendung, wann eine Teststufe zuletzt lief und was herauskam:
@@ -100,9 +112,13 @@ Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB,
 
 ## Sprachmodell
 
+Alle Werte dieses Abschnitts außer `LLM_CA_FILE` und `EVALUATION_TOKEN` lassen sich auch in der Verwaltung unter „KI und Suche“ ändern. Die Umgebung gibt dann nur den Standard vor. Wer das Recht dafür hat, bestimmt, an welchen Server KIMS Inhalte aus dem Inventar schickt. Zum Start ist das nur Admin.
+
+API-Schlüssel stehen nie in der Datenbank und nie in einer Antwort des Servers. Aus der Oberfläche landen sie in `ki_schluessel.json` im Datenordner, lesbar nur für das Konto der App. Ein Schlüssel gilt nur für die Adresse, für die er gesetzt wurde. Auch der aus der Umgebung geht nie an eine andere.
+
 | Variable | Helm-Wert | Bedeutung |
 |---|---|---|
-| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt, und es gibt keinen Chat |
+| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt, und der Chat arbeitet nach festen Regeln |
 | `LLM_MODEL` | `llm.model` | Modellname, Vorgabe `gemma4` |
 | `LLM_API_KEY` | Secret `kims-f14-secrets` | nur, wenn der Server einen Schlüssel verlangt |
 | `EVALUATION_TOKEN` | Secret `kims-f14-secrets` | Schlüssel für die Testergebnisse der Evaluation, siehe unten |
@@ -116,13 +132,17 @@ Secret anlegen: `kubectl create secret generic kims-f14-secrets -n kims-f14 --fr
 
 ## Chat
 
-In der Liste der KI-Anwendungen stellt die Eingabetaste im Suchfeld eine Frage. So entsteht die Antwort:
+Die Eingabe steht oben auf der Startseite, auch das Suchfeld der Liste nimmt Fragen an. Die Seite „Wissensgraph“ zeigt in der App den Ablauf, die Ontologie, den Graphen und die Abfragen. So entsteht die Antwort:
 
-1. Das Sprachmodell übersetzt die Frage in eine Abfrage aus einem festen Katalog (`app/graph.py`). Es sieht dafür die Frage und die Namen der Felder, die die Person lesen darf. SQL schreibt es nie.
+1. Das Sprachmodell übersetzt die Frage in eine Abfrage aus einem festen Katalog (`app/graph.py`). Es sieht dafür die Frage und die Namen der Felder, die die Person lesen darf. SQL schreibt es nie. Ohne Sprachmodell übernehmen das feste Regeln (`app/rules.py`), Schritt 3 entfällt dann.
 2. KIMS führt die Abfrage mit den Rechten der Person aus. Tabelle, Zahlen und Quellen stehen damit fest.
 3. Das Sprachmodell formuliert daraus einen Text. Fehlt zu einem Satz der Beleg oder steht eine Zahl darin, die im Beleg nicht vorkommt, zeigt KIMS nur die Tabelle. Ob ein Satz den Beleg richtig wiedergibt, prüft KIMS nicht.
 
-Gespräche werden nicht gespeichert, im Log stehen nur Art der Abfrage und Dauer. Das Recht „Fragen an den Chat stellen“ haben am Anfang Admin und Risk Manager. Der Katalog kennt: Auswirkung, Zählen und Filtern (auch eigene Felder), Steckbrief, Risiken, Maßnahmen, Sicherheitslücken, gemeinsame Ursachen, fehlende Angaben und Textsuche.
+Gespräche werden nicht gespeichert. Das Protokoll der Fragen (`app/chatlog.py`) hält Person, Zeitpunkt, Art der Abfrage, Modell und Stand der Einstellungen fest. Den Wortlaut speichert es nur, wenn ein Admin das einschaltet. Einträge verfallen nach 90 Tagen, die Frist ist einstellbar. Es ist nicht Teil des Änderungsprotokolls, sonst ließe es sich nicht löschen. Das Recht „Fragen an den Chat stellen“ haben am Anfang Admin und Risk Manager. Der Katalog kennt: Auswirkung, Zählen und Filtern (auch eigene Felder), Steckbrief, Risiken, Maßnahmen, Sicherheitslücken, gemeinsame Ursachen, fehlende Angaben und Textsuche.
+
+Die Grenzwerte stehen mit Standard, Bereich und Erklärung in `app/settings.py`, die Prompts in `app/chatprompts.py`. Fest ist nur die Prüfung der Belege.
+
+KIMS baut den Graphen für jede Frage im Speicher neu auf, aus Daten, die schon auf die Rechte der Person gekürzt sind. Bei einigen Tausend Anwendungen wird das zu langsam und braucht einen Graphen, der im Speicher bleibt.
 
 Die Textsuche sucht nach Wörtern. Mit `EMBED_BASE_URL` (OpenAI-kompatibel, `/embeddings`) sucht sie auch nach der Bedeutung, mit `RERANK_BASE_URL` (`/rerank` wie bei vLLM) sortiert ein weiteres Modell die Treffer. Im Cluster stehen beide unter `search` in den Values, Schlüssel als `EMBED_API_KEY` und `RERANK_API_KEY` im Secret.
 

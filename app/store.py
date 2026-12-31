@@ -1,7 +1,8 @@
 """Zugang zur SQLite-Datei im Datenordner, Protokoll und Fehler für die Oberfläche.
 
-Änderung und Protokolleintrag landen in derselben Transaktion.
+Änderung und Protokolleintrag landen in derselben Transaktion, auch der im Änderungsprotokoll (trail.py).
 """
+import logging
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ from pathlib import Path
 from threading import Lock
 
 import config
+import trail
 
 lock = Lock()  # Lesen, Ändern und Schreiben gehören zusammen (die App läuft mit genau einem Prozess)
 
@@ -23,6 +25,12 @@ class NotFound(LookupError):
 
 class Conflict(Exception):
     pass
+
+
+class Unlogged(Exception):
+    """Log-Datenbank nicht beschreibbar, die Änderung ist deshalb nicht gespeichert."""
+    def __init__(self):
+        super().__init__("Nicht gespeichert, weil sich das Änderungsprotokoll nicht schreiben lässt. Bitte dem Betrieb melden.")
 
 
 @contextmanager
@@ -48,9 +56,34 @@ def reading():
 
 
 @contextmanager
-def writing():
-    """Eine Transaktion unter der Sperre. Bei einem Fehler bleibt alles, wie es war."""
-    with lock, closing(connect()) as db, db:
+def _needs_log():
+    try:
+        yield
+    except (sqlite3.OperationalError, sqlite3.DatabaseError) as exc:
+        logging.getLogger("uvicorn.error").error("Änderungsprotokoll nicht beschreibbar: %s", exc)
+        raise Unlogged() from exc
+
+
+@contextmanager
+def writing(after=None):
+    """Eine Transaktion unter der Sperre. Bei einem Fehler bleibt alles, wie es war. after(db) läuft nach dem Speichern, noch unter der Sperre."""
+    with lock, closing(connect()) as db:
+        with _needs_log():
+            watched = trail.watch(db)
+        with db:
+            yield db
+            if watched:
+                with _needs_log():
+                    trail.seal(db)
+        if after:
+            after(db)
+
+
+@contextmanager
+def logged():
+    """Lesen mit angehängter Log-Datenbank"""
+    with closing(connect()) as db:
+        trail.attach(db)
         yield db
 
 

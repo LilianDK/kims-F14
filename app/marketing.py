@@ -9,6 +9,7 @@ import materials
 import prompts
 import slide
 import store
+import trail
 
 ADDED, EDITED, REMOVED, SLIDE = "Marketing Material hinzugefügt", "Marketing Material geändert", "Marketing Material entfernt", "Folie geändert"
 ACTIONS = (ADDED, EDITED, REMOVED, SLIDE)
@@ -21,7 +22,7 @@ def add_file(system_id: str, name: str, content: bytes, user: str) -> dict:
     with store.checked():
         kind, type_ = materials.check_file(name, content)
         title, _ = materials.clean_text(name.rpartition(".")[0][:materials.MAX_TITLE] or name)
-        with store.writing() as db:
+        with trail.by(trail.IMPORT), store.writing() as db:
             inventory.find(db, system_id)
             materials.insert(db, system_id, kind, title, user, store.now(), name=name, type_=type_, content=content)
             store.log(db, system_id, user, ADDED, f"{materials.KINDS[kind]} „{title}“")
@@ -123,7 +124,7 @@ async def suggest(system_id: str, key: str, notes: str, user: str) -> dict:
     if not any(values.get(k) for k in part["basis"]):
         raise store.Invalid("Bitte zuerst die Zweckfelder im Factsheet ausfüllen, daraus entsteht der Vorschlag.")
     found = await slide.ask(part, system, values, notes.strip())
-    with store.writing() as db:
+    with trail.by(trail.AI), store.writing() as db:
         inventory.find(db, system_id)
         return {"id": assist.keep(db, system_id, f"slide.{key}", {"text": found["text"]}, slide.basis(part, values), user), "model": settings.get("llm_model"), **found}
 

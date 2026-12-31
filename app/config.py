@@ -2,6 +2,8 @@
 import os
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
+# Ordner der Log-Datenbank kims-log.db (Änderungsprotokoll). Leer = neben kims.db im Datenordner.
+LOG_DIR = os.getenv("LOG_DIR", "").strip()
 
 # Anmeldung über app-portal. PORTAL_URL: Adresse, unter der diese App das Portal erreicht (im Cluster der Service).
 PORTAL_URL = os.getenv("PORTAL_URL", "http://localhost:8097").rstrip("/")

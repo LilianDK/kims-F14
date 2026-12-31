@@ -6,6 +6,7 @@ import { openAi } from "./ai.js";
 import { initModel, openModel } from "./model.js";
 import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
+import { initTrail, openTrail } from "./trail.js";
 
 let prompts = null, chosen = "";
 const drafts = new Map();           // noch nicht gespeicherte Texte je Prompt
@@ -72,10 +73,12 @@ export async function openAdmin() {
   $("admin").hidden = false;
   if (prompts) render();
   if (reads("admin.catalog")) await openCatalog();
+  if (reads("admin.trail")) await openTrail();
   renderNav();
 }
 
 export function initAdmin() {
+  initTrail();
   initModel();
   initCatalog();
   $("prompt-part").addEventListener("change", (e) => { chosen = e.target.value; $("prompt-msg").textContent = ""; render(); });

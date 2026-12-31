@@ -150,5 +150,15 @@
  "question.Stand der Einstellungen": "Welcher Stand der Einstellungen galt.",
  "question.Versionen der Prompts": "Welche Fassungen der Prompts das Modell bekam.",
  "question.Von": "Wer gefragt hat.",
- "question.Am": "Wann gefragt wurde."
+ "question.Am": "Wann gefragt wurde.",
+ "trail.Nr.": "Fortlaufende Nummer des Eintrags, ohne Lücken.",
+ "trail.Am": "Wann die Änderung gespeichert wurde, auf die Millisekunde.",
+ "trail.Von": "Wer die Änderung gemacht hat, mit der Rolle zu diesem Zeitpunkt.",
+ "trail.Quelle": "Ob ein Mensch, die KI, ein Import, eine Schnittstelle oder KIMS selbst der Anlass war.",
+ "trail.Anfrage": "Welche Schnittstelle von KIMS die Änderung ausgelöst hat.",
+ "trail.Gehört zu": "Welcher Eintrag geändert wurde.",
+ "trail.Version": "Der wievielte Stand dieses Eintrags es ist.",
+ "trail.Aktion": "Ob etwas angelegt, geändert oder gelöscht wurde.",
+ "trail.Stand": "Alle Werte des Eintrags nach der Änderung. Der Stand davor steht in der vorigen Version.",
+ "trail.Prüfsumme": "SHA-256 über den Eintrag und die Prüfsumme des vorigen. So fällt jede nachträgliche Änderung auf."
 }

@@ -17,6 +17,7 @@ import inventory
 import pdf
 import sbom
 import schema
+import trail
 import vulnfeeds
 from access import Access, current_access
 from models import Assessment, Assist, ChapterText, DatasetUpdate, Generate, MeasureUpdate, NewDataset, NewMeasure, NewSystem, Revision, RiskChecks, SystemUpdate, TestResults
@@ -245,6 +246,7 @@ async def _evaluator(request: Request) -> Access | None:
         raise HTTPException(503, f"Die Schnittstelle ist nicht eingerichtet (EVALUATION_TOKEN mit mindestens {config.MIN_TOKEN} Zeichen).")
     if not hmac.compare_digest(token.strip().encode(), config.EVALUATION_TOKEN.encode()):
         raise HTTPException(401, "Der Schlüssel stimmt nicht.")
+    trail.identify("Evaluation (Schnittstelle)", "", "PUT /api/interface/evaluation/{system}/tests", trail.INTERFACE)
     return None
 
 

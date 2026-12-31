@@ -26,10 +26,11 @@ import inventory
 import marketing
 import measures
 import model
-import store
 import schema
 import slide
 import sources
+import store
+import trail
 from portal import User, current_user
 
 ADMIN, DEFAULT_ROLE = "admin", "guest"
@@ -39,6 +40,9 @@ WORDS = {"": "kein Zugriff", "read": "lesen", "edit": "bearbeiten", "yes": "erla
 START_EDIT = {"tests": "developer", "hosting": "architect"}      # dazu diese Rolle bei mitgelieferten Feldern
 LIKE = "risk"      # Startrechte neuer Felder: wie bei diesem Feld
 SCOPES = {"all": "alle Anwendungen", "own": "nur zugeordnete"}
+
+
+TRAIL = "admin.trail"
 
 
 def _resources() -> list[dict]:
@@ -63,7 +67,7 @@ def _resources() -> list[dict]:
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
     add("Ansichten", "area.vulns", "Sicherheitslücken", hint="Setzt voraus, dass die Rolle SBOM und Paketgraph sehen darf. Bearbeiten erlaubt, Lücken von Hand zu erfassen und die Listen sofort zu laden.")
     add("Ansichten", "area.report", "Management-Report", "r", hint="Zeigt nur, was die Rolle auch sonst lesen darf.")
-    add("Ansichten", "area.marketing", "Marketing Material (Folie, Bilder, Dateien)", hint="Ein Teil der Folie fehlt, wenn die Rolle die Felder dahinter nicht lesen darf.")
+    add("Ansichten", "area.marketing", "Marketing Material (Folie, Bilder, Dateien)", hint="Lesen erlaubt auch das Herunterladen. Ein Teil der Folie fehlt, wenn die Rolle die Felder dahinter nicht lesen darf.")
     add("Ansichten", "area.history", "Verlauf und wer zuletzt geändert oder geprüft hat", "r")
     for c in schema.CHAPTERS:
         add("Dokumentation", f"chapter.{c['id']}", f"{c['id']} {c['title']}")
@@ -75,6 +79,7 @@ def _resources() -> list[dict]:
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
     add("Verwaltung", "admin.ai", "KI, Textsuche, Graph und Chat einstellen", "yes", hint="Legt auch fest, an welchen Server KIMS Inhalte aus dem Inventar schickt.")
     add("Verwaltung", "admin.catalog", "Risikokatalog sehen, Additional Risks und Schwellen der Risikomatrix pflegen", "yes")
+    add("Verwaltung", TRAIL, "Änderungsprotokoll sehen", "yes", hint="Zeigt alle früheren und neuen Werte, auch aus Feldern, die die Rolle sonst nicht lesen darf. Früheres wiederherstellen kann nur ein Admin.")
     return rows
 
 
@@ -258,9 +263,10 @@ def _load(name: str, role_id: str | None) -> Access:
 
 
 def current_access(request: Request, user: Annotated[User, Depends(current_user)]) -> Access:
-    if config.LOCAL_USER and user.is_admin:
-        return _load(user.name, request.cookies.get(LOCAL_COOKIE) or ADMIN)
-    return _load(user.name, ADMIN if user.is_admin else None)
+    local = request.cookies.get(LOCAL_COOKIE) if config.LOCAL_USER and user.is_admin else None
+    found = _load(user.name, local or (ADMIN if user.is_admin else None))
+    trail.identify(found.name, found.role, f"{request.method} {getattr(request.scope.get('route'), 'path', request.url.path)}")
+    return found
 
 
 def remember(name: str) -> None:

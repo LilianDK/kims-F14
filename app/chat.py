@@ -66,7 +66,7 @@ async def understand(user: access.Access, question: str, earlier: list[Earlier])
     ask = "".join(f"Frühere Frage: {e.question}\nVerstanden als: {e.understood}\n\n" for e in known) + f"Frage: {question}"
     way = (f"Sprachmodell {settings.get('llm_model')}", f"language model {settings.get('llm_model')}")
     for _ in range(settings.get("chat_tries")):
-        answer = await llm.complete(system, ask, settings.get("chat_tokens"))
+        answer = await llm.complete(system, ask, settings.get("chat_length"))
         try:
             query = _read(answer)
             return query, await graph.run(user, query), way, versions
@@ -162,7 +162,7 @@ async def write(user: access.Access, question: str, query: Query) -> dict:
     known, _ = facts(result)
     material = "\n".join(f"[{n}] {' '.join(f.split())}" for n, f in enumerate(known, start=1))
     system, versions = _prompt("chat_answer")
-    sentences = checked(await llm.complete(system, f"Frage: {question or result.understood}\n\nFakten:\n{material}", settings.get("chat_tokens")), known)
+    sentences = checked(await llm.complete(system, f"Frage: {question or result.understood}\n\nFakten:\n{material}", settings.get("chat_length")), known)
     logger.info("Chat: Text %s", "belegt" if sentences else "verworfen")
     chatlog.add(user.name, chatlog.TEXT, query.art, question, _how((f"Sprachmodell {settings.get('llm_model')}, Text {'belegt' if sentences else 'verworfen'}", ""), versions, start), len(sentences))
     return {"sentences": sentences, "refused": not sentences, "facts": known}

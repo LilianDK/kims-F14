@@ -12,6 +12,7 @@ RELATIONS = [
     ("chapter", "system", "n", "1", "dokumentiert", ""),
     ("person", "system", "n", "n", "ist zugeordnet zu", ""),
     ("audit", "system", "n", "1", "protokolliert", ""),
+    ("trail", "system", "n", "1", "hält jede Änderung fest an", ""),
     ("prompt", "criterion", "1", "n", "gibt die Anweisung für", ""),
     ("prompt", "question", "n", "n", "steuert", ""),
     ("setting", "question", "n", "n", "steuert", ""),
@@ -44,7 +45,7 @@ def relations() -> list[dict]:
 
 # Englische Bezeichnungen: Beziehungen, dann je Objekt Titel und Beschreibung
 LABELS = {"ordnet ein": "classifies", "prüft": "checks", "dokumentiert": "documents", "ist zugeordnet zu": "is assigned to", "protokolliert": "records", "gibt die Anweisung für": "gives the instruction for", "gibt Rechte an": "grants rights to",
-          "steuert": "controls", "stellt": "asks", "wird getestet oder trainiert mit": "is tested or trained with", "nutzt": "uses", "ist beschrieben durch": "is described by", "hat Risiko": "has risk", "setzt um": "implements",
+          "hält jede Änderung fest an": "records every change to", "steuert": "controls", "stellt": "asks", "wird getestet oder trainiert mit": "is tested or trained with", "nutzt": "uses", "ist beschrieben durch": "is described by", "hat Risiko": "has risk", "setzt um": "implements",
           "wird vorgestellt durch": "is presented by", "ist gezeigt in": "is shown in", "wird geprüft gegen": "is checked against", "ist bewertet durch": "is rated by", "enthält": "contains", "hat Sicherheitslücke": "has vulnerability",
           "bewertet": "rates", "mindert": "mitigates", "erfüllt": "fulfils", "belegt": "gives evidence for", "ist Ursache von": "is a source of"}
 ENGLISH = {
@@ -54,6 +55,7 @@ ENGLISH = {
     "chapter": ("Documentation chapter", "Every save creates a new version."),
     "person": ("Person", "Comes from the portal. The assignment to applications matters for roles that only see assigned ones."),
     "audit": ("History entry", "Who changed what when. Remains after the application is deleted."),
+    "trail": ("Change log entry", "Every change to every entry as a new version, in the log database. Can only be extended, not changed or deleted."),
     "prompt": ("Prompt", "Instructions for the AI, for checks, for help with filling in and for the chat. Every part has its own versions."),
     "setting": ("Setting", "Your own value for language model, text search, graph, chat or log. Without an entry the default applies. API keys are never stored here."),
     "question": ("Question to the chat", "Log for admins. Entries expire after the set period."),

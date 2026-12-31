@@ -29,10 +29,10 @@ def test_values_apply_at_once_and_can_be_reset(client):
     assert len(ask(client, art="liste")["rows"]) == 12
     body = put(client, chat_rows=10, graph_high="mittel", graph_relations=["mindert", "gehört zu"])
     assert len(ask(client, art="liste")["rows"]) == 10 and settings.get("graph_relations") == ["gehört zu", "mindert"]
-    assert body["revision"] == 1 and "„Zeilen der Tabelle im Chat“: 200 → 10" in str(body["log"])
+    assert body["revision"] == 3 and "„Zeilen der Tabelle im Chat“: 200 → 10" in str(body["log"])
     item = next(i for g in body["groups"] for i in g["items"] if i["key"] == "chat_rows")
     assert item["own"] and item["standard"] == 200
-    assert put(client, chat_rows=None)["revision"] == 2 and settings.get("chat_rows") == 200
+    assert put(client, chat_rows=None)["revision"] == 4 and settings.get("chat_rows") == 200
     assert client.put("/api/settings", json={"revision": 1, "values": {"chat_rows": 20}}).status_code == 409
     with store.reading() as db:
         settings._own = {}
@@ -64,6 +64,16 @@ def test_keys_stay_secret_and_belong_to_one_address(client, monkeypatch):
     assert settings.get("llm_api_key") == "" and "eigengeheim" not in path.read_text()
     put(client, llm_url=None)
     assert settings.get("llm_api_key") == "umgebungsgeheim"
+
+
+def test_restoring_an_address_takes_effect_but_never_moves_a_key(client):
+    put(client, llm_url="http://alt/v1")
+    put(client, llm_url="http://neu/v1", llm_api_key="neuergeheimer")
+    log = client.get("/api/trail").json()
+    assert "neuergeheimer" not in json.dumps(log)
+    first = min((e for e in log["entries"] if e["object"] == "settings" and "alt" in json.dumps(e)), key=lambda e: e["seq"])
+    assert client.post(f"/api/trail/{first['seq']}/restore").status_code == 200
+    assert settings.get("llm_url") == "http://alt/v1" and settings.get("llm_api_key") == ""
 
 
 def test_only_entitled_roles_change_settings_and_only_admins_read_the_log(client, world):  # noqa: F811
@@ -135,6 +145,14 @@ def test_text_matches_bring_their_context_from_the_graph(client):
     assert "KI-Modell gemma4" in ask(client, art="suche", thema="Zwiebelfisch")["rows"][0]["cells"][2]
     put(client, graph_depth=0)
     assert len(ask(client, art="suche", thema="Zwiebelfisch")["columns"]) == 2
+
+
+def test_values_are_readable_in_the_change_log(client):
+    put(client, chat_length=900, llm_model="gemma4-gross")
+    entries = [e for e in client.get("/api/trail").json()["entries"] if e["object"] == "settings"]
+    assert {e["entry"] for e in entries} == {"Höchstlänge einer Antwort in Tokens", "Modell"} and "900" in str(entries) and "gemma4-gross" in str(entries)
+    from trail import SECRET
+    assert {k for k in settings.SPECS if SECRET.search(k)} == set(settings.PAIRS.values())
 
 
 def test_every_setting_and_object_has_an_english_text():

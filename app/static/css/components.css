@@ -104,6 +104,8 @@ tbody tr:last-child td { border-bottom: 0; }
   background: var(--surface); color: var(--text); border: var(--border-width) solid var(--control-line); border-radius: var(--radius-sm);
 }
 .button:hover { border-color: var(--primary); color: var(--link); }
+.button.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: var(--weight-bold); }
+.button.primary:hover { background: var(--primary-hover); color: var(--on-primary); }
 
 /* ---------- Detailseite ---------- */
 .detail-head h1 { margin: var(--space-2) 0; overflow-wrap: anywhere; }
@@ -387,6 +389,18 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .checks label { min-height: 24px; }
 .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
 .inline-form .input { width: 220px; }
+.date-filter { display: inline-flex; align-items: center; gap: var(--space-2); }
+.date-filter .input { width: auto; }
+.trail > li { padding: var(--space-3) 0; }
+.trail table { width: 100%; table-layout: fixed; margin-top: var(--space-2); }
+.trail th, .trail td { position: static; white-space: pre-line; vertical-align: top; padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+.trail th:first-child { width: 22%; }
+.trail tbody th { background: transparent; color: var(--text); font-weight: var(--weight-normal); }
+.trail tbody tr { cursor: default; }
+.trail tbody tr:nth-child(n):nth-child(n):nth-child(n) { --row: var(--surface); }
+.trail td > div { max-height: 14em; overflow: auto; }
+.trail del { text-decoration: none; } .trail ins { text-decoration: none; }
+.trail .assist-bar { margin-top: var(--space-2); }
 @media (max-width: 640px) { .top-actions { flex-wrap: wrap; justify-content: flex-end; } }
 .nav a, .brand-name, .top-actions button, .local-role { white-space: nowrap; }
 @media (min-width: 641px) and (max-width: 1480px) { .topbar { flex-wrap: wrap; height: auto; padding-top: var(--space-2); } .nav { order: 3; width: 100%; margin-left: 0; height: 36px; } .top-actions { margin-left: auto; } }
