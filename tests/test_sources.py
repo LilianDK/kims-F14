@@ -97,4 +97,17 @@ def test_excel(client, ids):
     rows = list(book["Datenkatalog"].iter_rows(values_only=True))
     assert rows[1][0] == "DK-001" and rows[1][1] == "=1+1" and book["Datenkatalog"]["B2"].data_type == "s"
     assert "Betriebsdaten, Testdaten" in rows[1] and rows[1][-1].count("KI-") >= 2
-    assert ("Eintrag im Datenkatalog", "PII enthalten") in [r[1:3] for r in book["Felder"].iter_rows(values_only=True)]
+    assert ("Eintrag im Datenkatalog", "PII enthalten") in [(r[0], r[2]) for r in book["Attribute von KIMS"].iter_rows(values_only=True)]
+
+
+def test_attributes_of_kims_come_from_the_model(client):
+    objects = {o["id"]: o for o in client.get("/api/sources").json()["objects"]}
+    model = {o["id"]: o for o in client.get("/api/model").json()["objects"]}
+    assert {i: [a["id"] for a in o["attributes"]] for i, o in objects.items()} == {i: [a["id"] for a in o["attributes"]] for i, o in model.items()}
+    names = {(i, a["label"]) for i, o in objects.items() for a in o["attributes"] if a["pii"]}
+    assert {("person", "Name"), ("audit", "Von"), ("source", "Verantwortliche Person"), ("system", "Geprüft von und am")} <= names and ("system", "Version") not in names
+    client.post("/api/model/fields", json={"label": "Kostenstelle", "type": "text", "group": "Allgemein"})
+    assert "Kostenstelle" in [a["label"] for o in client.get("/api/sources").json()["objects"] if o["id"] == "system" for a in o["attributes"]]
+    act(client, "auditor")
+    labels = [a["label"] for o in client.get("/api/sources").json()["objects"] if o["id"] == "system" for a in o["attributes"]]
+    assert "Zweck: Ziel" in labels and "Grundlage der Angaben" not in labels and "Kostenstelle" not in labels

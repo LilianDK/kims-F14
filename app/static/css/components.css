@@ -303,8 +303,9 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .relation-count { fill: var(--muted); font: 12px var(--font-sans); }
 .model-table { width: 100%; }
 .model-table tbody tr { cursor: default; }
-.model-table td, .model-table tbody th { white-space: normal; overflow-wrap: anywhere; }
-.model-table tbody th { position: static; background: var(--row); color: var(--text); font-size: inherit; }
+.model-table td, .model-table tbody th { white-space: normal; overflow-wrap: break-word; }
+.model-table td.nowrap { white-space: nowrap; }
+.model-table tbody th { position: static; vertical-align: top; overflow-wrap: break-word; min-width: 130px; background: var(--row); color: var(--text); font-size: inherit; }
 fieldset.field { min-width: 0; margin: 0; padding-left: 0; padding-right: 0; border-width: var(--border-width) 0 0; }
 fieldset.field legend { float: left; width: 100%; padding: 0; font-weight: var(--weight-bold); font-size: var(--text-md); }
 fieldset.field legend + * { clear: both; }
@@ -529,3 +530,5 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .assist-items legend { font-weight: var(--weight-bold); }
 .assist-items label { display: flex; align-items: start; gap: var(--space-2); }
 @media (max-width: 640px) { .fact { grid-template-columns: minmax(0, 1fr); } }
+
+.notes-dialog.wide { width: min(1000px, calc(100vw - 32px)); }

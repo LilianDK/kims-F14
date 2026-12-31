@@ -11,6 +11,12 @@
 - Zu jedem Risiko lassen sich Ursachen angeben: KI-Modelle und Pakete aus der SBOM, Datensätze und Einträge im Datenkatalog
 - Im Datenmodell hat jede Beziehung einen Namen, wo es passt nach der AI Risk Ontology (AIRO)
 
+## 0.13.5
+
+- Der Datenkatalog enthält alle Objekte und Attribute von KIMS selbst, mit ID, Art, erlaubten Werten und einem Vorschlag, wo Namen von Personen stehen. Sie kommen aus dem Datenmodell und ändern sich mit ihm
+- Neues Feld „Attribute“ für eigene Einträge, um die Attribute anderer Anwendungen einzutragen
+- Die Suche im Datenkatalog findet auch Attribute, der Excel-Export hat dafür ein eigenes Blatt
+
 ## 0.13.4
 
 - Hinweis auf jeder Seite, dass KIMS ein Prototyp ist. Abschalten mit `PROTOTYPE_BANNER=false`

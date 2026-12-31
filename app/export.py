@@ -158,7 +158,8 @@ def sources(found: dict, systems: list[dict], user) -> bytes:
     if labels:
         rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
         _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
-    _sheet(wb.create_sheet(), "Felder", _fields(user), {4, 5})
+    rows = [[o["title"], a["id"], a["label"], a["type"], a["meaning"], a["note"], "ja (Vorschlag)" if a["pii"] else ""] for o in found["objects"] for a in o["attributes"]]
+    _sheet(wb.create_sheet(), "Attribute von KIMS", [["Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "PII"], *rows], {5, 6})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
