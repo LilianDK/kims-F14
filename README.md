@@ -1,72 +1,75 @@
 # KIMS-F14
 
-Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
+Inventory and documentation of AI applications for AI governance. The interface is in German, so names of buttons and pages are quoted as shown.
 
-- **Liste:** alle KI-Anwendungen, eine Zeile je Anwendung mit den wichtigsten der 12 Felder des „AI system factsheet“ (Datenmodell im OSF-Wiki (Projekt jrxyn)), mit Suche, Filter und Excel-Export. Leere Felder erscheinen als „offen“.
-- **Statistik:** Anzahl der KI-Anwendungen je Risikostufe über der Liste. Nicht eingestufte zählen als „offen“. Die Zählweise ist wählbar: alle Anwendungen, KI-Systeme nach KI-Verordnung oder KI-Systeme nach ISO/IEC 22989. Weitere stehen in `COUNTINGS` in `app/schema.py`.
-- **docsi:** Je Anwendung lässt sich die Adresse ihres Buchs in docsi eintragen, die Liste zeigt dann den Link. docsi öffnet immer das zuletzt gewählte Projekt, ein Link in ein anderes Projekt führt deshalb erst nach dessen Auswahl ans Ziel.
-- **KI-System oder nicht:** Beides wird getrennt mit Begründung festgehalten. Der Bereichsausschluss nach Art. 2 KI-Verordnung ist ein eigenes Feld mit Auswahl (zum Beispiel Militär, Forschung, quelloffene Lizenz). Ist eine Anwendung kein KI-System nach Art. 3 Nr. 1 oder ausgeschlossen, entfällt die Risikostufe. Nach ISO/IEC 22989 ist „ja“ vorbelegt und änderbar.
-- **Datensätze:** Jeder Datensatz hat ein Datenprofil mit 18 Attributen (`PROFILE` in `app/datasets.py`), dazu Version und Ablageort. Jedes KI-System braucht mindestens einen Testdatensatz. Zu jedem Testdatensatz können ein Validierungs- und ein Trainingsdatensatz gehören. Gespeichert werden Angaben und Ablageort, nicht die Daten.
-- **Datenkatalog:** Alle Daten über alle KI-Anwendungen (`app/sources.py`), dazu die Objekte und Attribute von KIMS aus dem Datenmodell (`model.catalogue`). Ein Eintrag gehört zu beliebig vielen Anwendungen. Felder kommen aus dem Datenmodell und lassen sich in der Verwaltung ergänzen. Abteilung und Sicherheitsklasse nutzen dieselben Werte wie das Factsheet. Woher ein Attribut kommt und ob es fachlich oder technisch ist, steht in `app/lineage.py`.
-- **Vorgaben:** Stand je Anforderung aus Grundschutz++ und ISO/IEC 27001:2022 (`app/standards.py`). Grundschutz++ kommt vom [BSI](https://github.com/BSI-Bund/Stand-der-Technik-Bibliothek), Lizenz [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), und wird beim Betrieb geladen, dieses Repository enthält den Text nicht. Zur ISO-Norm stehen hier nur Nummern und eigene Beschreibungen.
-- **SBOM und Pakete:** Je Anwendung lassen sich SBOMs als CycloneDX oder SPDX hochladen. Die Ansicht „Pakete“ zeigt als Graph oder Tabelle zu jedem Bestandteil, wie viele und welche KI-Anwendungen ihn in welcher Version enthalten, auch gemeinsame Modelle und Basis-Images. Darüber stehen Anwendungsgruppen und Abteilungen, so ist zu sehen, wen ein Paket betrifft.
-- **Sicherheitslücken:** Einmal am Tag lädt KIMS die Listen von [OSV.dev](https://google.github.io/osv.dev/data), der [NVD](https://nvd.nist.gov/vuln/data-feeds) und der [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) und gleicht sie mit den SBOMs ab, dazu kommen die Hinweise von [CERT-Bund](https://wid.cert-bund.de) (`app/vulns.py`, `app/vulnfeeds.py`). Geladen werden ganze Listen, Paketnamen gehen nie nach außen. Fehlalarme lassen sich mit Begründung als „nicht betroffen“ kennzeichnen, je Paketversion und Anwendung. Verglichen wird die Version aus der SBOM, ob der betroffene Teil genutzt wird, zeigt das nicht. Nicht prüfbar sind Anwendungen ohne SBOM, Laufzeiten ohne genaue Version (etwa `python:3.12`) und Pakete von Wolfi, deren Daten nicht frei nutzbar sind. KIMS nutzt Daten der NVD, ist aber nicht von ihr geprüft oder empfohlen.
-- **KI-System nach KI-Verordnung:** Das Ergebnis ergibt sich aus den Merkmalen nach Art. 3 Nr. 1, geprüft wird in der Tabelle in Kapitel A1. Sechs sind Pflicht, die Anpassungsfähigkeit ist es nicht. Jedes Merkmal hat einen eigenen Prompt (`app/criteria.py`, `app/prompts.py`) und geht einzeln an das Sprachmodell. Alle sechs erfüllt heißt KI-System, eines nicht erfüllt heißt kein KI-System, sonst offen.
-  Per Knopfdruck entwirft ein On-Prem-LLM Ergebnis und Begründung, Eingabe sind nur die drei Zweckfelder. Unter jedem Feld steht „KI-generiert“ oder nach einer Änderung oder Bestätigung „Human Control“. Den Prompt sehen und ändern Admins unter „Verwaltung“.
-- **KI-Hilfe beim Ausfüllen (`app/assist.py`):** Texte für die Zweckfelder aus Stichpunkten, Vorschläge für Risikostufe und Fehlanwendungen. Ein Vorschlag wird erst nach „Übernehmen“ und „Speichern“ Teil des Factsheets. Ob er unverändert ist, stellt der Server fest.
-- **Risiken:** Katalog in drei Gruppen. „Macro Risks“ sind 21 Risiken in 6 Kategorien nach der Risikoliste im OSF-Projekt jrxyn (`app/risks.py`), die deutschen Texte sind ein eigener, ungeprüfter Vorschlag. „MITRE Risks“ ist noch leer. „Additional Risks“ pflegt man in der Verwaltung. Schon eingetragene lassen sich nur stilllegen.
-- **Risikomatrix:** Je Anwendung wird eingetragen, welche Risiken zutreffen, dazu Wahrscheinlichkeit und Auswirkung (1 bis 5), Begründung, Ursachen und beide Werte nach den Maßnahmen. Der Wert ist Wahrscheinlichkeit mal Auswirkung. Die Schwellen 5, 10 und 15 für Mittel, Hoch und Sehr hoch sind ein Vorschlag und in der Verwaltung änderbar. Der Management-Report zeigt alle Anwendungen in einer Matrix. Die Stufe ist unabhängig von der Risikostufe nach KI-Verordnung.
-- **Maßnahmen:** Eigene Einträge je Anwendung mit Verantwortlichen, Termin und Stand (`app/measures.py`). Eine Maßnahme kann gegen mehrere Risiken wirken und Vorgaben erfüllen.
-- **Chat:** Fragen zum Inventar in normaler Sprache, Antworten mit Belegen, siehe unten.
-- **Management-Report:** Bewertung der Vertrauenswürdigkeit nach [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO-Modell: 5 Werte, 15 Kriterien, 53 Indikatoren), dazu Einstufung und Handlungsbedarf. Er wird immer live aus der Liste berechnet. Bewertet wird auf der Seite der Anwendung, solange Indikatoren fehlen, steht im Report „nicht bewertet“. Die Kurztexte sind eigene Formulierungen, was die Stufen verlangen, steht in der Spezifikation.
-- **Dokumentation:** 13 Kapitel je Anwendung, jedes Speichern ergibt eine neue Version. Export als Markdown.
-- **PDF-Auszug:** Factsheet, Tests, Tatbestände, Datensätze, Risikomatrix und Sicherheitslücken einer Anwendung in einer Datei (`app/pdf.py`), nur mit dem Exportrecht. Schrift: DejaVu Sans, Lizenz in `app/fonts/LICENSE.txt`.
-- **Marketing Material:** Folie mit Situation, Complication und Solution aus dem Factsheet (`app/slide.py`), als ODP und PDF (`app/slidefile.py`), dazu Bilder, Dateien und Links (`app/materials.py`). Mitgelieferte Bilder zeigen erfundene Beispieldaten und liegen in `app/seed/marketing/`.
-- **Datenmodell:** Alle Objekte und Beziehungen stehen in der Verwaltung als Bild und Tabelle. Dort legen Admins neue Felder an und pflegen Auswahlwerte wie Abteilungskürzel. Felder und Werte in Gebrauch lassen sich nur stilllegen, nicht löschen. Jedes Feld hat eine eindeutige ID wie F-001. Die mitgelieferten stehen in `app/seed/field_ids.json`, eigene Felder zählen ab F-500 weiter.
-- **Entwurf und geprüft:** Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung macht es wieder zum Entwurf. Der Verlauf zeigt, wer was geändert hat.
+- **List:** all AI applications, one line each, with the most important of the 12 fields of the "AI system factsheet" (data model from the OSF wiki, project jrxyn), with search, filters and Excel export. Empty fields appear as "offen" (open).
+- **Statistics:** number of AI applications per risk level above the list. Unclassified ones count as open. You choose what is counted: all applications, AI systems under the EU AI Act, or AI systems under ISO/IEC 22989. Further ways are listed in `COUNTINGS` in `app/schema.py`.
+- **docsi:** each application can hold the address of its book in docsi, and the list then shows the link. docsi always opens the project chosen last, so a link into another project only works after that project has been selected.
+- **AI system or not:** both definitions are recorded separately, with reasons. The exclusion from scope under Article 2 of the AI Act is a field of its own (for example military, research, open-source licence). If an application is not an AI system under Article 3(1), or is excluded, it has no risk level. For ISO/IEC 22989 "yes" is preset and can be changed.
+- **Data sets:** each data set has a data profile with 18 attributes (`PROFILE` in `app/datasets.py`), a version and a storage location. Every AI system needs at least one test data set. A validation and a training data set can belong to each test data set. KIMS stores descriptions and the location, not the data.
+- **Data catalogue:** all data across all AI applications (`app/sources.py`), plus the objects and attributes of KIMS itself from the data model (`model.catalogue`). An entry can belong to any number of applications. Its fields come from the data model and can be extended under administration. Department and security class use the same values as the factsheet. `app/lineage.py` defines where an attribute comes from and whether it is a business or a technical one.
+- **Requirements:** state per requirement of Grundschutz++ and ISO/IEC 27001:2022 (`app/standards.py`). Grundschutz++ comes from the [BSI](https://github.com/BSI-Bund/Stand-der-Technik-Bibliothek), licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and is loaded at run time, its text is not in this repository. For the ISO standard there are only numbers and our own descriptions.
+- **SBOM and packages:** upload SBOMs per application as CycloneDX or SPDX. The packages page shows, as a graph or table, how many and which AI applications contain a component in which version, including shared models and base images. Application groups and departments are shown above, so you can see who is affected by a package.
+- **Vulnerabilities:** once a day KIMS downloads the lists of [OSV.dev](https://google.github.io/osv.dev/data), the [NVD](https://nvd.nist.gov/vuln/data-feeds) and [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and compares them with the SBOMs, together with the advisories of [CERT-Bund](https://wid.cert-bund.de) (`app/vulns.py`, `app/vulnfeeds.py`). It downloads whole lists, package names never leave KIMS. False positives can be marked as "not affected" with a reason, per package version and application. KIMS compares the version in the SBOM. Whether the affected part is actually used is not visible from that. It cannot check applications without an SBOM, runtimes without an exact version (such as `python:3.12`) and Wolfi packages, whose data is not freely usable. KIMS uses data from the NVD but is not endorsed or certified by the NVD.
+- **AI system under the AI Act:** the result follows from the elements of Article 3(1), checked in the table in chapter A1. Six are mandatory, adaptiveness is not. Each element has its own prompt (`app/criteria.py`, `app/prompts.py`) and is sent to the language model separately. All six met means AI system, one not met means no AI system, otherwise the result is open.
+  On request, an on-premises LLM drafts result and reason, using only the three purpose fields as input. Below each field it says "KI-generiert" (AI-generated), or "Human Control" once someone has changed or confirmed it. Administrators see and change the prompts under administration.
+- **AI help for filling in (`app/assist.py`):** texts for the purpose fields from keywords, suggestions for the risk level and misuse. A suggestion only becomes part of the factsheet after "Übernehmen" (accept) and "Speichern" (save). The server determines whether it was changed.
+- **Risks:** catalogue in three groups. "Macro Risks" are 21 risks in 6 categories based on the risk list in the OSF project jrxyn (`app/risks.py`), the German texts are our own, unverified proposal. "MITRE Risks" is still empty. "Additional Risks" are maintained under administration. Risks in use can only be retired, not deleted.
+- **Risk matrix:** for each application you record which risks apply, with likelihood and impact (1 to 5), reason, causes and both values after the measures. The score is likelihood times impact. The thresholds 5, 10 and 15 for medium, high and very high are a proposal and can be changed under administration. The management report shows all applications in one matrix. This level is independent of the risk level under the AI Act.
+- **Measures:** separate entries per application with a responsible person, due date and state (`app/measures.py`). A measure can act against several risks and fulfil requirements.
+- **Chat:** questions about the inventory in plain language, answers with evidence, see below.
+- **Management report:** trustworthiness assessment following [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO model: 5 values, 15 criteria, 53 indicators), plus classification and need for action. It is always calculated live from the list. The assessment is entered on the page of the application. As long as indicators are missing, the report says "nicht bewertet" (not assessed). The short texts are our own wording, the specification defines what the levels require.
+- **Documentation:** 13 chapters per application, every save creates a new version. Export as Markdown.
+- **PDF extract:** factsheet, tests, elements of the definition, data sets, risk matrix and vulnerabilities of an application in one file (`app/pdf.py`), only with the export right. Font: DejaVu Sans, licence in `app/fonts/LICENSE.txt`.
+- **Marketing material:** a slide with situation, complication and solution from the factsheet (`app/slide.py`), as ODP and PDF (`app/slidefile.py`), plus images, files and links (`app/materials.py`). The images delivered with KIMS show invented sample data and are in `app/seed/marketing/`.
+- **Data model:** administration shows all objects and relations as a picture and a table. Administrators add fields there and maintain choices such as department codes. Fields and values in use can only be retired, not deleted. Every field has a unique ID such as F-001. The delivered ones are in `app/seed/field_ids.json`, your own fields start at F-500.
+- **Draft and reviewed:** a factsheet is a draft until someone marks it as reviewed. Every change turns it back into a draft. The history shows who changed what.
+- **Exports and migration:** everything KIMS stores can be exported in open formats, see below.
 
-Die KI entwirft die Begründungen zu Art. 3 Nr. 1 und formuliert die Antworten im Chat. Alles andere folgt festen Regeln. Risikostufen sind eine Orientierung und keine Rechtsberatung.
+AI drafts the reasons for Article 3(1) and other suggestions, and words the answers in the chat. Everything else follows fixed rules. Risk levels are for orientation and are not legal advice.
 
-## Vorbelegte Anwendungen
+## Applications delivered with KIMS
 
-Beim ersten Start legt die App zwölf Anwendungen aus `app/seed/systems.json` an: docsi, emunutes, probe, spotter, leaper, bloodhound, hornet, firefly, quackflow, KIMS selbst und als Beispiele für eingekaufte Systeme Microsoft Copilot Studio und Microsoft Copilot Chat (aus öffentlichen Angaben von Microsoft). Die übrigen Angaben stammen aus den Repositories (Stand 30.12.2026). Risikostufe, Sicherheitsbauteil, Fehlanwendung und die Prüfung nach Art. 3 Nr. 1 sind Vorschläge (von Claude, deshalb als KI-generiert gekennzeichnet) und von niemandem geprüft. Jeder Eintrag wird nur einmal angelegt, gelöschte kommen nicht zurück.
+On first start, the app creates twelve applications from `app/seed/systems.json`: docsi, emunutes, probe, spotter, leaper, bloodhound, hornet, firefly, quackflow, KIMS itself and, as examples of purchased systems, Microsoft Copilot Studio and Microsoft Copilot Chat (from public information by Microsoft). The other details come from the repositories (as of 30 December 2026). Risk level, safety component, misuse and the check against Article 3(1) are suggestions (by Claude, and therefore marked as AI-generated) that nobody has verified. Each entry is created only once, deleted ones do not come back.
 
-Die SBOMs dazu liegen in `app/seed/sboms`, erzeugt mit `tools/seed_sboms.py`. Acht Repositories legen eigene ab. Für leaper und hornet sind die Python-Pakete aus `requirements.txt` aufgelöst, das kann vom laufenden Image abweichen. Modelle und Basis-Image sind aus Dockerfile, README und Helm-Werten ergänzt.
+Their SBOMs are in `app/seed/sboms`, created with `tools/seed_sboms.py`. Eight repositories provide their own. For leaper and hornet, the Python packages were resolved from `requirements.txt`, which can differ from the running image. Models and base image were added from Dockerfile, README and Helm values.
 
-## Auf dem eigenen Rechner starten
+## Running it on your own computer
 
 ```bash
-docker login dhi.io        # einmalig, für die gehärteten Basis-Images
-cp .env.example .env       # zum Ausprobieren ohne Portal: LOCAL_USER=lokal eintragen
+docker login dhi.io        # once, for the hardened base images
+cp .env.example .env       # to try it without the portal: set LOCAL_USER=lokal
 docker compose up -d --build
 ```
 
-Danach http://localhost:8780 öffnen. Unter Windows ohne Docker reicht ein Doppelklick auf `start-windows.bat` (braucht Python ab 3.12, installiert nur in den Ordner). Sonst mit Python 3.12:
+Then open http://localhost:8780. On Windows without Docker, double-click `start-windows.bat` (needs Python 3.12 or newer, installs only into this folder). Otherwise with Python 3.12:
 
 ```bash
 cd app && pip install -r requirements.txt
 LOCAL_USER=lokal uvicorn main:app --port 8780
 ```
 
-## Anmeldung
+## Sign-in
 
-Die Anmeldung kommt aus [app-portal](https://github.com/LilianDK/app-portal). Portal und KIMS müssen dafür auf derselben Domain liegen, sonst kommt das Cookie nicht an.
+Sign-in comes from [app-portal](https://github.com/LilianDK/app-portal). The portal and KIMS must be on the same domain, otherwise the cookie does not arrive.
 
-## Rollen und Rechte
+## Roles and rights
 
-Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in KIMS unter „Verwaltung“ fest: je Rolle ein Recht für jedes Feld, jede Ansicht, jedes Kapitel und jede Aktion. Eine Person hat genau eine Rolle.
+The portal only knows "admin" and "user". An administrator defines everything else in KIMS under "Verwaltung" (administration): for each role, a right for every field, view, chapter and action. A person has exactly one role.
 
-| Startrolle | Sieht | Darf |
+| Initial role | Sees | May |
 |---|---|---|
-| Admin | alles | alles, Export erst nach Freigabe in der Verwaltung |
-| Business Owner | nur zugeordnete Anwendungen, ohne SBOM | Zweck, Einordnung, Risiken und Bewertung bearbeiten, neue Anwendung anlegen |
-| Architect | alle Anwendungen | Version, docsi, SBOM und Lösungsdesign bearbeiten, exportieren |
-| Developer | nur zugeordnete Anwendungen | Technik, Datensätze, SBOM und Evaluation bearbeiten, exportieren, als einzige Rolle die späteren Schnittstellen nutzen |
-| Risk Manager | alle Anwendungen | Einordnung und Risiken bearbeiten, exportieren, Risikokatalog, Chat |
-| Auditor | Metadaten aller Anwendungen, ohne Ablageorte, SBOM und technische Kapitel | als geprüft kennzeichnen |
-| just another dude | Name, Herkunft, Version, Anwendungsbereich, Ziel | nur lesen |
+| Admin | everything | everything, export only after enabling it under administration |
+| Business Owner | assigned applications only, without SBOM | edit purpose, classification, risks and assessment, create applications |
+| Architect | all applications | edit version, docsi, SBOM and solution design, export |
+| Developer | assigned applications only | edit technology, data sets, SBOM and evaluation, export, the only role to use the future interfaces |
+| Risk Manager | all applications | edit classification and risks, export, risk catalogue, chat |
+| Auditor | metadata of all applications, without storage locations, SBOM and technical chapters | mark as reviewed |
+| just another dude | name, origin, version, area of use, goal | read only |
 
-Wer sich zum ersten Mal anmeldet, ist „just another dude“. Der Server prüft jede Anfrage (`app/access.py`), die Oberfläche blendet nur aus. Neue Ansichten sind gesperrt, bis ein Admin sie freigibt. Die Rechte an neuen Feldern wählt der Admin beim Anlegen. Drucken über den Browser lässt sich technisch nicht verhindern. Mit `LOCAL_USER` erscheint oben „Ansicht als“, um Rollen auszuprobieren.
+Whoever signs in for the first time is "just another dude". The server checks every request (`app/access.py`), the interface only hides things. New views are closed until an administrator opens them. The administrator chooses the rights for new fields when creating them. Printing from the browser cannot be prevented technically. With `LOCAL_USER`, "Ansicht als" (view as) appears at the top to try out roles.
+
+The current state can be downloaded as a PDF under "Rollen und Rechte": overview, matrix, date and version. Names of people are included only on request.
 
 ## Change log and versions
 
@@ -80,97 +83,109 @@ Every change to every record becomes a new version: who, when, role, source (hum
 - **Secrets:** values of fields named like a key, password or token are never written to the log.
 - **Personal data:** names and earlier texts stay in the log even after a record is deleted. A complete log and a duty to erase personal data can conflict. Clarify retention with your data protection officer before productive use.
 
-## Testergebnisse aus der Evaluation
+## Exports and migration
 
-Ein Programm wie MLflow oder eine CI-Pipeline meldet je Anwendung, wann eine Teststufe zuletzt lief und was herauskam:
+| Export | Where | Right |
+|---|---|---|
+| Data catalogue as YAML: attributes with stable IDs, meaning, allowed values, lineage, relations, plus entries and data sets | Datenkatalog, "YAML exportieren" | export, only what the role may read |
+| Data catalogue as data contracts ([ODCS](https://bitol-io.github.io/open-data-contract-standard/) 3.1.0), for example for DataHub | Datenkatalog, "Datenverträge (ODCS)" | export, only what the role may read |
+| Everything, or one application: records as YAML, original files, change log, manifest with checksums | Verwaltung, "Gesamtexport" | administrator with export right |
+
+The **[migration guide](app/docs/migration.md)** describes how to get the data out, how the format is built and how to map it to another application with the [mapping sheet](app/docs/kims-datenkatalog-mapping-vorlage.ods). A [German version](app/docs/migration.de.md) is available too, and both can be downloaded as PDF in the app. The code is in `app/package.py`. New tables are included automatically, exceptions and their reasons are in `LEFT_OUT`.
+
+KIMS cannot read such a package back in. The format would allow it.
+
+## Test results from the evaluation
+
+A program such as MLflow or a CI pipeline reports, per application, when a test level last ran and with what result:
 
 ```bash
 curl -X PUT https://…/api/interface/evaluation/KI-002/tests \
   -H "Authorization: Bearer $EVALUATION_TOKEN" -H "Content-Type: application/json" \
-  -d '{"tests": [{"test": "Integrationstest", "state": "bestanden", "date": "2026-12-30", "result": "Alle 42 Fälle liefen durch. Die Antwortzeit lag unter 2 Sekunden."}]}'
+  -d '{"tests": [{"test": "Integrationstest", "state": "bestanden", "date": "2026-12-30", "result": "All 42 cases passed. Response time stayed below 2 seconds."}]}'
 ```
 
-Statt der Nr. geht auch der Name. `test` ist eine Teststufe aus dem Datenmodell, `state` ist geplant, bestanden, nicht bestanden oder nicht relevant, `result` hat höchstens 600 Zeichen. Je Teststufe zählt das neueste Datum. Das Factsheet zeigt „über die Schnittstelle“ oder „von Hand“, der Verlauf hält jede Übergabe fest. Ändert sich der Stand eines Tests, wird ein geprüftes Factsheet wieder zum Entwurf.
+The name works instead of the number too. `test` is a test level from the data model, `state` is `geplant` (planned), `bestanden` (passed), `nicht bestanden` (failed) or `nicht relevant` (not relevant), `result` has at most 600 characters. The latest date counts per test level. The factsheet shows whether a result came through the interface or by hand, and the history records every submission. If the state of a test changes, a reviewed factsheet becomes a draft again.
 
-`EVALUATION_TOKEN` (im Cluster im Secret `kims-f14-secrets`) braucht mindestens 32 Zeichen. Ohne ihn können nur angemeldete Personen mit dem Recht „Evaluation“ Ergebnisse übergeben.
+`EVALUATION_TOKEN` (in the cluster in the secret `kims-f14-secrets`) needs at least 32 characters. Without it, only signed-in people with the right "Evaluation" can submit results.
 
-## Vorgabenkatalog
+## Requirements catalogue
 
-| Variable | Helm-Wert | Bedeutung |
+| Variable | Helm value | Meaning |
 |---|---|---|
-| `STANDARDS_UPDATE` | `standards.update` | `false` lädt nichts aus dem Internet |
-| `STANDARDS_GSPP_URL`, `STANDARDS_LINKS_URL` | `standards.gsppUrl`, `.linksUrl` | Grundschutz++ und die Zuordnung zu ISO 27001 beim BSI, zum Beispiel ein interner Spiegel |
+| `STANDARDS_UPDATE` | `standards.update` | `false` loads nothing from the internet |
+| `STANDARDS_GSPP_URL`, `STANDARDS_LINKS_URL` | `standards.gsppUrl`, `.linksUrl` | Grundschutz++ and its mapping to ISO 27001 at the BSI, for example an internal mirror |
 
-## Schwachstellenlisten
+## Vulnerability lists
 
-| Variable | Helm-Wert | Bedeutung |
+| Variable | Helm value | Meaning |
 |---|---|---|
-| `VULN_UPDATE` | `vulnerabilities.update` | `false` lädt nichts aus dem Internet |
-| `VULN_OSV_URL`, `VULN_NVD_URL`, `VULN_KEV_URL`, `VULN_CERT_URL` | `vulnerabilities.osvUrl`, `.nvdUrl`, `.kevUrl`, `.certUrl` | Adressen der Listen, zum Beispiel ein interner Spiegel |
+| `VULN_UPDATE` | `vulnerabilities.update` | `false` loads nothing from the internet |
+| `VULN_OSV_URL`, `VULN_NVD_URL`, `VULN_KEV_URL`, `VULN_CERT_URL` | `vulnerabilities.osvUrl`, `.nvdUrl`, `.kevUrl`, `.certUrl` | addresses of the lists, for example an internal mirror |
 
-Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB, danach nur die Änderungen. Einmal im Monat werden alle Listen neu geladen. Der Datenordner braucht dafür kurz 1 GB frei. Hinter einem Proxy zählt `HTTPS_PROXY`.
+The first download takes a few minutes and transfers up to 2 GB, depending on the SBOMs, after that only changes. Once a month all lists are loaded again. The data folder needs 1 GB of free space for a short time. Behind a proxy, set `HTTPS_PROXY`.
 
-## Sprachmodell
+## Language model
 
-| Variable | Helm-Wert | Bedeutung |
+| Variable | Helm value | Meaning |
 |---|---|---|
-| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt, und es gibt keinen Chat |
-| `LLM_MODEL` | `llm.model` | Modellname, Vorgabe `gemma4` |
-| `LLM_API_KEY` | Secret `kims-f14-secrets` | nur, wenn der Server einen Schlüssel verlangt |
-| `EVALUATION_TOKEN` | Secret `kims-f14-secrets` | Schlüssel für die Testergebnisse der Evaluation, siehe unten |
-| `LLM_TIMEOUT` | `llm.timeout` | Wartezeit in Sekunden. Gateways davor müssen genauso lange warten |
-| `LLM_JSON_MODE` | `llm.jsonMode` | `false`, wenn der Server `response_format` nicht kennt |
-| `LLM_CA_FILE` | `llm.caConfigMap` | Zertifikat der internen Zertifizierungsstelle, im Cluster eine ConfigMap mit `ca.crt`. Die Prüfung lässt sich nicht abschalten |
+| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-compatible server, ending in `/v1`. Empty: the buttons for generating are disabled and there is no chat |
+| `LLM_MODEL` | `llm.model` | model name, default `gemma4` |
+| `LLM_API_KEY` | secret `kims-f14-secrets` | only if the server requires a key |
+| `EVALUATION_TOKEN` | secret `kims-f14-secrets` | key for test results from the evaluation, see above |
+| `LLM_TIMEOUT` | `llm.timeout` | time limit in seconds. Gateways in front must wait just as long |
+| `LLM_JSON_MODE` | `llm.jsonMode` | `false` if the server does not support `response_format` |
+| `LLM_CA_FILE` | `llm.caConfigMap` | certificate of the internal certificate authority, in the cluster a ConfigMap with `ca.crt`. Verification cannot be switched off |
 
-Hinweis auf den Prototyp oben auf jeder Seite: `PROTOTYPE_BANNER`, im Chart `prototypeBanner`. `false` schaltet ihn ab.
+Prototype notice at the top of every page: `PROTOTYPE_BANNER`, in the chart `prototypeBanner`. `false` turns it off.
 
-Secret anlegen: `kubectl create secret generic kims-f14-secrets -n kims-f14 --from-literal=LLM_API_KEY=…`
+Create the secret: `kubectl create secret generic kims-f14-secrets -n kims-f14 --from-literal=LLM_API_KEY=…`
 
 ## Chat
 
-In der Liste der KI-Anwendungen stellt die Eingabetaste im Suchfeld eine Frage. So entsteht die Antwort:
+In the list of AI applications, pressing Enter in the search field asks a question. The answer is created like this:
 
-1. Das Sprachmodell übersetzt die Frage in eine Abfrage aus einem festen Katalog (`app/graph.py`). Es sieht dafür die Frage und die Namen der Felder, die die Person lesen darf. SQL schreibt es nie.
-2. KIMS führt die Abfrage mit den Rechten der Person aus. Tabelle, Zahlen und Quellen stehen damit fest.
-3. Das Sprachmodell formuliert daraus einen Text. Fehlt zu einem Satz der Beleg oder steht eine Zahl darin, die im Beleg nicht vorkommt, zeigt KIMS nur die Tabelle. Ob ein Satz den Beleg richtig wiedergibt, prüft KIMS nicht.
+1. The language model translates the question into a query from a fixed catalogue (`app/graph.py`). For this it sees the question and the names of the fields the person may read. It never writes SQL.
+2. KIMS runs the query with the rights of the person. This settles the table, numbers and sources.
+3. The language model turns this into a text. If a sentence has no evidence, or contains a number that is not in the evidence, KIMS shows only the table. KIMS does not check whether a sentence reflects its evidence correctly.
 
-Gespräche werden nicht gespeichert, im Log stehen nur Art der Abfrage und Dauer. Das Recht „Fragen an den Chat stellen“ haben am Anfang Admin und Risk Manager. Der Katalog kennt: Auswirkung, Zählen und Filtern (auch eigene Felder), Steckbrief, Risiken, Maßnahmen, Sicherheitslücken, gemeinsame Ursachen, fehlende Angaben und Textsuche.
+Conversations are not stored, the log only holds the kind of query and its duration. At the start, Admin and Risk Manager have the right to ask questions. The catalogue covers: impact, counting and filtering (including your own fields), profile, risks, measures, vulnerabilities, common causes, missing details and text search.
 
-Die Textsuche sucht nach Wörtern. Mit `EMBED_BASE_URL` (OpenAI-kompatibel, `/embeddings`) sucht sie auch nach der Bedeutung, mit `RERANK_BASE_URL` (`/rerank` wie bei vLLM) sortiert ein weiteres Modell die Treffer. Im Cluster stehen beide unter `search` in den Values, Schlüssel als `EMBED_API_KEY` und `RERANK_API_KEY` im Secret.
+The text search looks for words. With `EMBED_BASE_URL` (OpenAI-compatible, `/embeddings`) it also searches by meaning, and with `RERANK_BASE_URL` (`/rerank` as in vLLM) another model sorts the hits. In the cluster both are under `search` in the values, keys as `EMBED_API_KEY` and `RERANK_API_KEY` in the secret.
 
-## In den Cluster bringen
+## Deploying to the cluster
 
-1. Auf Docker Hub das Repository `kims-f14` als **privat** anlegen.
-2. In GitHub unter Settings > Secrets and variables > Actions das Secret `DOCKERHUB_TOKEN` und die Variable `PUBLISH_IMAGE` = `true` anlegen. Ab dem nächsten Push auf `main` baut der Workflow das Image und trägt den Tag in `charts/kims-f14/values-prod.yaml` ein.
-3. Zugang zum privaten Image im Cluster anlegen und in `values-prod.yaml` `imagePullSecrets: [{name: dockerhub}]` eintragen:
+1. Create the repository `kims-f14` on Docker Hub as **private**.
+2. In GitHub under Settings > Secrets and variables > Actions, create the secret `DOCKERHUB_TOKEN` and the variable `PUBLISH_IMAGE` = `true`. From the next push to `main`, the workflow builds the image and writes the tag to `charts/kims-f14/values-prod.yaml`.
+3. Create access to the private image in the cluster and set `imagePullSecrets: [{name: dockerhub}]` in `values-prod.yaml`:
    `kubectl create secret docker-registry dockerhub -n kims-f14 --docker-username=… --docker-password=…`
-4. In Argo CD das private GitHub-Repository mit einem Lesezugang hinterlegen und die Anwendung wie in `argocd/application.yaml` anlegen.
-5. Die HTTPRoute der Plattform auf den Service `kims-f14` (Port 80) zeigen lassen.
+4. In Argo CD, create the application as in `argocd/application.yaml`.
+5. Point the HTTPRoute of the platform to the service `kims-f14` (port 80).
 
-Es läuft genau ein Pod, weil die Daten in einer SQLite-Datei auf dem PVC liegen. Für das PVC ist eine Datensicherung nötig.
+There is exactly one pod, because the data is in SQLite files on the PVC. The PVC needs a backup.
 
-## Geplante Schnittstellen
+## Planned interfaces
 
-Noch nicht gebaut, voraussichtlich kommen diese Systeme dazu:
+Not built yet, these systems will probably follow:
 
-1. **Evaluierung der KI-Systeme mit [MLflow](https://mlflow.org).** KIMS verlinkt je KI-System auf die Evaluierung in MLflow und zeigt die wichtigsten Ergebnisse. Berührt die Kapitel E (Evaluation) und Z (Performance).
-2. **Evaluierung und Speicherung der Trainings-, Validierungs- und Testdaten.** Vom ersten System getrennt, Werkzeug noch offen. Von dort kommen später die Metadaten der Datensätze, mit den 18 Attributen des Datenprofils. Die Daten selbst liegen voraussichtlich auf einem S3-Speicher, KIMS speichert nur den Verweis (`s3://bucket/pfad`) und nimmt keine Zugangsdaten an. Bis dahin wird das Datenprofil in KIMS von Hand gepflegt. Berührt die Datensätze und die Kapitel B1 und B2.
-3. **Risikoanalyse der SBOMs mit [OWASP Dependency-Track](https://dependencytrack.org/).** Dependency-Track prüft die Pakete laufend auf Schwachstellen, KIMS zeigt das Ergebnis je Paket und KI-Anwendung. Dependency-Track liest CycloneDX, spotter-ARC legt seine SBOMs bisher als SPDX ab. KIMS speichert nur Art, Name, Version und Lizenz, die vollständige SBOM geht deshalb direkt aus dem jeweiligen Repository an Dependency-Track.
+1. **Evaluation of the AI systems with [MLflow](https://mlflow.org).** KIMS links to the evaluation in MLflow per AI system and shows the main results. Affects the chapters E (evaluation) and Z (performance).
+2. **Evaluation and storage of training, validation and test data.** Separate from the first system, tool still open. The metadata of the data sets will come from there later, with the 18 attributes of the data profile. The data itself will probably be on S3 storage. KIMS stores only the reference (`s3://bucket/path`) and accepts no credentials. Until then, the data profile is maintained by hand in KIMS. Affects the data sets and the chapters B1 and B2.
+3. **Risk analysis of the SBOMs with [OWASP Dependency-Track](https://dependencytrack.org/).** Dependency-Track checks the packages continuously for vulnerabilities, KIMS shows the result per package and AI application. Dependency-Track reads CycloneDX, while spotter-ARC currently provides its SBOMs as SPDX. The complete SBOM should go directly from the repository to Dependency-Track.
 
-Andere Systeme können sich auf die Kennungen verlassen: `id` von KI-Anwendung und Datensatz ändert sich nie und wird nicht neu vergeben, `KI-001` und `DS-001` ebenso. Für die Version gibt es bei beiden ein eigenes Feld. Offen sind Anmeldung zwischen den Systemen und Richtung des Austauschs, heute verlangt jede Schnittstelle eine Anmeldung im Portal.
+Other systems can rely on the identifiers: the `id` of an AI application or data set never changes and is never reused, and neither are `KI-001` and `DS-001`. Both have a separate field for the version. Still open are the sign-in between systems and the direction of the exchange. Today every interface requires a sign-in to the portal, except for submitting test results.
 
-## Entwickeln
+## Development
 
 ```bash
 pip install -r app/requirements-dev.txt
 python -m pytest -q
-tools/sbom.sh              # nach Änderungen an app/requirements.txt
+tools/sbom.sh              # after changes to app/requirements.txt
 ```
 
-Das Hintergrundmuster zeichnet `tools/sakura.py`, den Wind steuert `app/static/css/wind.css`. Zeiträume und Formen der Jahreszeiten stehen in `SEASONS` in `app/static/js/seasons.js`. Fallen, Liegenbleiben und Wegwischen steuert `app/static/js/weather.js`.
+`tools/sakura.py` draws the background pattern, `app/static/css/wind.css` controls the wind. Periods and shapes of the seasons are in `SEASONS` in `app/static/js/seasons.js`. `app/static/js/weather.js` controls falling, piling up and wiping away.
 
-Bei jeder Änderung `app/VERSION` hochzählen und `app/RELEASE_NOTES.md` ergänzen. Das Aussehen steht in `app/static/css/theme.css`, die festen Felder in `app/schema.py`. Weitere Felder legt ein Admin unter „Verwaltung“, „Datenmodell“ an (`app/model.py`), Formular, Übersicht, Rechte und Exporte folgen daraus.
+With every change, increase `app/VERSION` and extend the release notes in [English](app/RELEASE_NOTES.en.md) and [German](app/RELEASE_NOTES.md), the app shows the latter. The look is defined in `app/static/css/theme.css`, the fixed fields in `app/schema.py`. Administrators add further fields under "Verwaltung", "Datenmodell" (`app/model.py`). Form, overview, rights and exports follow from that.
 
-## Lizenz
+## Licence
 
-MIT, siehe [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

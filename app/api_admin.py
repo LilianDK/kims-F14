@@ -1,4 +1,6 @@
 """Schnittstellen der Verwaltung: Prompt, Rollen und Rechte, Datenmodell und Risikokatalog"""
+import hashlib
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -7,10 +9,12 @@ import access
 import catalogs
 import fields
 import model
+import package
+import pdf_roles
 import store
 from access import Access
 from models import ChapterText, FieldUpdate, NewField, NewRisk, NewRole, Person, RiskLevels, RiskUpdate, RoleUpdate
-from web import Admin, LoggedIn
+from web import Admin, LoggedIn, download
 
 api = APIRouter()
 
@@ -52,6 +56,14 @@ def delete_role(role_id: str, user: Admin):
 @api.put("/api/access/people")
 def put_person(body: Person, user: Admin):
     return access.save_person(body.name, body.role_id, body.systems, user.name)
+
+
+@api.get("/api/access/roles.pdf")
+def export_roles(user: Admin, people: bool = False, changes: bool = True):
+    """Dokumentation der Rollen und Rechte. Die Namen der Personen stehen nur auf Wunsch darin."""
+    content = pdf_roles.document(access.overview(), people, changes)
+    package.note(user.name, "roles", "mit Personen" if people else "ohne Personen", 0, 1, hashlib.sha256(content).hexdigest())
+    return download(content, "application/pdf", f"kims-rollen-und-rechte_{datetime.now():%Y%m%d}.pdf")
 
 
 @api.delete("/api/access/people/{name}")

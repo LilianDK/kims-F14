@@ -302,6 +302,8 @@
       <div class="count" role="status"><strong id="dk-count">0</strong> <span id="dk-what">Einträge</span></div><span class="spacer"></span>
       <div id="dk-view" class="switch" role="group" aria-label="Darstellung"><button class="ghost" type="button" data-view="entries">Einträge</button><button class="ghost" type="button" data-view="attributes">Alle Attribute</button></div>
       <a class="button" href="api/sources/export" data-can="action.export" download>Excel exportieren</a>
+      <a class="button" href="api/sources/export.yaml" data-can="action.export" download data-en="Export YAML">YAML exportieren</a>
+      <a class="button" href="api/sources/export.odcs.zip" data-can="action.export" download data-en="Data contracts (ODCS)" title="Open Data Contract Standard: ein Datenvertrag je Anwendung, für andere Datenkataloge">Datenverträge (ODCS)</a>
       <button id="dk-add" class="primary" type="button">+ Neuer Eintrag</button>
     </div>
     <div class="filters">
@@ -414,7 +416,7 @@
 <div id="admin" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Verwaltung</h1>
-    <p class="lead">Datenmodell, Rollen und Rechte, Prompt für die Prüfung nach Art. 3 Nr. 1 KI-Verordnung und Risikokatalog.</p>
+    <p class="lead">Datenmodell, Rollen und Rechte, Prompts, Risikokatalog, Gesamtexport und Änderungsprotokoll.</p>
   </div>
   <nav id="admin-nav" class="panel admin-nav" aria-label="Inhalt der Verwaltung"></nav>
   <section id="model-panel" class="panel" hidden>
@@ -439,6 +441,10 @@
     <div class="table-wrap" tabindex="0" role="region" aria-label="Rechte je Rolle"><table id="ac-table" class="access-table"></table></div>
     <form id="ac-role-form" class="inline-form"><label for="ac-role">Neue Rolle</label><input id="ac-role" class="input" maxlength="60" required>
       <label for="ac-copy">Rechte übernehmen von</label><select id="ac-copy" class="input"></select><button class="secondary" type="submit">Rolle anlegen</button></form>
+    <form id="ac-pdf-form" class="inline-form"><span class="label-text" data-en="Documentation as PDF">Dokumentation als PDF</span>
+      <label class="check"><input id="ac-pdf-people" type="checkbox"> <span data-en="with names of people">mit Namen der Personen</span></label>
+      <label class="check"><input id="ac-pdf-changes" type="checkbox" checked> <span data-en="with latest changes">mit den letzten Änderungen</span></label>
+      <button class="secondary" type="submit" data-en="Download PDF">PDF herunterladen</button></form>
     <details><summary>Protokoll der Änderungen</summary><ol id="ac-log" class="history"></ol></details>
   </section>
   <section class="panel">
@@ -480,6 +486,17 @@
       <label for="k-from-2">Sehr hoch</label><input id="k-from-2" class="input short" type="number" min="2" max="25" required>
       <button class="secondary" type="submit">Schwellen speichern</button></form>
     <details><summary>Protokoll des Katalogs</summary><ol id="k-log" class="history"></ol></details>
+  </section>
+  <section id="export-panel" class="panel" hidden>
+    <h2 tabindex="-1" data-en="Full export">Gesamtexport</h2>
+    <p class="hint" data-en="Everything KIMS stores as one ZIP file: data catalogue, all records as YAML, uploaded files in their original form and the change log. With a list of all files and checksums. Passwords and keys are never included, names of people are.">Alles, was KIMS speichert, in einer ZIP-Datei: Datenkatalog, alle Einträge als YAML, hochgeladene Dateien im Original und das Änderungsprotokoll. Mit einer Liste aller Dateien und Prüfsummen. Passwörter und Schlüssel sind nie enthalten, Namen von Personen schon.</p>
+    <form id="ex-form" class="inline-form"><label for="ex-system" data-en="Scope">Umfang</label><select id="ex-system" class="input auto"></select>
+      <button id="ex-go" class="primary" type="submit" data-en="Export">Exportieren</button></form>
+    <div id="ex-msg" class="msg" role="status"></div>
+    <p class="hint" data-can="action.export"><span data-en="Moving to another application:">Umzug in eine andere Anwendung:</span>
+      <a href="api/export/migration.pdf" download data-en="Migration guide in German (PDF)">Migrationshandbuch (PDF)</a>,
+      <a href="api/export/migration.pdf?lang=en" download data-en="Migration guide (PDF)">auf Englisch (PDF)</a>,
+      <a href="api/export/mapping.ods" download data-en="Mapping sheet (ODS)">Mapping-Sheet (ODS)</a></p>
   </section>
   <section id="trail-panel" class="panel" data-can="admin.trail">
     <div class="results-head"><h2 tabindex="-1" data-en="Change log">Änderungsprotokoll</h2><span class="spacer"></span>

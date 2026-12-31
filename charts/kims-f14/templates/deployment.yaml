@@ -41,6 +41,10 @@ spec:
                 name: {{ . }}
                 optional: true
             {{- end }}
+          startupProbe:          # beim ersten Start nach einem Update gleicht KIMS alle Datensätze mit dem Änderungsprotokoll ab
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 120
           readinessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 10

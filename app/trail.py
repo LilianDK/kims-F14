@@ -173,7 +173,7 @@ def _compare(db, table: str, keys: list[str], touched) -> list[tuple]:
     """Berührte Zeilen mit ihrer letzten Version vergleichen"""
     changes = []
     for key in touched:
-        row = db.execute(f'SELECT * FROM main."{table}" WHERE {" AND ".join(f"CAST({k} AS TEXT) = ?" for k in keys)}', json.loads(key)).fetchone()
+        row = db.execute(f'SELECT * FROM main."{table}" WHERE {" AND ".join(f"{k} = ?" for k in keys)}', json.loads(key)).fetchone()
         last = _last(db, table, key)
         before = json.loads(last["payload"])["state"] if last else None
         state = _state(db, table, row) if row else None

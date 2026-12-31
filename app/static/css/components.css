@@ -389,6 +389,8 @@ span.right { display: inline-block; border-color: transparent; background: trans
 .checks label { min-height: 24px; }
 .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
 .inline-form .input { width: 220px; }
+.inline-form .input.auto { width: auto; max-width: 100%; }
+.inline-form .check { display: inline-flex; align-items: center; gap: var(--space-2); }
 .date-filter { display: inline-flex; align-items: center; gap: var(--space-2); }
 .date-filter .input { width: auto; }
 .trail > li { padding: var(--space-3) 0; }

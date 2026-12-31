@@ -279,6 +279,6 @@ def catalogue(own: list[dict], hidden: dict[str, set[str]]) -> list[dict]:
     """Objekte und Attribute von KIMS für den Datenkatalog, immer aus dem Datenmodell. hidden: Bezeichnungen je Objekt, die die Person nicht lesen darf"""
     meaning = {(name, f["label"]): f.get("hint", "") for name, found in [("system", schema.FIELDS), ("dataset", datasets.FIELDS), ("source", sources.FIELDS)] for f in found}
     return [{"id": o["id"], "title": o["title"], "text": o["text"],
-             "attributes": [{**{k: a[k] for k in ("id", "label", "type", "note")}, "meaning": meaning.get((o["id"], a["label"]), "") or _MEANINGS.get(f"{o['id']}.{a['name']}", ""),
+             "attributes": [{**{k: a[k] for k in ("id", "label", "type", "note")}, "key": a["name"], "meaning": meaning.get((o["id"], a["label"]), "") or _MEANINGS.get(f"{o['id']}.{a['name']}", ""),
                              "kind": lineage.own_kind(o["id"], a["type"], a["name"]), "filled": lineage.filled(o["id"], a["name"], a["type"]), "used": lineage.used(o["id"], a["name"]), "pii": "Person" in a["type"].split(", ") or (o["id"], a["label"]) in _NAMES}
                             for a in o["attributes"] if a["label"] not in hidden.get(o["id"], ())]} for o in entities(own)["objects"]]
