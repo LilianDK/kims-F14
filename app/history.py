@@ -26,12 +26,12 @@ import trail
 KEEP, MAX_KEEP, PAGE, MAX_EXPORT = 10, 1000, 50, 20000
 # Tabelle: Bezeichnung für Menschen
 OBJECTS = {
-    "systems": "Factsheet", "chapters": "Kapitel der Dokumentation", "datasets": "Datensatz", "sboms": "SBOM", "risk_checks": "Risikoprüfung", "measures": "Maßnahme", "assessments": "Bewertung nach VDE SPEC 90012",
+    "systems": "Factsheet", "chapters": "Kapitel der Dokumentation", "datasets": "Datensatz", "sboms": "SBOM", "sbom_files": "Original-Datei einer SBOM", "exports": "Export", "risk_checks": "Risikoprüfung", "measures": "Maßnahme", "assessments": "Bewertung nach VDE SPEC 90012",
     "requirement_checks": "Stand einer Vorgabe", "slides": "Folie", "materials": "Marketing Material", "ai_drafts": "Vorschlag der KI", "vuln_cleared": "Lücke: nicht betroffen", "vuln_manual": "Lücke, von Hand erfasst",
     "sources": "Eintrag im Datenkatalog", "source_systems": "Datenkatalog: genutzt von", "attribute_kinds": "Einordnung eines Attributs", "model_fields": "Feld im Datenmodell", "field_ids": "ID eines Attributs",
     "prompt_texts": "Prompt", "prompts": "Prompt (früherer Aufbau)", "additional_risks": "Additional Risk", "risk_levels": "Schwellen der Risikomatrix", "roles": "Rolle und Rechte", "people": "Rolle einer Person",
     "members": "Anwendung einer Person", "settings": "Einstellung", "trail_settings": "Einstellung des Protokolls", "vuln_feeds": "Liste der Sicherheitslücken", "standards_feed": "Vorgabenkatalog", "protokoll": "Änderungsprotokoll"}
-FIXED = {"ai_drafts": "Ein Vorschlag der KI lässt sich neu erzeugen.", "vuln_feeds": "Diese Liste lädt KIMS von selbst.", "standards_feed": "Diesen Katalog lädt KIMS von selbst.",
+FIXED = {"exports": "Ein Export ist ein Nachweis, kein Stand.", "sbom_files": "Stelle die SBOM wieder her, die Datei kommt mit.", "ai_drafts": "Ein Vorschlag der KI lässt sich neu erzeugen.", "vuln_feeds": "Diese Liste lädt KIMS von selbst.", "standards_feed": "Diesen Katalog lädt KIMS von selbst.",
          "field_ids": "Eine vergebene ID bleibt für immer.", "prompts": "Diese Tabelle nutzt KIMS nicht mehr.", "protokoll": "Das ist ein Hinweis, kein Eintrag."}
 VERSIONED = {"chapters", "prompt_texts"}        # jede Version ist eine eigene Zeile, der letzte Teil des Schlüssels zählt sie
 COLUMNS = {"origins": "Herkunft", "rights": "Recht", "reviewed_by": "Geprüft von", "reviewed_at": "Geprüft am", "text": "Text", "name": "Name", "title": "Titel", "alt": "Beschreibung", "content": "Datei", "components": "Paketliste",
@@ -39,7 +39,7 @@ COLUMNS = {"origins": "Herkunft", "rights": "Recht", "reviewed_by": "Geprüft vo
            "kind": "Art", "url": "Adresse", "format": "Format", "created": "Erstellt", "reason": "Begründung", "model": "Modell", "field": "Feld", "value": "Wert", "position": "Reihenfolge", "type": "Dateityp", "size": "Größe", "version": "Version",
            "hinweis": "Hinweis", "test_id": "Gehört zu Testdatensatz", "summary": "Beschreibung", "severity": "Schwere", "since": "Betroffen ab", "fixed": "Behoben ab", "cve": "Kennung", "vuln": "Kennung", "data_at": "Stand der Liste", "covered": "Abgedeckt",
            "likelihood": "Wahrscheinlichkeit", "impact": "Auswirkung", "likelihood_after": "Wahrscheinlichkeit nach der Maßnahme", "impact_after": "Auswirkung nach der Maßnahme", "causes": "Ursachen", "level": "Stufe",
-           "origin": "Herkunft", "user": "Von", "at": "Am", "label": "Bezeichnung", "hint": "Erklärung", "group": "Gruppe", "options": "Werte", "ki": "KI-generiert", "mensch": "Human Control", "full_at": "Vollständig geladen am"}
+           "origin": "Herkunft", "user": "Von", "at": "Am", "label": "Bezeichnung", "hint": "Erklärung", "group": "Gruppe", "options": "Werte", "ki": "KI-generiert", "mensch": "Human Control", "records": "Datensätze", "files": "Dateien", "hash": "Prüfsumme", "full_at": "Vollständig geladen am"}
 QUIET = {"id", "number", "revision", "user", "at", "updated_by", "updated_at", "system_id", "key"}         # ändert sich bei jedem Speichern oder steht schon in der Zeile
 JSON_COLUMNS = {"data", "origins", "rights", "starts", "links", "covered"}
 
@@ -173,6 +173,10 @@ class _Names:
         if table == "source_systems":
             source = self.db.execute("SELECT payload FROM log.trail WHERE object = 'sources' AND key = ? AND op != 'gelöscht' ORDER BY seq DESC LIMIT 1", (json.dumps(parts[:1]),)).fetchone()
             return json.loads(_state(source)["data"])["name"] if source else parts[0]
+        if table == "sbom_files":
+            return ""
+        if table == "exports":
+            return {"catalog": "Datenkatalog (YAML)", "odcs": "Datenkatalog (ODCS)", "package": "Gesamtpaket", "roles": "Rollen und Rechte (PDF)"}.get(state["kind"], state["kind"])
         if table in ("materials", "additional_risks"):
             return state["title"]
         if table in ("sboms", "roles", "people", "members"):

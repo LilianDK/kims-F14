@@ -21,6 +21,7 @@ TABLES = """
         kind TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL, license TEXT NOT NULL,
         source TEXT NOT NULL DEFAULT '', distro TEXT NOT NULL DEFAULT '',
         PRIMARY KEY (sbom_id, kind, name, version)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS sbom_files (sbom_id TEXT PRIMARY KEY REFERENCES sboms (id) ON DELETE CASCADE, content BLOB NOT NULL);
 """
 
 
@@ -151,8 +152,11 @@ def packages(db) -> list[dict]:
     return sorted(result.values(), key=lambda p: (-p["systems"], p["name"].lower(), p["kind"]))
 
 
-def replace(db, system_id: str, sbom_id: str, name: str, parsed: dict, note: str, user: str, at: str) -> None:
+def replace(db, system_id: str, sbom_id: str, name: str, parsed: dict, note: str, user: str, at: str, original: bytes | None = None) -> None:
+    """original: hochgeladene Datei, für den Export unverändert aufbewahrt"""
     db.execute("DELETE FROM sboms WHERE system_id = ? AND name = ?", (system_id, name))
     db.execute("INSERT INTO sboms VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                (sbom_id, system_id, name, parsed["format"], parsed["created"], note, user, at))
     _insert(db, sbom_id, parsed["components"])
+    if original:
+        db.execute("INSERT INTO sbom_files VALUES (?, ?)", (sbom_id, original))

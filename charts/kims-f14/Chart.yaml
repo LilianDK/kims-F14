@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kims-f14
-description: Inventar und Dokumentation der KI-Anwendungen, mit Anmeldung über app-portal
+description: Inventory and documentation of AI applications, with sign-in through app-portal
 type: application
-version: 0.18.0
+version: 0.20.0
 appVersion: "latest"

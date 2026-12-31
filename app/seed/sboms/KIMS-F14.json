@@ -1,28 +1,180 @@
-[{"name": "app.cdx.json", "format": "CycloneDX 1.6", "created": "", "note": "Aus dem Repository, sbom/app.cdx.json (Stand 86573ff).", "components": [
-["pypi", "annotated-doc", "0.0.7", "MIT"],
-["pypi", "annotated-types", "0.9.0", "MIT"],
-["pypi", "anyio", "4.17.0", "MIT"],
-["pypi", "certifi", "2026.11.20", "MPL-2.0, License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"],
-["pypi", "click", "8.5.1", "BSD-3-Clause"],
-["pypi", "et-xmlfile", "2.0.0", "MIT"],
-["pypi", "fastapi", "0.170.5", "MIT"],
-["pypi", "fonttools", "4.69.1", "MIT"],
-["pypi", "fpdf2", "2.9.0", "LGPL-3.0-only"],
-["pypi", "h11", "0.16.0", "MIT"],
-["pypi", "httpcore", "1.0.9", "BSD-3-Clause"],
-["pypi", "httpx", "0.29.0", "BSD-3-Clause"],
-["pypi", "idna", "3.22", "BSD-3-Clause"],
-["pypi", "openpyxl", "3.1.5", "MIT"],
-["pypi", "opentelemetry-api", "1.46.2", "Apache-2.0"],
-["pypi", "packaging", "26.4", "Apache-2.0 OR BSD-2-Clause"],
-["pypi", "pillow", "13.0.0", "MIT-CMU"],
-["pypi", "pip", "26.3.1", "MIT"],
-["pypi", "pydantic", "2.14.4", "MIT"],
-["pypi", "pydantic-core", "2.50.5", "MIT"],
-["pypi", "starlette", "1.11.2", "BSD-3-Clause"],
-["pypi", "typing-extensions", "4.16.0", "PSF-2.0"],
-["pypi", "typing-inspection", "0.4.5", "MIT"],
-["pypi", "uvicorn", "0.58.0", "BSD-3-Clause"]]},
-{"name": "modelle-und-basis-image", "format": "von Hand", "created": "", "note": "Aus Dockerfile, README und Helm-Werten (Stand 86573ff). Der Betrieb kann andere Modelle nutzen.", "components": [
-["container", "dhi.io/python", "3.12-debian13", ""],
-["model", "gemma4", "", ""]]}]
+[
+ {
+  "name": "app.cdx.json",
+  "format": "CycloneDX 1.6",
+  "created": "",
+  "note": "Aus dem Repository, sbom/app.cdx.json (Stand 86573ff).",
+  "components": [
+   [
+    "pypi",
+    "annotated-doc",
+    "0.0.7",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "annotated-types",
+    "0.9.0",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "anyio",
+    "4.17.0",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "certifi",
+    "2026.11.20",
+    "MPL-2.0, License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
+   ],
+   [
+    "pypi",
+    "click",
+    "8.5.1",
+    "BSD-3-Clause"
+   ],
+   [
+    "pypi",
+    "et-xmlfile",
+    "2.0.0",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "fastapi",
+    "0.170.5",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "fonttools",
+    "4.69.1",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "fpdf2",
+    "2.9.0",
+    "LGPL-3.0-only"
+   ],
+   [
+    "pypi",
+    "h11",
+    "0.16.0",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "httpcore",
+    "1.0.9",
+    "BSD-3-Clause"
+   ],
+   [
+    "pypi",
+    "httpx",
+    "0.29.0",
+    "BSD-3-Clause"
+   ],
+   [
+    "pypi",
+    "idna",
+    "3.22",
+    "BSD-3-Clause"
+   ],
+   [
+    "pypi",
+    "openpyxl",
+    "3.1.5",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "opentelemetry-api",
+    "1.46.2",
+    "Apache-2.0"
+   ],
+   [
+    "pypi",
+    "packaging",
+    "26.4",
+    "Apache-2.0 OR BSD-2-Clause"
+   ],
+   [
+    "pypi",
+    "pillow",
+    "13.0.0",
+    "MIT-CMU"
+   ],
+   [
+    "pypi",
+    "pip",
+    "26.3.1",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "pydantic",
+    "2.14.4",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "pydantic-core",
+    "2.50.5",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "PyYAML",
+    "6.0.5",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "starlette",
+    "1.11.2",
+    "BSD-3-Clause"
+   ],
+   [
+    "pypi",
+    "typing-extensions",
+    "4.16.0",
+    "PSF-2.0"
+   ],
+   [
+    "pypi",
+    "typing-inspection",
+    "0.4.5",
+    "MIT"
+   ],
+   [
+    "pypi",
+    "uvicorn",
+    "0.58.0",
+    "BSD-3-Clause"
+   ]
+  ]
+ },
+ {
+  "name": "modelle-und-basis-image",
+  "format": "von Hand",
+  "created": "",
+  "note": "Aus Dockerfile, README und Helm-Werten (Stand 86573ff). Der Betrieb kann andere Modelle nutzen.",
+  "components": [
+   [
+    "container",
+    "dhi.io/python",
+    "3.12-debian13",
+    ""
+   ],
+   [
+    "model",
+    "gemma4",
+    "",
+    ""
+   ]
+  ]
+ }
+]

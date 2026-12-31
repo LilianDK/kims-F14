@@ -6,6 +6,7 @@ import { openAi } from "./ai.js";
 import { initModel, openModel } from "./model.js";
 import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
+import { tr } from "./lang.js";
 import { initTrail, openTrail } from "./trail.js";
 
 let prompts = null, chosen = "";
@@ -65,6 +66,28 @@ function renderNav() {
   };
 }
 
+/** Gesamtexport: nur für Admins, und auch für sie erst mit dem Exportrecht */
+function renderExport() {
+  $("export-panel").hidden = !state.user.admin;
+  const may = reads("action.export"), now = $("ex-system").value;
+  $("ex-system").innerHTML = option("", tr("Alle KI-Anwendungen", "All AI applications"), now) + state.systems.map((s) => option(s.id, `${s.number} ${s.values.name}`, now)).join("");
+  $("ex-go").disabled = !may;
+  $("ex-msg").textContent = may ? "" : tr("Dafür fehlt deiner Rolle das Recht „Exportieren“. Setze es oben unter „Rollen und Rechte“ in der Gruppe „Aktionen“ und lade die Seite neu.", "Your role lacks the right “Exportieren”. Set it above under “Rollen und Rechte” in the group “Aktionen” and reload the page.");
+}
+
+function initExport() {
+  $("ex-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const system = $("ex-system").value;
+    $("ex-msg").textContent = tr("Der Download startet, sobald der Export fertig ist. Das dauert ein paar Sekunden.", "The download starts as soon as the export is ready. This takes a few seconds.");
+    location.assign(`api/export/package.zip${system ? `?system=${encodeURIComponent(system)}` : ""}`);
+  });
+  $("ac-pdf-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    location.assign(`api/access/roles.pdf?people=${$("ac-pdf-people").checked}&changes=${$("ac-pdf-changes").checked}`);
+  });
+}
+
 export async function openAdmin() {
   if (reads("admin.prompt")) prompts = await api.prompt();
   if (state.user.admin) { await openModel(); await openAccess(); }
@@ -74,10 +97,12 @@ export async function openAdmin() {
   if (prompts) render();
   if (reads("admin.catalog")) await openCatalog();
   if (reads("admin.trail")) await openTrail();
+  renderExport();
   renderNav();
 }
 
 export function initAdmin() {
+  initExport();
   initTrail();
   initModel();
   initCatalog();

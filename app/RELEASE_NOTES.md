@@ -3,7 +3,7 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
-## 0.18.0
+## 0.20.0
 
 - Der Chat steht jetzt oben auf der Startseite, mit Eingabefeld und Beispielfragen. Das Suchfeld der Liste nimmt weiter Fragen an
 - Ohne Sprachmodell antwortet der Chat trotzdem: Er versteht Fragen dann nach festen Regeln und zeigt Zahlen und Tabellen, aber keinen Text der KI. Das gilt auch, wenn das Modell gerade nicht erreichbar ist
@@ -16,6 +16,16 @@
 - Treffer der Textsuche bringen ihren Zusammenhang aus dem Graphen mit
 - Chat, Wissensgraph und „KI und Suche“ gibt es auch auf Englisch, der Umschalter dafür folgt
 - Neues Recht „KI, Textsuche, Graph und Chat einstellen“, zum Start nur für Admins
+## 0.19.0
+
+- Datenkatalog als YAML: alle Attribute mit fester ID, Bedeutung, erlaubten Werten und Herkunft, dazu Beziehungen, Einträge und Datensätze. Jede Rolle bekommt nur, was sie lesen darf
+- Datenverträge nach dem offenen Standard ODCS, einer je Anwendung, für andere Datenkataloge
+- Gesamtexport in der Verwaltung: alles, was KIMS speichert, oder alles zu einer Anwendung, in einer ZIP-Datei mit offenen Formaten, Originaldateien, Änderungsprotokoll und Prüfsummen. Nur für Admins mit dem Recht „Exportieren“
+- Rollen und Rechte als PDF mit Überblick, Matrix, Datum und Version. Namen von Personen nur auf Wunsch
+- Migrationshandbuch und Mapping-Sheet zum Herunterladen, auf Deutsch und Englisch
+- KIMS behält ab jetzt die hochgeladene SBOM-Datei im Original
+- Diese Exporte stehen mit Person, Umfang und Prüfsumme im Änderungsprotokoll
+- Mit vielen Anwendungen startet KIMS deutlich schneller
 
 ## 0.17.0
 

@@ -1,0 +1,36 @@
+# Release notes
+
+Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+## 0.20.0
+
+- The chat is now at the top of the start page, with an input field and example questions. The search field of the list still accepts questions
+- The chat also answers without a language model: it then understands questions by fixed rules and shows numbers and tables, but no AI text. The same applies when the model cannot be reached
+- Below each answer you can see how it was created: query, search method, model, versions of the prompts and revision of the settings
+- New page "Wissensgraph" (knowledge graph): the way from question to answer with the current values, the ontology as a picture, the graph with your data to click through, and all queries with examples
+- Administration, new section "KI und Suche" (AI and search): address, model and temperature of the language model, embeddings, reranker, number of hits, search depth, thresholds and length of answers, with defaults to reset to and a connection test. Every change is in the change log
+- KIMS never shows API keys. They are not in the database and are only valid for the address they were entered for
+- The prompts of the chat can be changed under administration, with versions like the others
+- Log of questions for administrators: who asked which kind of question and when, initially without the wording and deleted after 90 days
+- Hits of the text search bring their context from the graph
+- Chat, knowledge graph and "AI and search" are also available in English, the switch for it follows
+- New right to set up AI, text search, graph and chat, initially only for administrators
+
+## 0.19.0
+
+- Data catalogue as YAML: all attributes with stable ID, meaning, allowed values and lineage, plus relations, entries and data sets. Each role gets only what it may read
+- Data contracts following the open standard ODCS, one per application, for other data catalogues
+- Full export under administration: everything KIMS stores, or everything about one application, in one ZIP file with open formats, original files, change log and checksums. Only for administrators with the export right
+- Roles and rights as PDF with overview, matrix, date and version. Names of people only on request
+- Migration guide and mapping sheet for download, in German and English
+- From now on KIMS keeps the original uploaded SBOM file
+- These exports are recorded in the change log with person, scope and checksum
+- KIMS starts much faster with many applications
+- Repository documentation is in English
+
+## 0.17.0
+
+- Change log: every change to every entry becomes a new version, with person, time, role, source, old and new value. This covers everything in KIMS, including files, roles, prompts, the data model and deletions
+- The log is in a separate log database and can only be extended. Checksums show whether someone changed it afterwards. If the log cannot be written, KIMS does not save the change either
+- Administrators can restore earlier versions, initially the last 10 per entry. The number is set under administration
+- Filter by application, area, person, source and period, search in all values, export as Excel and raw data

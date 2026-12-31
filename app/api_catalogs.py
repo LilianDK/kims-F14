@@ -1,6 +1,14 @@
 """Schnittstellen über alle KI-Anwendungen: Datenkatalog, Vorgaben, Pakete und Sicherheitslücken"""
 
+import hashlib
+import io
+import zipfile
+from datetime import datetime
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 import access
 import catalogs
@@ -9,6 +17,8 @@ import export
 import datasets
 import inventory
 import model
+import package
+import pdf_guide
 import schema
 import sources
 import standardfeed
@@ -17,7 +27,7 @@ import structure
 import vulnfeeds
 from access import Access
 from models import AttributeKind, ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
-from web import LoggedIn, editable, excel, visible
+from web import Admin, LoggedIn, download, editable, excel, visible
 
 api = APIRouter()
 
@@ -123,6 +133,57 @@ def export_sources(user: LoggedIn):
     found = _sources(user)
     systems = visible(user)
     return excel(export.sources(found, _attributes(user), systems, user), "datenkatalog")
+
+
+def _yaml_catalog(user: Access) -> dict:
+    return package.catalog(_attributes(user), structure.OWN)
+
+
+@api.get("/api/sources/export.yaml")
+def export_yaml(user: LoggedIn):
+    """Alles aus dem Datenkatalog in einer Datei: Attribute, Einträge und Datensätze, soweit die Rolle sie lesen darf"""
+    user.need(access.EXPORT)
+    content, found = _yaml_catalog(user), _sources(user)
+    data = package.to_yaml({**content, "entries": [{**{k: s[k] for k in ("id", "number", "revision", "systems")}, **package.values("sources", s["values"])} for s in found["sources"]],
+                            "datasets": [{**{k: d[k] for k in ("id", "number", "role", "test_id", "revision")}, "system_id": d["system"], **d["values"]} for d in found["datasets"]]})
+    package.note(user.name, "catalog", "all", len(found["sources"]) + len(found["datasets"]), 1, hashlib.sha256(data).hexdigest())
+    return download(data, "application/yaml", f"kims-datenkatalog_{datetime.now():%Y%m%d}.yaml")
+
+
+@api.get("/api/sources/export.odcs.zip")
+def export_odcs(user: LoggedIn):
+    """Je Anwendung ein Datenvertrag nach dem Open Data Contract Standard, für Kataloge wie DataHub und OpenMetadata"""
+    user.need(access.EXPORT)
+    out = io.BytesIO()
+    contracts = package.odcs(_yaml_catalog(user))
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as file:
+        for name, contract in contracts:
+            file.writestr(name, package.to_yaml(contract))
+    package.note(user.name, "odcs", "all", 0, len(contracts), hashlib.sha256(out.getvalue()).hexdigest())
+    return download(out.getvalue(), "application/zip", f"kims-odcs_{datetime.now():%Y%m%d}.zip")
+
+
+@api.get("/api/export/package.zip")
+def export_package(user: Admin, system: str = ""):
+    """Alles, was KIMS speichert, als ein Paket. system: nur diese KI-Anwendung. Enthält auch, was andere Rollen nicht lesen dürfen, deshalb nur für Admins."""
+    user.need(access.EXPORT)
+    chosen = inventory.get(system) if system else None
+    content = _yaml_catalog(user)
+    file = package.build(content, chosen, user.name)
+    name = f"{chosen['number']}_{package.plain(chosen['values']['name'])}" if chosen else "gesamt"
+    return StreamingResponse(iter(lambda: file.read(1 << 20), b""), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="kims_{name}_{datetime.now():%Y%m%d}.zip"'}, background=BackgroundTask(file.close))
+
+
+@api.get("/api/export/migration.pdf")
+def migration_guide(user: LoggedIn, lang: Literal["de", "en"] = "de"):
+    user.need(access.EXPORT)
+    return download(pdf_guide.document("migration", lang), "application/pdf", "kims-migrationshandbuch.pdf" if lang == "de" else "kims-migration-guide.pdf")
+
+
+@api.get("/api/export/mapping.ods")
+def mapping_sheet(user: LoggedIn):
+    user.need(access.EXPORT)
+    return download((pdf_guide.DOCS / "kims-datenkatalog-mapping-vorlage.ods").read_bytes(), "application/vnd.oasis.opendocument.spreadsheet", "kims-datenkatalog-mapping-vorlage.ods")
 
 
 # ---------- Vorgaben ----------

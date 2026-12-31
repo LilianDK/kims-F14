@@ -22,6 +22,7 @@ import llm
 import materials
 import measures
 import model
+import package
 import prompts
 import risks
 import sbom
@@ -64,7 +65,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -524,7 +525,7 @@ def add_sbom(system_id: str, name: str, content: bytes, user: str) -> dict:
         parsed = sbom.parse(content)
     with trail.by(trail.IMPORT), store.writing() as db:
         find(db, system_id)
-        sbom.replace(db, system_id, uuid.uuid4().hex, name, parsed, "", user, store.now())
+        sbom.replace(db, system_id, uuid.uuid4().hex, name, parsed, "", user, store.now(), content)
         store.log(db, system_id, user, "SBOM hochgeladen", f"{name}, {len(parsed['components'])} Einträge")
     return get(system_id)
 
