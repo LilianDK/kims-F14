@@ -9,9 +9,10 @@
   padding: 0 var(--page-padding-x);
   background: var(--topbar);
   color: var(--topbar-text);
+  border-bottom: var(--border-width) solid var(--topbar-line);
 }
 .brand { display: flex; align-items: baseline; gap: 10px; }
-.brand-name { font-size: var(--text-brand); font-weight: var(--weight-brand); letter-spacing: 0.01em; }
+.brand-name { font-family: var(--font-display); font-size: var(--text-brand); letter-spacing: 0.04em; }
 .version { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--topbar-muted); }
 /* Info-Symbol genau so hoch wie die Versionsnummer */
 .version-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
@@ -58,7 +59,7 @@
 /* Bei starkem Zoom ist wenig Höhe da: nichts darf stehen bleiben und Inhalte verdecken */
 @media (max-height: 520px), (max-width: 640px) { .topbar, #sheet-fields .panel-foot { position: static; } html { scroll-padding: 0; } }
 @media (max-width: 640px) {
-  :root { --page-padding-x: var(--space-4); --page-padding-y: var(--space-5); --panel-padding-x: var(--space-4); }
+  :root { --page-padding-x: var(--space-4); --page-padding-y: var(--space-5); --panel-padding-x: var(--space-4); --panel-padding-y: var(--space-4); --panel-gap: var(--space-4); --text-h1: 2.2rem; }
 }
 
 /* Hinweis zum Prototyp: in Hell und Dunkel gleich, nicht wegklickbar */

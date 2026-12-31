@@ -39,7 +39,7 @@ export function drawModel(svg, model, chosen) {
   }).join("") + objects.map((o) => {
     const high = o.id === "system" ? tall : H, middle = y(o) + high / 2;
     return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === chosen}" aria-label="${esc(o.title)}, ${size(o)}. ${esc(linked(o))}">
-      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}" rx="8"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(o.title)}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${size(o)}</text></g>`;
+      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(o.title)}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${size(o)}</text></g>`;
   }).join("");
 }
 

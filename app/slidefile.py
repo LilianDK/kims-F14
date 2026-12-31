@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 from fpdf import FPDF
 
 import slide
-from pdf import FONTS, GREY, LINE, NAVY, SOFT
+from pdf import GREY, KHAKI, NAVY, add_fonts
 
 WIDTH, HEIGHT, EDGE, GAP = 28.0, 15.75, 1.4, 0.6        # Zentimeter, 16:9
 TOP, BOX = 3.3, 10.8                                    # Kästen: Abstand von oben und Höhe
@@ -24,7 +24,7 @@ _TYPE = "application/vnd.oasis.opendocument.presentation"
 def _size(parts: list[dict], wide: float) -> float:
     """Größte Schrift in Punkt, mit der alle Texte in ihren Kasten passen. wide: mittlere Breite eines Zeichens im Verhältnis zur Schriftgröße"""
     def high(text, size):
-        most = (COLUMN - 0.8) / (size * POINT * wide)
+        most = (COLUMN) / (size * POINT * wide)
         return sum(math.ceil(max(len(line), 1) / most) for line in text.split("\n")) * size * POINT * 1.35 + 0.2 * text.count("\n")
     return next((size for size in (16, 15, 14, 13, 12, 11, 10, 9) if all(high(p["text"], size) <= BOX - 2.6 for p in parts)), 8)
 
@@ -63,14 +63,14 @@ def odp(name: str, foot: str, parts: list[dict]) -> bytes:
     for n, p in enumerate(parts):
         x, text = _left(n), p["text"] or OPEN
         styles.append(_text_style(f"body{n}", size, (17, 24, 39) if p["text"] else GREY))
-        body.append(f'<draw:rect draw:style-name="box" draw:layer="layout" svg:x="{x:.2f}cm" svg:y="{TOP}cm" svg:width="{COLUMN:.2f}cm" svg:height="{BOX}cm"/>')
-        body.append(_frame(x + 0.4, TOP + 0.3, COLUMN - 0.8, 1, "head", p["title"]))
-        body.append(_frame(x + 0.4, TOP + 1.5, COLUMN - 0.8, BOX - 2.4, f"body{n}", text))
+        body.append(f'<draw:rect draw:style-name="rule" draw:layer="layout" svg:x="{x:.2f}cm" svg:y="{TOP}cm" svg:width="{COLUMN:.2f}cm" svg:height="0.05cm"/>')
+        body.append(_frame(x, TOP + 0.3, COLUMN, 1, "head", p["title"]))
+        body.append(_frame(x, TOP + 1.5, COLUMN, BOX - 2.4, f"body{n}", text))
         if slide.mark(p):
-            body.append(_frame(x + 0.4, TOP + BOX - 0.8, COLUMN - 0.8, 0.6, "small", slide.mark(p)))
+            body.append(_frame(x, TOP + BOX - 0.8, COLUMN, 0.6, "small", slide.mark(p)))
     content = f"""{_XML}<office:document-content {_NS} office:version="1.3"><office:automatic-styles>
 <style:style style:name="page" style:family="drawing-page"><style:drawing-page-properties draw:fill="solid" draw:fill-color="#ffffff" presentation:display-footer="false" presentation:display-page-number="false" presentation:display-date-time="false"/></style:style>
-<style:style style:name="box" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="{_hex(SOFT)}" draw:stroke="solid" svg:stroke-width="0.03cm" svg:stroke-color="{_hex(LINE)}"/></style:style>
+<style:style style:name="rule" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="{_hex(KHAKI)}" draw:stroke="none"/></style:style>
 <style:style style:name="plain" style:family="graphic"><style:graphic-properties draw:fill="none" draw:stroke="none" draw:auto-grow-height="false" fo:wrap-option="wrap" fo:padding-left="0cm" fo:padding-right="0cm" fo:padding-top="0cm" fo:padding-bottom="0cm" draw:textarea-vertical-align="top"/></style:style>
 {''.join(styles)}</office:automatic-styles><office:body><office:presentation>
 <draw:page draw:name="{_clean(name).replace('"', '&quot;')}" draw:style-name="page" draw:master-page-name="KIMS">
@@ -97,8 +97,7 @@ def odp(name: str, foot: str, parts: list[dict]) -> bytes:
 
 def pdf(name: str, foot: str, parts: list[dict]) -> bytes:
     page = FPDF(orientation="L", unit="cm", format=(HEIGHT, WIDTH))
-    page.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
-    page.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
+    add_fonts(page)
     page.set_auto_page_break(False)
     page.set_margin(0)
     page.c_margin = 0
@@ -108,21 +107,19 @@ def pdf(name: str, foot: str, parts: list[dict]) -> bytes:
     page.add_page()
 
     def write(x, y, w, text, size, color=GREY, bold=False):
-        page.set_font("DejaVu", "B" if bold else "", size)
+        page.set_font("Marcellus" if bold else "DejaVu", "", size * 1.2 if bold else size)
         page.set_text_color(*color)
         page.set_xy(x, y)
         page.multi_cell(w, size * POINT * 1.35, text, align="L")
     write(EDGE, 1.3, WIDTH - 2 * EDGE, name, 24, NAVY, True)
-    page.set_fill_color(*SOFT)
-    page.set_draw_color(*LINE)
-    page.set_line_width(0.03)
+    page.set_fill_color(*KHAKI)
     size = _size(parts, 0.56)
     for n, p in enumerate(parts):
         x, text = _left(n), p["text"] or OPEN
-        page.rect(x, TOP, COLUMN, BOX, "DF")
-        write(x + 0.4, TOP + 0.4, COLUMN - 0.8, p["title"], 15, NAVY, True)
-        write(x + 0.4, TOP + 1.5, COLUMN - 0.8, text, size, (17, 24, 39) if p["text"] else GREY)     # DejaVu läuft breiter als Liberation Sans
+        page.rect(x, TOP, COLUMN, 0.05, "F")
+        write(x, TOP + 0.4, COLUMN, p["title"], 15, NAVY, True)
+        write(x, TOP + 1.5, COLUMN, text, size, (17, 24, 39) if p["text"] else GREY)     # DejaVu läuft breiter als Liberation Sans
         if slide.mark(p):
-            write(x + 0.4, TOP + BOX - 0.7, COLUMN - 0.8, slide.mark(p), 8)
+            write(x, TOP + BOX - 0.7, COLUMN, slide.mark(p), 8)
     write(EDGE, HEIGHT - 1.1, WIDTH - 2 * EDGE, foot, 8)
     return bytes(page.output())

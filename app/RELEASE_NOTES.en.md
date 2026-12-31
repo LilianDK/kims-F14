@@ -2,6 +2,13 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.22.0
+
+- New design: straight edges instead of rounded corners, fine lines instead of shadows, more white space. Buttons, fields, badges, graphs and the data model are square
+- Headings in the Marcellus typeface, large numbers in a light weight. The font ships with KIMS and is not loaded from the internet
+- The tiles of the overview form one continuous band
+- Slide and PDF match, with a fine khaki line instead of grey boxes. The risk matrix in the PDF now uses the colours of the interface
+
 ## 0.21.0
 
 - New colour scheme in light and dark: dark blue as the main colour, light blue grey as the second, with violet, ivory and khaki as accents. It also applies to the background, seasons, charts, graphs, slide, PDF and Excel

@@ -12,6 +12,7 @@
 :root {
   /* ---------- 1. Schrift ---------- */
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Marcellus", Optima, Candara, "Segoe UI", sans-serif;      /* Überschriften, liegt unter fonts/ */
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-size-root: 15px;     /* Grundgröße, alle rem-Werte beziehen sich darauf */
   --line-height: 1.5;
@@ -20,13 +21,13 @@
   --text-sm:   0.82rem;       /* Hinweise, Statuszeilen, Legende */
   --text-md:   0.9rem;        /* Eingabefelder, Buttons, Tabelleninhalt */
   --text-lg:   1rem;          /* Überschriften der aufklappbaren Abschnitte */
-  --text-brand: 1.35rem;      /* App-Name in der Kopfzeile */
-  --text-h1:   2.1rem;        /* Seitenüberschrift */
+  --text-brand: 1.45rem;      /* App-Name in der Kopfzeile */
+  --text-h1:   2.7rem;        /* Seitenüberschrift */
 
+  --weight-light: 300;        /* große Zahlen */
   --weight-normal: 400;
   --weight-bold: 600;
   --weight-heavy: 700;
-  --weight-brand: 300;        /* App-Name: dünn wie bei hornet-ARC */
   --label-spacing: 0.1em;     /* Buchstabenabstand der Großbuchstaben-Labels */
 
   /* ---------- 2. Abstände ---------- */
@@ -38,22 +39,22 @@
   --space-6: 24px;
   --space-7: 32px;
 
-  --page-padding-x: var(--space-7);   /* Rand links/rechts der Seite */
-  --page-padding-y: 28px;             /* Rand oben/unten der Seite */
+  --page-padding-x: 48px;            /* Rand links/rechts der Seite */
+  --page-padding-y: 44px;             /* Rand oben/unten der Seite */
   --column-gap: var(--space-6);       /* Abstand zwischen Factsheet und Dokumentation */
-  --panel-gap: var(--space-4);        /* Abstand zwischen den Boxen links */
-  --panel-padding-y: 18px;            /* Innenabstand der Boxen */
-  --panel-padding-x: 22px;
-  --control-padding-y: 7px;           /* Innenabstand von Eingabefeldern und Buttons */
+  --panel-gap: var(--space-6);        /* Abstand zwischen den Boxen links */
+  --panel-padding-y: 26px;            /* Innenabstand der Boxen */
+  --panel-padding-x: 30px;
+  --control-padding-y: 8px;           /* Innenabstand von Eingabefeldern und Buttons */
   --control-padding-x: 10px;
-  --table-cell-padding: 6px 12px;
+  --table-cell-padding: 8px 14px;
 
   /* ---------- 3. Ecken, Rahmen, Schatten ---------- */
-  --radius-sm: 4px;           /* Buttons, Eingabefelder, Tabelle */
-  --radius-md: 8px;           /* Boxen */
+  --radius-sm: 0;             /* Buttons, Eingabefelder, Tabelle, Marken: gerade Kanten */
+  --radius-md: 0;             /* Boxen */
   --border-width: 1px;
-  --accent-bar: 3px;          /* farbiger Balken links (Statusmeldung, Auswahl, Treffer) */
-  --panel-shadow: 0 2px 12px rgba(26, 33, 54, 0.12);
+  --accent-bar: 2px;          /* farbiger Balken links (Statusmeldung, Auswahl, Treffer) */
+  --panel-shadow: none;       /* feine Linien statt Schatten */
   --panel-blur: 8px;          /* Weichzeichner hinter den Boxen */
 
   /* ---------- 4. Layout ---------- */
@@ -79,6 +80,7 @@
   color-scheme: light;
   --topbar: var(--blue);      /* Kopfzeile */
   --topbar-text: #ffffff;
+  --topbar-line: var(--ivory);   /* feine Linie unter der Kopfzeile und der gewählten Ansicht */
   --topbar-muted: #c6cecf;
 
   --bg: #dfe5e9;              /* Seitenhintergrund */
@@ -97,7 +99,7 @@
   --muted: #535b66;           /* gedämpfter Text */
   --on-pattern: #323a4b;      /* Text direkt auf dem Hintergrundmuster */
   --control-line: #737c80;    /* Rand von Eingabefeldern und Knöpfen, mindestens 3:1 */
-  --line: #d6dde0;            /* Trennlinien und Rahmen */
+  --line: #ccd4d8;            /* Trennlinien und Rahmen */
 
   --primary: var(--blue);     /* Hauptfarbe: Buttons, Pfeile, Auswahl */
   --primary-hover: #1a2b56;
@@ -179,5 +181,4 @@
   --severe: #ffa491;
   --on-severe: #101a36;
   --tone-hoch: var(--risk-hoch); --tone-begrenzt: var(--risk-begrenzt); --tone-offen: var(--risk-offen);
-  --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }

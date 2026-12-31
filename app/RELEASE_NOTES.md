@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.22.0
+
+- Neue Gestaltung: gerade Kanten statt Rundungen, feine Linien statt Schatten, mehr Weißraum. Knöpfe, Felder, Marken, Graphen und Datenmodell sind eckig
+- Überschriften in der Schrift Marcellus, große Zahlen in feinem Schnitt. Die Schrift liegt in KIMS und wird nicht aus dem Netz geladen
+- Die Kacheln der Übersicht bilden ein durchgehendes Band
+- Folie und PDF passen dazu, mit feiner Linie in Khaki statt grauer Kästen. Die Risikomatrix im PDF hat jetzt die Farben der Oberfläche
+
 ## 0.21.0
 
 - Neues Farbschema in hell und dunkel: Dunkelblau als Hauptfarbe, helles Blaugrau als zweite Farbe, Violett, Elfenbein und Khaki als Akzente. Es gilt auch für Hintergrund, Jahreszeiten, Diagramme, Graphen, Folie, PDF und Excel

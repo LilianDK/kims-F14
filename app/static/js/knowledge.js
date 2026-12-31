@@ -60,7 +60,7 @@ function renderPicture() {
   const sides = [node.groups.filter((g) => !g.out), node.groups.filter((g) => g.out)], most = node.shown;
   const rows = (g) => Math.min(g.nodes.length, most) + (g.total > most ? 1 : 0), high = (g) => HEAD + rows(g) * (HIGH + GAP) + 12;
   const tall = Math.max(120, ...sides.map((s) => s.reduce((sum, g) => sum + high(g), 0))), cy = tall / 2, cx = (WIDE - MIDDLE) / 2;
-  const box = (n, x, y, extra = "") => `<g class="kg-node" role="button" tabindex="0" data-node="${esc(n.id)}" aria-label="${esc(n.kind)} ${esc(n.label)}"><title>${esc(n.label)}</title><rect x="${x}" y="${y}" width="${BOX}" height="${HIGH}" rx="8"/><text class="kind" x="${x + 10}" y="${y + 16}">${esc(n.kind)}</text><text x="${x + 10}" y="${y + 33}">${esc(short(n.label))}</text>${extra}</g>`;
+  const box = (n, x, y, extra = "") => `<g class="kg-node" role="button" tabindex="0" data-node="${esc(n.id)}" aria-label="${esc(n.kind)} ${esc(n.label)}"><title>${esc(n.label)}</title><rect x="${x}" y="${y}" width="${BOX}" height="${HIGH}"/><text class="kind" x="${x + 10}" y="${y + 16}">${esc(n.kind)}</text><text x="${x + 10}" y="${y + 33}">${esc(short(n.label))}</text>${extra}</g>`;
   let html = "";
   sides.forEach((side, right) => {
     const x = right ? WIDE - BOX - 2 : 2;
@@ -74,7 +74,7 @@ function renderPicture() {
       y += 12;
     }
   });
-  html += `<g class="kg-node main"><title>${esc(node.label)}</title><rect x="${cx}" y="${cy - 32}" width="${MIDDLE}" height="64" rx="8"/><text class="kind" x="${WIDE / 2}" y="${cy - 8}" text-anchor="middle">${esc(node.kind)}</text><text x="${WIDE / 2}" y="${cy + 13}" text-anchor="middle">${esc(short(node.label, 34))}</text></g>`;
+  html += `<g class="kg-node main"><title>${esc(node.label)}</title><rect x="${cx}" y="${cy - 32}" width="${MIDDLE}" height="64"/><text class="kind" x="${WIDE / 2}" y="${cy - 8}" text-anchor="middle">${esc(node.kind)}</text><text x="${WIDE / 2}" y="${cy + 13}" text-anchor="middle">${esc(short(node.label, 34))}</text></g>`;
   $("kg-svg").setAttribute("viewBox", `0 0 ${WIDE} ${tall}`);
   $("kg-svg").innerHTML = html;
   $("kg-node").innerHTML = `<h3 tabindex="-1">${esc(node.kind)}: ${esc(node.label)}</h3>${node.link ? `<p><a href="${esc(node.link)}">${tr("Factsheet öffnen", "Open factsheet")}</a></p>` : ""}${node.groups.length ? "" : `<p class="hint">${tr("Keine Nachbarn, die du sehen darfst.", "No neighbours you may see.")}</p>`}

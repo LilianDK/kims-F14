@@ -167,7 +167,7 @@ const nameOf = (n) => (n.own ? `${n.label}, ${TITLES[n.type]}${n.type === "app" 
 const warning = (n) => (n.worst ? `<g class="flaw flaw-${n.worst}" transform="translate(${n.own ? `${(n.w / 2 - 2).toFixed(1)} -17` : n.r < 14 ? `${n.r + 6} ${-n.r - 5}` : `${(n.r * 0.8).toFixed(1)} ${(-n.r * 0.8).toFixed(1)}`})"><circle r="8"/><text y="4">!</text></g>` : "");
 
 function shape(n) {
-  if (n.own) return `<rect class="ring" x="${-n.w / 2 - 5}" y="-22" width="${n.w + 10}" height="44" rx="9"/><rect class="shape" x="${-n.w / 2}" y="-17" width="${n.w}" height="34" rx="6"/><text y="5">${esc(n.label)}</text>`;
+  if (n.own) return `<rect class="ring" x="${-n.w / 2 - 5}" y="-22" width="${n.w + 10}" height="44"/><rect class="shape" x="${-n.w / 2}" y="-17" width="${n.w}" height="34"/><text y="5">${esc(n.label)}</text>`;
   const mark = n.type === "model" ? `<rect class="shape" x="-9" y="-9" width="18" height="18" transform="rotate(45)"/>` : `<circle class="shape" r="${n.r}"/>`;
   return `<circle class="ring" r="${n.r + 6}"/><circle r="${Math.max(n.r, 14)}" fill="transparent"/>${mark}${n.type === "group" ? `<text class="amount" y="5">${n.members.length}</text> ` : ""}<text y="${n.r + 16}">${esc(n.label)}</text>`;
 }
@@ -249,7 +249,7 @@ function draw() {
   if (!nodes.some((n) => n.key === selected)) selected = "";
   if (!nodes.some((n) => n.key === active)) active = selected || nodes[0]?.key || "";
   const f = (v) => v.toFixed(1);
-  $("g-svg").innerHTML = `<g aria-hidden="true">${bands.map((l) => `<rect class="band" x="-14" y="${f(l.y)}" width="${f(box[2] - 12)}" height="${f(l.h)}" rx="8"/>`).join("")}${edges.map(({ low: n, high: app }) => { const middle = (n.y + app.y) / 2;
+  $("g-svg").innerHTML = `<g aria-hidden="true">${bands.map((l) => `<rect class="band" x="-14" y="${f(l.y)}" width="${f(box[2] - 12)}" height="${f(l.h)}"/>`).join("")}${edges.map(({ low: n, high: app }) => { const middle = (n.y + app.y) / 2;
       return `<path class="edge" d="M${f(app.x)} ${f(app.y)}C${f(app.x)} ${f(middle)} ${f(n.x)} ${f(middle)} ${f(n.x)} ${f(n.y)}"/>`; }).join("")}${bands.map((l) => `<text class="band-label" x="-4" y="${f(l.y + 19)}">${esc(l.label)}</text>`).join("")}</g>`
     + nodes.map((n) => `<g class="node ${n.type}${n.own && !n.used ? " off" : ""}" data-key="${esc(n.key)}" role="button" aria-label="${esc(nameOf(n))}" transform="translate(${f(n.x)} ${f(n.y)})"><title>${esc(nameOf(n))}</title>${shape(n)}${warning(n)}</g>`).join("");
   size();

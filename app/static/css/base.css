@@ -1,6 +1,9 @@
 /* Grundlagen: Schrift, Hintergrund, Buttons, Eingabefelder.
    Werte kommen aus theme.css. */
 
+@font-face { font-family: "Marcellus"; src: url("../fonts/marcellus-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Marcellus"; src: url("../fonts/marcellus-latin-ext.woff2") format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
@@ -20,7 +23,7 @@ body {
   background: var(--bg);
 }
 
-h1 { margin: 0 0 var(--space-2); font-size: min(var(--text-h1), 8.5vw); font-weight: var(--weight-heavy); color: var(--heading); letter-spacing: -0.01em; }
+h1 { margin: 0 0 var(--space-2); font-size: min(var(--text-h1), 8.5vw); font-family: var(--font-display); font-weight: var(--weight-normal); line-height: 1.15; color: var(--heading); }
 code, .mono { font-family: var(--font-mono); }
 code { font-size: 0.95em; }
 

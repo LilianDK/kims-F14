@@ -20,16 +20,22 @@ import vulns
 from datasets import ROLES
 
 FONTS = Path(__file__).parent / "fonts"
-NAVY, GREY, LINE, SOFT = (38, 60, 114), (83, 91, 102), (203, 210, 211), (240, 243, 243)
-LEVELS = {"niedrig": ((232, 239, 249), NAVY), "mittel": ((185, 208, 238), NAVY), "hoch": ((123, 166, 220), (11, 31, 61)), "sehr-hoch": ((23, 63, 125), (255, 255, 255))}
+NAVY, GREY, LINE, SOFT, KHAKI = (38, 60, 114), (83, 91, 102), (203, 210, 211), (240, 243, 243), (165, 117, 31)
+LEVELS = {"niedrig": ((230, 234, 235), (26, 33, 54)), "mittel": ((188, 198, 210), (26, 33, 54)), "hoch": ((139, 156, 194), (26, 33, 54)), "sehr-hoch": (NAVY, (255, 255, 255))}      # wie --level-1 bis 4 in theme.css
+
+
+def add_fonts(pdf: FPDF) -> None:
+    pdf.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
+    pdf.add_font("Marcellus", "", FONTS / "Marcellus-Regular.ttf")       # nur für Überschriften
+    pdf.set_fallback_fonts(["DejaVu"], exact_match=False)                 # für Zeichen, die Marcellus fehlen
 
 
 class Sheet(FPDF):
     def __init__(self, title: str, foot: str):
         super().__init__(format="A4")
         self.foot = foot
-        self.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
-        self.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
+        add_fonts(self)
         self.set_margins(16, 16, 16)
         self.set_auto_page_break(True, 18)
         self.set_title(title)
@@ -46,7 +52,10 @@ class Sheet(FPDF):
         self.cell(0, 5, f"Seite {self.page_no()} von {{nb}}", align="R")
 
     def text_(self, text: str, size: float = 9, bold: bool = False, color=(0, 0, 0), after: float = 1.5):
-        self.set_font("DejaVu", "B" if bold else "", size)
+        if bold and size >= 12:
+            self.set_font("Marcellus", "", size * 1.25)
+        else:
+            self.set_font("DejaVu", "B" if bold else "", size)
         self.set_text_color(*color)
         self.multi_cell(0, size * 0.52, text, align="L", new_x="LMARGIN", new_y="NEXT")
         self.ln(after)
@@ -57,7 +66,7 @@ class Sheet(FPDF):
             self.add_page()
         self.ln(3)
         self.text_(text, 12, True, NAVY, 0.5)
-        self.set_draw_color(*NAVY)
+        self.set_draw_color(*KHAKI)
         self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
         self.ln(2)
 
