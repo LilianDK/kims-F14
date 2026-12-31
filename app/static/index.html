@@ -31,6 +31,7 @@
     <a id="nav-sources" data-can="source.name" href="#daten">Datenkatalog</a>
     <a id="nav-standards" data-can="area.standards" href="#vorgaben">Vorgaben</a>
     <a id="nav-packages" data-can="area.sbom" href="#pakete">Pakete</a>
+    <a id="nav-knowledge" data-can="action.chat" href="#wissen" data-en="Knowledge graph">Wissensgraph</a>
     <a id="nav-report" data-can="area.report" href="#report">Management-Report</a>
     <a id="nav-admin" href="#verwaltung" hidden>Verwaltung</a>
   </nav>
@@ -226,18 +227,26 @@
     <p class="lead">Inventar und Dokumentation aller KI-Anwendungen. Alle 12 Felder des „AI system factsheet“ stehen im Factsheet der Anwendung.
       Factsheets im Entwurf hat noch niemand geprüft. Risikostufen sind eine Orientierung und keine Rechtsberatung.</p>
   </div>
+  <section id="chat" class="panel chat" aria-labelledby="chat-title" data-can="action.chat">
+    <div class="results-head"><h2 id="chat-title" data-en="Ask the governance graph">Frag den Governance-Graphen</h2><span class="spacer"></span>
+      <button id="chat-fold" class="ghost" type="button" aria-expanded="true" aria-controls="chat-log" hidden></button><button id="chat-clear" class="ghost" type="button" data-en="Start over" hidden>Neu beginnen</button><a class="button" href="#wissen" data-en="How it works">So funktioniert es</a></div>
+    <p id="chat-off" class="notice" hidden></p>
+    <div id="chat-log" class="chat-log" tabindex="0" role="region" aria-labelledby="chat-title" hidden></div>
+    <p id="chat-status" class="visually-hidden" role="status"></p>
+    <form id="chat-form" class="chat-form"><textarea id="chat-input" class="input" rows="2" maxlength="1000" placeholder="Zum Beispiel: Welche Abteilungen trifft es, wenn gemma4 ausfällt?" data-en-placeholder="For example: Which departments are hit if gemma4 fails?" aria-label="Frage an den Chat" data-en-aria-label="Question to the chat"></textarea><button id="chat-send" class="primary" type="submit" data-en="Ask">Fragen</button></form>
+    <div id="chat-examples" class="chat-buttons" role="group" aria-label="Beispielfragen" data-en-aria-label="Example questions"></div>
+    <p id="chat-note" class="hint"></p>
+  </section>
   <div class="stats-head">
     <div id="countings" class="countings" role="group" aria-label="Zählweise"></div>
     <span id="counting-note" class="hint"></span>
   </div>
   <div id="stats" class="stats" role="group" aria-label="KI-Anwendungen je Risikostufe nach KI-Verordnung"></div>
-  <div id="list-columns" class="list-columns">
   <div class="panel">
     <div class="results-head">
       <div class="count" role="status"><strong id="count">0</strong> KI-Anwendungen</div>
       <span class="spacer"></span>
       <a class="button" href="api/export" data-can="action.export" download>Excel exportieren</a>
-      <button id="chat-open" class="secondary" type="button" hidden>Chat öffnen</button>
       <button id="new-open" data-can="action.create" class="primary" type="button">+ Neue KI-Anwendung</button>
     </div>
     <div class="filters">
@@ -252,15 +261,6 @@
       <table><thead id="head"></thead><tbody id="rows"></tbody></table>
     </div>
     <p id="empty" class="hint"></p>
-  </div>
-  <section id="chat" class="panel chat" aria-labelledby="chat-title" hidden>
-    <div class="results-head"><h2 id="chat-title">Chat</h2><span class="spacer"></span><button id="chat-clear" class="ghost" type="button" hidden>Neu beginnen</button><button id="chat-close" class="icon" type="button" aria-label="Chat schließen">✕</button></div>
-    <p class="hint">Hier antwortet eine KI. Zahlen und Tabellen kommen aus KIMS, den Text formuliert ein Sprachmodell. Prüfe ihn an den Belegen. Der Chat ändert nichts und speichert keine Gespräche.</p>
-    <div id="chat-start"><p>Zum Beispiel:</p><div id="chat-examples" class="chat-buttons"></div></div>
-    <div id="chat-log" class="chat-log"></div>
-    <p id="chat-status" class="visually-hidden" role="status"></p>
-    <form id="chat-form" class="chat-form"><textarea id="chat-input" class="input" rows="2" maxlength="1000" placeholder="Frage stellen …" aria-label="Frage an den Chat"></textarea><button id="chat-send" class="primary" type="submit">Fragen</button></form>
-  </section>
   </div>
 </div>
 
@@ -413,10 +413,40 @@
   </div>
 </div>
 
+<div id="knowledge" hidden>
+  <div class="page-head">
+    <h1 tabindex="-1" data-en="Knowledge graph">Wissensgraph</h1>
+    <p class="lead" data-en="How the chat works: the ontology says what exists and how it is connected, the graph holds your data, and Graph-RAG gets the facts for an answer from it.">Wie der Chat arbeitet: Die Ontologie sagt, was es gibt und wie es zusammenhängt, der Graph enthält eure Daten, und Graph-RAG holt daraus die Fakten für eine Antwort.</p>
+  </div>
+  <div id="kg-tabs" class="tabs" role="tablist" aria-label="Bereiche" data-en-aria-label="Sections">
+    <button type="button" role="tab" id="kg-tab-way" aria-controls="kg-way" data-en="From question to answer">Von der Frage zur Antwort</button>
+    <button type="button" role="tab" id="kg-tab-ontology" aria-controls="kg-ontology" data-en="Ontology">Ontologie</button>
+    <button type="button" role="tab" id="kg-tab-graph" aria-controls="kg-graph" data-en="Graph">Graph</button>
+    <button type="button" role="tab" id="kg-tab-queries" aria-controls="kg-queries" data-en="Queries">Abfragen</button>
+  </div>
+  <section id="kg-way" class="panel" role="tabpanel" aria-labelledby="kg-tab-way"></section>
+  <section id="kg-ontology" class="panel" role="tabpanel" aria-labelledby="kg-tab-ontology" hidden>
+    <h2 data-en="Ontology">Ontologie</h2>
+    <p class="hint" data-en="All classes in KIMS and their relations. Select a class to see what it means and what it is connected to. Names from AIRO, the AI Risk Ontology, are given where the meaning matches.">Alle Klassen in KIMS und ihre Beziehungen. Wähle eine Klasse, um zu sehen, was sie bedeutet und womit sie zusammenhängt. Namen aus AIRO, der AI Risk Ontology, stehen dabei, wo die Bedeutung passt.</p>
+    <div class="table-wrap model-wrap" tabindex="0" role="region" aria-label="Bild der Ontologie" data-en-aria-label="Picture of the ontology"><svg id="kg-model" role="group" aria-label="Klassen der Ontologie" data-en-aria-label="Classes of the ontology"></svg></div>
+    <div id="kg-class"></div>
+    <div id="kg-relations"></div>
+  </section>
+  <section id="kg-graph" class="panel" role="tabpanel" aria-labelledby="kg-tab-graph" hidden>
+    <h2 data-en="Graph">Graph</h2>
+    <p id="kg-counts" class="hint"></p>
+    <form id="kg-find" class="inline-form"><label for="kg-search" data-en="Find an entry">Eintrag finden</label><input id="kg-search" class="input" type="search" maxlength="200" placeholder="gemma4, docsi, TD-03 …"><button class="secondary" type="submit" data-en="Search">Suchen</button></form>
+    <div id="kg-hits" class="chat-buttons" role="status"></div>
+    <div class="table-wrap kg-wrap" tabindex="0" role="region" aria-label="Bild des Graphen" data-en-aria-label="Picture of the graph"><svg id="kg-svg" role="group" aria-label="Eintrag mit seinen Nachbarn" data-en-aria-label="Entry with its neighbours"></svg></div>
+    <div id="kg-node"></div>
+  </section>
+  <section id="kg-queries" class="panel" role="tabpanel" aria-labelledby="kg-tab-queries" hidden></section>
+</div>
+
 <div id="admin" hidden>
   <div class="page-head">
     <h1 tabindex="-1">Verwaltung</h1>
-    <p class="lead">Datenmodell, Rollen und Rechte, Prompts, Risikokatalog, Gesamtexport und Änderungsprotokoll.</p>
+    <p class="lead">Datenmodell, Rollen und Rechte, KI und Suche, Prompts, Risikokatalog, Gesamtexport und Änderungsprotokoll.</p>
   </div>
   <nav id="admin-nav" class="panel admin-nav" aria-label="Inhalt der Verwaltung"></nav>
   <section id="model-panel" class="panel" hidden>
@@ -456,6 +486,14 @@
     <button id="season-rush" class="secondary" type="button" hidden>15 Minuten Pause vorspulen</button>
     <div id="season-msg" class="msg" role="status"></div>
   </section>
+  <form id="ai-form" class="panel" data-can="admin.ai" novalidate>
+    <h2 tabindex="-1" data-en="AI and search">KI und Suche</h2>
+    <p class="hint"><span data-en="Everything the chat works with. Changes apply from the next question. An empty number field or “Default” restores the default. The prompts of the chat are below under “Prompts”.">Alles, womit der Chat arbeitet. Änderungen gelten ab der nächsten Frage. „Standard“ stellt den mitgelieferten Wert wieder her. Die Prompts des Chats stehen weiter unten unter „Prompts“.</span> <a href="#wissen" data-en="How it all works together">Wie alles zusammenspielt</a></p>
+    <div id="ai-groups"></div>
+    <div id="ai-msg" class="msg" role="status"></div>
+    <div class="panel-foot"><button id="ai-discard" class="ghost" type="button" data-en="Discard">Verwerfen</button><span class="spacer"></span><button id="ai-save" class="primary" type="submit" data-en="Save settings">Einstellungen speichern</button></div>
+    <details><summary data-en="Log of changes">Protokoll der Änderungen</summary><ol id="ai-log" class="history"></ol></details>
+  </form>
   <form id="prompt-form" class="panel" data-can="admin.prompt">
     <h2 tabindex="-1">Prompts</h2>
     <p class="hint">Jedes Merkmal aus Art. 3 Nr. 1 KI-Verordnung und jedes Feld mit KI-Hilfe hat einen eigenen Prompt, dazu kommt je Gruppe ein gemeinsamer Teil. Die Texte stützen sich auf Erwägungsgrund 12 und die nicht bindenden <a href="https://ai-act-service-desk.ec.europa.eu/sites/default/files/2025-08/commission_guidelines_on_the_definition_of_an_artificial_intelligence_system_established_by_regulation_eu_20241689_ai_actenglish_nf2skcqfrtjdfggjavcodopcwz4_112455.PDF" target="_blank" rel="noopener noreferrer">Leitlinien der Kommission<span class="visually-hidden"> (englisch, neues Fenster)</span></a> und sind juristisch nicht geprüft. Sprachmodell: <span id="prompt-model"></span></p>

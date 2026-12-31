@@ -18,6 +18,7 @@ import measures
 import model
 import prompts
 import schema
+import settings
 import sources
 import store
 import trail
@@ -184,6 +185,8 @@ class _Names:
             return f"{state.get('vuln') or state.get('cve')} {state['name']}"
         if table == "prompt_texts":
             return next((p["title"] for c in prompts.CHECKS for p in c["parts"] if p["key"] == parts[0]), parts[0])
+        if table == "settings":
+            return settings.label(parts[0]) if parts[0] in settings.SPECS else parts[0]
         if table == "ai_drafts":
             return state["field"]
         if table in ("risk_checks", "assessments", "slides", "risk_levels", "trail_settings", "standards_feed", "protokoll"):
@@ -360,6 +363,7 @@ def _add_field(db, row, state: dict, user: str) -> None:
 
 def _reload(db) -> None:
     fields.load(db)
+    settings.load(db)
     access.refresh()
 
 

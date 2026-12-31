@@ -89,6 +89,14 @@ def test_no_secret_leaves_with_the_package(client, monkeypatch):
     assert not any(b"sehr-geheimer-schluessel" in z.read(n) for n in z.namelist()) and b"geheim-123" not in z.read("data/ai_drafts.yaml")
 
 
+def test_settings_come_along_without_keys(client, ids):
+    r = client.put("/api/settings", json={"values": {"llm_url": "http://modell/v1", "llm_api_key": "eigengeheim", "chat_length": 700}, "revision": client.get("/api/settings").json()["revision"]})
+    assert r.status_code == 200, r.text
+    z, _, records = pack(client)
+    assert {r["key"]: r["value"] for r in records("setting")}["chat_length"] == "700" and not any(b"eigengeheim" in z.read(n) for n in z.namelist())
+    assert not [n for n in pack(client, ids[0])[0].namelist() if "setting" in n]
+
+
 def test_yaml_and_contracts_follow_the_role(client, ids):
     add(client, ids[:1])
     add(client, ids[1:2], name="Fremd")

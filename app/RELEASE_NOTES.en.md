@@ -2,6 +2,20 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.20.0
+
+- The chat is now at the top of the start page, with an input field and example questions. The search field of the list still accepts questions
+- The chat also answers without a language model: it then understands questions by fixed rules and shows numbers and tables, but no AI text. The same applies when the model cannot be reached
+- Below each answer you can see how it was created: query, search method, model, versions of the prompts and revision of the settings
+- New page "Wissensgraph" (knowledge graph): the way from question to answer with the current values, the ontology as a picture, the graph with your data to click through, and all queries with examples
+- Administration, new section "KI und Suche" (AI and search): address, model and temperature of the language model, embeddings, reranker, number of hits, search depth, thresholds and length of answers, with defaults to reset to and a connection test. Every change is in the change log
+- KIMS never shows API keys. They are not in the database and are only valid for the address they were entered for
+- The prompts of the chat can be changed under administration, with versions like the others
+- Log of questions for administrators: who asked which kind of question and when, initially without the wording and deleted after 90 days
+- Hits of the text search bring their context from the graph
+- Chat, knowledge graph and "AI and search" are also available in English, the switch for it follows
+- New right to set up AI, text search, graph and chat, initially only for administrators
+
 ## 0.19.1
 
 - Export: the data catalogue lists the stored values for all choices, those for the result of the elements of Article 3(1) were wrong. Empty risk fields are now part of the export

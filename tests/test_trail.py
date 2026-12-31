@@ -240,9 +240,7 @@ def test_ai_is_named_as_source(client, first, monkeypatch):
 
 def test_secrets_never_reach_the_log(client):
     with store.writing() as db:
-        db.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
-    with store.writing() as db:
-        db.executemany("INSERT INTO settings VALUES (?, ?)", [("llm_api_key", "sk-geheim-1"), ("llm_model", "gemma4")])
+        db.executemany("INSERT INTO settings VALUES (?, ?, '', '', 1)", [("llm_api_key", "sk-geheim-1"), ("llm_model", "gemma4")])
     with store.logged() as db:
         text = "".join(r["payload"] for r in db.execute("SELECT payload FROM log.trail WHERE object = 'settings'"))
     assert "sk-geheim" not in text and trail.MASKED in text and "gemma4" in text

@@ -6,7 +6,8 @@ Eine weitere Prüfung (zum Beispiel Bereichsausschluss) kommt als Eintrag in CHE
 import hashlib
 
 import assist
-import config
+import chatprompts
+import settings
 import criteria
 import slide
 
@@ -17,7 +18,9 @@ CHECKS = [{"id": "art3", "title": "KI-System nach Art. 3 Nr. 1 KI-Verordnung", "
            "parts": [{"key": key, "title": title, "text": assist.PROMPTS[key]} for key, title in
                      [("domain", "Zweck: Anwendungsbereich"), ("goal", "Zweck: Ziel"), ("capability", "Zweck: Fähigkeit"), ("misuse", "Vorhersehbare Fehlanwendung"), ("risk", "Risikostufe")]]},
           {"id": "slide", "title": "Folie im Marketing Material", "common": slide.COMMON_PROMPT, "format": lambda keys: slide.answer_format(),
-           "parts": [{"key": p["key"], "title": p["title"], "text": slide.PROMPTS[p["key"]]} for p in slide.PARTS]}]
+           "parts": [{"key": p["key"], "title": p["title"], "text": slide.PROMPTS[p["key"]]} for p in slide.PARTS]},
+          {"id": "chat", "title": "Chat zum Inventar", "common": chatprompts.COMMON, "format": lambda keys: chatprompts.fixed(keys[0]),
+           "parts": [{"key": key, "title": title, "text": text} for key, title, text in chatprompts.PARTS]}]
 DEFAULTS = {key: text for check in CHECKS for key, text in [(check["id"], check["common"]), *((p["key"], p["text"]) for p in check["parts"])]}
 OLD_DEFAULT = "93c3c94fc5ec57793a034f568a69f6403bd12f2ec02bb200d21513685c89190f"          # bis 0.13 gab es einen Prompt für alle Merkmale, das ist die Prüfsumme des mitgelieferten
 TABLE = """
@@ -62,5 +65,5 @@ def view(db) -> dict:
     def part(key, title):
         return {"key": key, "title": title, **current(db, key), "default": DEFAULTS[key],
                 "versions": [dict(r) for r in db.execute("SELECT version, text, user, at FROM prompt_texts WHERE key = ? ORDER BY version DESC", (key,))]}
-    return {"model": config.LLM_MODEL, "address": config.LLM_BASE_URL,
+    return {"model": settings.get("llm_model"), "address": settings.get("llm_url"),
             "checks": [{"title": c["title"], "common": part(c["id"], "Gemeinsamer Teil"), "parts": [{**part(p["key"], p["title"]), "fixed": c["format"]([p["key"]])} for p in c["parts"]]} for c in CHECKS]}

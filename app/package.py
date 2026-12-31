@@ -34,7 +34,7 @@ VERSION = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip(
 TABLE = "CREATE TABLE IF NOT EXISTS exports (id TEXT PRIMARY KEY, at TEXT NOT NULL, user TEXT NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, records INTEGER NOT NULL, files INTEGER NOT NULL, hash TEXT NOT NULL);"
 # Tabelle: Objekt im Datenkatalog. Andere Tabellen heißen im Paket wie in der Datenbank
 OBJECTS = {"systems": "system", "chapters": "chapter", "datasets": "dataset", "sboms": "sbom", "components": "component", "risk_checks": "check", "measures": "measure", "assessments": "assessment", "requirement_checks": "requirement_check", "requirements": "requirement",
-           "slides": "slide", "materials": "material", "sources": "source", "people": "person", "roles": "role", "prompt_texts": "prompt", "additional_risks": "risk", "audit": "audit", "exports": "export"}
+           "slides": "slide", "materials": "material", "sources": "source", "people": "person", "roles": "role", "prompt_texts": "prompt", "additional_risks": "risk", "audit": "audit", "exports": "export", "settings": "setting"}
 LEFT_OUT = {"seeded": "internal marker", "trail_head": "belongs to the change log", "embeddings": "can be recomputed", "vuln_records": "public lists of OSV.dev, NVD and CISA, not data of this application", "sbom_files": "stored as files", "prompts": "no longer used, contained in prompt",
             "chat_log": "personal data with its own retention period"}
 SPLIT = {"risk_checks": "risk", "assessments": "indicator", "slides": "part"}         # eine Zeile enthält mehrere Einträge
@@ -43,6 +43,7 @@ _WHO = {"Von": "user", "Am": "at"}
 KEYS = {
     "system": {"Nr.": "number", "Geprüft von und am": "reviewed_by, reviewed_at", "Geändert von und am": "updated_by, updated_at"}, "choice": {"Feld": "field", "Kürzel oder Wert": "label", "Langer Name": "name", "Stillgelegt": "retired"},
     "criterion": {"Merkmal": "criterion", "Ergebnis": "result", "Begründung": "reason", "Herkunft": "origin", "Modell": "model", **_WHO}, "chapter": {"Kapitel": "chapter", "Version": "version", "Text": "text", **_WHO},
+    "setting": {"Einstellung": "key", "Wert": "value", "Stand": "revision", **_WHO},
     "person": {"Name": "name", "Rolle": "role_id", "Zugeordnete Anwendungen": "systems"}, "audit": {**_WHO, "Aktion": "action", "Einzelheit": "detail"},
     "trail": {"Nr.": "seq", **_WHO, "Quelle": "source", "Anfrage": "request", "Gehört zu": "object, key", "Version": "version", "Aktion": "op", "Stand": "payload", "Prüfsumme": "hash"},
     "prompt": {"Version": "version", "Text": "text", **_WHO}, "role": {"Name": "name", "Geltungsbereich": "scope", "Rechte": "rights"}, "dataset": {"Nr.": "number", "Art": "role", "Gehört zu Testdatensatz": "test_id"},

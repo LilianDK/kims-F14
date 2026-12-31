@@ -24,6 +24,7 @@ Aufbau:
   vcio.py       Bewertung nach VDE SPEC 90012, Grundlage des Management-Reports
   criteria.py   Prüfung der Merkmale nach Art. 3 Nr. 1 KI-Verordnung
   assist.py     KI-Hilfe beim Ausfüllen: Texte, Risikostufe, Fehlanwendungen
+  lang.py       Texte auf Deutsch und Englisch
   llm.py        Aufruf des On-Prem-LLM
   prompts.py    Prompt dafür, von Admins änderbar
   risks.py      Risikokatalog mit den Gruppen Macro, MITRE und Additional Risks
@@ -32,7 +33,10 @@ Aufbau:
   ontology.py   Namen der Beziehungen zwischen den Objekten
   graph.py      Graph daraus und die Abfragen, die der Chat stellen darf
   textsearch.py Textsuche für den Chat, auf Wunsch mit Embeddings
-  chat.py       Fragen in Abfragen übersetzen, Antworten formulieren und prüfen
+  chat.py       Fragen in Abfragen übersetzen, Antworten formulieren und prüfen, chatprompts.py die Prompts dafür
+  rules.py      Fragen ohne Sprachmodell nach festen Regeln verstehen
+  chatlog.py    Protokoll der Fragen
+  settings.py   Einstellungen für KI, Textsuche, Graph und Chat, connections.py Probeaufrufe
   portal.py     Anmeldung aus app-portal
   access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
@@ -61,6 +65,7 @@ import config
 import criteria
 import datasets
 import inventory
+import lang
 import llm
 import marketing
 import materials
@@ -68,6 +73,7 @@ import measures
 import risks
 import sbom
 import schema
+import settings
 import slide
 import sources
 import standardfeed
@@ -109,7 +115,8 @@ app.add_middleware(GZipMiddleware, minimum_size=2000)   # die Paketliste hat meh
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    """Schreibzugriffe von fremden Seiten abweisen, Sicherheits-Header setzen, kein veralteter Stand im Browser."""
+    """Sprache setzen, Schreibzugriffe von fremden Seiten abweisen, Sicherheits-Header setzen, kein veralteter Stand im Browser."""
+    lang.use(request.cookies.get(lang.COOKIE))
     if request.method not in ("GET", "HEAD") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         response = JSONResponse({"detail": "Verboten"}, 403)
     else:
@@ -178,7 +185,7 @@ def get_schema(user: LoggedIn):
     setup = catalogs.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
     return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "sections": schema.sections([f["key"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")]), "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": {**sources.LIMITS, **schema.LIMITS}, "source_fields": allowed(sources.FIELDS, "source"), "source_groups": sources.GROUPS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
-            "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL), "chat": chat.examples(user) if config.LLM_BASE_URL and user.reads(access.CHAT) else [],
+            "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(settings.get("llm_url")), "chat": chat.examples(user) if user.reads(access.CHAT) else [],
             "measure_states": measures.STATES if user.reads("area.risks") else {},
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
             "materials": {"types": list(materials.TYPES), "slide_words": slide.MAX_WORDS},

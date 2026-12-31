@@ -127,9 +127,13 @@ The first download takes a few minutes and transfers up to 2 GB, depending on th
 
 ## Language model
 
+All values in this section except `LLM_CA_FILE` and `EVALUATION_TOKEN` can also be changed under administration, section "KI und Suche" (AI and search). The environment then only provides the default. Whoever has the right to do this decides which server receives content from the inventory. At the start this is only Admin.
+
+API keys are never in the database and never in a response of the server. Keys entered in the interface are stored in `ki_schluessel.json` in the data folder, readable only for the account of the app. A key is only valid for the address it was set for. The key from the environment is never sent to another address either.
+
 | Variable | Helm value | Meaning |
 |---|---|---|
-| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-compatible server, ending in `/v1`. Empty: the buttons for generating are disabled and there is no chat |
+| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-compatible server, ending in `/v1`. Empty: the buttons for generating are disabled and the chat works with fixed rules |
 | `LLM_MODEL` | `llm.model` | model name, default `gemma4` |
 | `LLM_API_KEY` | secret `kims-f14-secrets` | only if the server requires a key |
 | `EVALUATION_TOKEN` | secret `kims-f14-secrets` | key for test results from the evaluation, see above |
@@ -143,13 +147,17 @@ Create the secret: `kubectl create secret generic kims-f14-secrets -n kims-f14 -
 
 ## Chat
 
-In the list of AI applications, pressing Enter in the search field asks a question. The answer is created like this:
+The input is at the top of the start page, and the search field of the list accepts questions too. The page "Wissensgraph" (knowledge graph) shows the process, the ontology, the graph and the queries in the app. The answer is created like this:
 
-1. The language model translates the question into a query from a fixed catalogue (`app/graph.py`). For this it sees the question and the names of the fields the person may read. It never writes SQL.
+1. The language model translates the question into a query from a fixed catalogue (`app/graph.py`). For this it sees the question and the names of the fields the person may read. It never writes SQL. Without a language model, fixed rules take over (`app/rules.py`) and step 3 is skipped.
 2. KIMS runs the query with the rights of the person. This settles the table, numbers and sources.
 3. The language model turns this into a text. If a sentence has no evidence, or contains a number that is not in the evidence, KIMS shows only the table. KIMS does not check whether a sentence reflects its evidence correctly.
 
-Conversations are not stored, the log only holds the kind of query and its duration. At the start, Admin and Risk Manager have the right to ask questions. The catalogue covers: impact, counting and filtering (including your own fields), profile, risks, measures, vulnerabilities, common causes, missing details and text search.
+Conversations are not stored. The log of questions (`app/chatlog.py`) holds person, time, kind of query, model and revision of the settings. It stores the wording only if an administrator turns that on. Entries expire after 90 days, the period can be changed. The log is not part of the change log, because it could not be deleted from there. At the start, Admin and Risk Manager have the right to ask questions. The catalogue covers: impact, counting and filtering (including your own fields), profile, risks, measures, vulnerabilities, common causes, missing details and text search.
+
+The limits are in `app/settings.py` with default, range and explanation, the prompts in `app/chatprompts.py`. Only the check of the evidence is fixed.
+
+KIMS builds the graph in memory for every question, from data already limited to the rights of the person. With a few thousand applications this becomes too slow and needs a graph that stays in memory.
 
 The text search looks for words. With `EMBED_BASE_URL` (OpenAI-compatible, `/embeddings`) it also searches by meaning, and with `RERANK_BASE_URL` (`/rerank` as in vLLM) another model sorts the hits. In the cluster both are under `search` in the values, keys as `EMBED_API_KEY` and `RERANK_API_KEY` in the secret.
 

@@ -3,6 +3,20 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.20.0
+
+- Der Chat steht jetzt oben auf der Startseite, mit Eingabefeld und Beispielfragen. Das Suchfeld der Liste nimmt weiter Fragen an
+- Ohne Sprachmodell antwortet der Chat trotzdem: Er versteht Fragen dann nach festen Regeln und zeigt Zahlen und Tabellen, aber keinen Text der KI. Das gilt auch, wenn das Modell gerade nicht erreichbar ist
+- Unter jeder Antwort steht, wie sie zustande kam: Abfrage, Suchverfahren, Modell, Versionen der Prompts und Stand der Einstellungen
+- Neue Seite „Wissensgraph“: der Weg von der Frage zur Antwort mit den aktuellen Werten, die Ontologie als Bild, der Graph mit euren Daten zum Durchklicken und alle Abfragen mit Beispielen
+- Verwaltung, neuer Abschnitt „KI und Suche“: Adresse, Modell und Temperatur des Sprachmodells, Embeddings, Reranker, Trefferzahl, Suchtiefe, Schwellen und Länge der Antworten, mit Standardwerten zum Zurücksetzen und einem Test der Verbindung. Jede Änderung steht im Änderungsprotokoll
+- API-Schlüssel zeigt KIMS nie an. Sie stehen nicht in der Datenbank und gelten nur für die Adresse, für die sie eingetragen wurden
+- Die Prompts des Chats lassen sich in der Verwaltung ändern, mit Versionen wie die anderen
+- Protokoll der Fragen für Admins: wer wann welche Art von Frage gestellt hat, zum Start ohne Wortlaut und mit Löschung nach 90 Tagen
+- Treffer der Textsuche bringen ihren Zusammenhang aus dem Graphen mit
+- Chat, Wissensgraph und „KI und Suche“ gibt es auch auf Englisch, der Umschalter dafür folgt
+- Neues Recht „KI, Textsuche, Graph und Chat einstellen“, zum Start nur für Admins
+
 ## 0.19.1
 
 - Export: Der Datenkatalog nennt zu allen Auswahlfeldern die gespeicherten Werte, beim Ergebnis der Merkmale nach Art. 3 Nr. 1 waren sie falsch. Leere Felder der Risiken stehen jetzt auch im Export

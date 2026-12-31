@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 
 import access
 import chat
+import chatprompts
 import config
 import graph
 import llm
@@ -136,6 +137,8 @@ def test_every_restriction_counts_or_is_named(client):
     assert sum(int(r["cells"][1]) for r in ask(client, art="liste", gruppe="status", filter=[{"feld": "status", "wert": ""}])["rows"]) == len(ids)
     everyone = ask(client, art="auswirkung", thema="gemma4", filter=[{"feld": "department", "wert": ""}])
     assert len(everyone["rows"]) == 7 and "Ohne diese Einschränkung sind es 7 von 12" in str(ask(client, art="auswirkung", thema="gemma4", **bought)["notes"])
+    twice = {"filter": [{"feld": "name", "wert": "Gemma4"}]}
+    assert len(ask(client, art="auswirkung", thema="gemma4", **twice)["rows"]) == 7
     assert ask(client, art="suche", thema="docsi")["understood"].startswith("Steckbrief")
     assert len(ask(client, art="fehlt", thema="Status", **bought)["rows"]) == 2
     assert len(ask(client, art="risiken", unbehandelt=False, filter=[{"feld": "risk", "wert": "Hoch"}])["rows"]) == 2
@@ -213,6 +216,12 @@ def test_question_becomes_a_query_then_a_text_with_evidence(client, model):
     assert t["sentences"] == [{"text": "Betroffen sind 7 von 12 KI-Anwendungen.", "facts": [1]}] and t["facts"][0].startswith("KI-Modell gemma4")
 
 
+def test_invented_restrictions_are_dropped(client, model):
+    model.answers = [{"art": "risiken", "unbehandelt": True, "filter": [{"feld": "risk", "wert": "Hochrisiko"}]}, {"art": "massnahmen", "ueberfaellig": True, "filter": [{"feld": "stand", "wert": "offen"}]}, {"art": "risiken", "filter": [{"feld": "risk", "wert": "Hochrisiko"}]}]
+    asked = [client.post("/api/chat", json={"question": q}).json()["query"] for q in ("Welche hohen Risiken haben noch keine Maßnahme?", "Welche Maßnahmen sind überfällig?", "Welche Risiken haben Hochrisiko-Systeme?")]
+    assert [len(q["filter"]) for q in asked] == [0, 0, 1] and asked[0]["unbehandelt"] and asked[1]["ueberfaellig"]
+
+
 def test_unusable_queries_are_repeated_once_then_the_text_is_searched(client, model):
     model.answers = [{"art": "liste", "filter": [{"feld": "risk", "wert": "gelb"}]}, {"art": "liste", "filter": [{"feld": "risk", "wert": "minimal"}]}]
     assert client.post("/api/chat", json={"question": "Welche sind gelb?"}).json()["query"]["art"] == "liste"
@@ -233,12 +242,46 @@ def test_numbers_may_be_written_differently_but_must_come_from_the_named_fact():
     assert not chat.checked('{"saetze": [{"text": "Fällig am 31.01.2027.", "fakten": [1]}]}', known)
 
 
-def test_failing_model_is_reported_and_buttons_still_work(client, model):
+def test_failing_or_missing_model_falls_back_to_fixed_rules(client, model, monkeypatch):
     model.answers = [llm.LLMError("Der KI-Server ist nicht erreichbar.")]
-    r = client.post("/api/chat", json={"question": "Hallo"})
-    assert r.status_code == 502 and "nicht erreichbar" in r.json()["detail"]
-    assert ask(client, art="liste")["rows"]
+    a = client.post("/api/chat", json={"question": "Welche Anwendungen nutzen gemma4?"}).json()
+    assert len(a["rows"]) == 7 and not a["writes"] and a["how"]["way"] == "feste Regeln" and any("nicht erreichbar" in n and "festen Regeln" in n for n in a["notes"])
+    monkeypatch.setattr(config, "LLM_BASE_URL", "")
+    a = client.post("/api/chat", json={"question": "Welche Anwendungen nutzen gemma4?"}).json()
+    assert len(a["rows"]) == 7 and "kein Sprachmodell" in str(a["notes"]) and len(model.calls) == 1
+    examples = client.get("/api/schema").json()["chat"]
+    assert len(examples) > 4 and all(client.post("/api/chat", json={"question": e["label"], "query": e["query"]}).status_code == 200 for e in examples)
     assert client.post("/api/chat", json={"question": "  "}).status_code == 400
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Wer ist von CVE-2024-3094 betroffen?", {"art": "auswirkung", "thema": "CVE-2024-3094"}), ("Welche hohen Risiken haben noch keine Maßnahme?", {"art": "risiken", "unbehandelt": True}),
+    ("Welche Risiken sind sehr hoch?", {"art": "risiken", "stufe": "sehr-hoch"}), ("Zeige hohe Risiken", {"art": "risiken", "stufe": "hoch"}), ("Welche Maßnahmen sind überfällig?", {"art": "massnahmen", "ueberfaellig": True}),
+    ("Welche Maßnahmen sind in Arbeit?", {"art": "massnahmen", "stand": "arbeit"}), ("Welche Sicherheitslücken werden ausgenutzt?", {"art": "luecken", "stufe": "ausgenutzt"}), ("Wie viele Anwendungen gibt es je Status?", {"art": "liste", "gruppe": "status"}),
+    ("Welche KI-Anwendungen sind eingekauft?", {"art": "liste"}), ("Wo fehlt die SBOM?", {"art": "fehlt", "thema": "sbom"}), ("Bei welchen Anwendungen ist der Status noch offen?", {"art": "fehlt", "thema": "Status"}), ("Was steht zu Löschfristen?", {"art": "suche", "thema": "Löschfristen"}),
+    ("Welche Ursachen haben mehrere Risiken?", {"art": "ursachen"}), ("Which high risks have no measure yet?", {"art": "risiken", "unbehandelt": True}), ("How many applications are there per status?", {"art": "liste", "gruppe": "status"}),
+    ("Which measures are overdue?", {"art": "massnahmen", "ueberfaellig": True}), ("Which vulnerabilities are critical?", {"art": "luecken", "stufe": "critical"}), ("How many applications are there?", {"art": "liste"})])
+def test_fixed_rules_understand_common_questions(client, question, expected):
+    query = client.post("/api/chat", json={"question": question}).json()["query"]
+    assert query | expected == query, query
+    if "eingekauft" in question:
+        assert query["filter"] == [{"feld": "sourcing", "wert": "eingekauft", "nicht": False}]
+
+
+def test_answers_follow_the_chosen_language(client, model):
+    client.cookies.set("kims_lang", "en")
+    model.answers = [{"art": "liste", "filter": [{"feld": "sourcing", "wert": "Purchased"}]}, {"saetze": [{"text": "Two of twelve applications match.", "fakten": [1]}]}]
+    a = client.post("/api/chat", json={"question": "Which applications are purchased?"}).json()
+    assert a["summary"].startswith("2 of 12 AI applications match") and a["columns"][0] == "AI application"
+    assert client.post("/api/chat/text", json={"question": "x", "query": a["query"]}).json()["sentences"] and "alle Sätze auf Englisch" in model.calls[1]
+    umlauts = "äöüßÄÖÜ„"
+    for query in [{"art": q} for q in graph.ABOUT if q not in ("suche", "steckbrief", "auswirkung")] + [{"art": "auswirkung", "thema": "gemma4"}, {"art": "unklar"}, {"art": "suche", "thema": "zzz"}]:
+        a = ask(client, **query)
+        fixed = a["understood"] + a["summary"] + "".join(a["columns"]) + "".join(x["label"] for x in a["next"])
+        assert not set(umlauts) & set(fixed), (query, fixed)
+    g = client.get("/api/graph").json()
+    assert not set(umlauts) & set(json.dumps([g["queries"], g["settings"], g["relations"], [[o["title"], o["text"]] for o in g["objects"]]], ensure_ascii=False).replace("Löschfristen", ""))
+    client.cookies.delete("kims_lang")
 
 
 def test_instructions_in_stored_texts_stay_data(client, model):
@@ -256,7 +299,7 @@ def test_text_search_finds_word_stems_and_splits_long_texts():
     assert textsearch.by_words("Was steht zu Löschfristen?", passages) == [0] and textsearch.by_words("und der die", passages) == []
     assert textsearch.by_words('" OR *', passages) == []
     parts = textsearch.split("Kurz.\n\n" + "Ein Satz mit Inhalt. " * 200)
-    assert all(0 < len(p) <= textsearch.SIZE for p in parts) and "".join(parts).count("Inhalt") == 200
+    assert all(0 < len(p) <= 900 for p in parts) and "".join(parts).count("Inhalt") == 200
 
 
 def test_meaning_search_and_reranker_are_optional_and_may_fail(client, monkeypatch):
@@ -282,5 +325,5 @@ def test_meaning_search_and_reranker_are_optional_and_may_fail(client, monkeypat
 
 def test_queries_and_catalogue_stay_in_step():
     kinds = Query.model_fields["art"].annotation.__args__
-    assert set(kinds) == {*graph.QUERIES, "suche"} and all(f'"{k}"' in chat.PLAN for k in kinds)
-    assert access.CHAT in access.BY_ID
+    assert set(kinds) == {*graph.QUERIES, "suche"} and all(f'"{k}"' in chatprompts.fixed("chat_plan") for k in kinds)
+    assert access.CHAT in access.BY_ID and set(graph.ABOUT) == set(graph.ABOUT_EN) == set(kinds) - {"unklar"}

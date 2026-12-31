@@ -1,19 +1,22 @@
 """Schnittstellen der Verwaltung: Prompt, Rollen und Rechte, Datenmodell und Risikokatalog"""
 import hashlib
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 
 import access
 import catalogs
+import chatlog
+import connections
 import fields
 import model
 import package
 import pdf_roles
+import settings
 import store
 from access import Access
-from models import ChapterText, FieldUpdate, NewField, NewRisk, NewRole, Person, RiskLevels, RiskUpdate, RoleUpdate
+from models import ChapterText, FieldUpdate, NewField, NewRisk, NewRole, Person, RiskLevels, RiskUpdate, RoleUpdate, Settings
 from web import Admin, LoggedIn, download
 
 api = APIRouter()
@@ -30,6 +33,37 @@ def get_prompt(user: LoggedIn):
 def put_prompt(key: str, body: ChapterText, user: LoggedIn):
     user.need("admin.prompt")
     return catalogs.save_prompt(key, body.version, body.text, user.name)
+
+
+# ---------- KI, Textsuche, Graph und Chat ----------
+def _ai_editor(user: LoggedIn) -> Access:
+    user.need("admin.ai")
+    return user
+
+
+AiEditor = Annotated[Access, Depends(_ai_editor)]
+
+
+@api.get("/api/settings")
+def get_settings(_user: AiEditor):
+    return settings.view()
+
+
+@api.put("/api/settings")
+def put_settings(body: Settings, user: AiEditor):
+    settings.save(body.revision, body.values, user.name)
+    return settings.view()
+
+
+@api.post("/api/settings/test/{service}")
+async def test_connection(service: Literal["llm", "embed", "rerank"], _user: AiEditor):
+    """Kleiner Probeaufruf mit den gespeicherten Einstellungen, ohne Inhalte aus dem Inventar"""
+    return await connections.test(service)
+
+
+@api.get("/api/chat/log")
+def get_chat_log(_user: Admin):
+    return chatlog.view()
 
 
 # ---------- Rollen und Rechte ----------

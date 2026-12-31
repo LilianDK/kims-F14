@@ -77,6 +77,7 @@ def _resources() -> list[dict]:
     add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
     add("Schnittstellen", "interface.evaluation", "Evaluation: Testergebnisse übergeben", "yes", hint="Für Personen. Ein Programm wie MLflow meldet sich mit einem eigenen Schlüssel an, siehe README.")
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
+    add("Verwaltung", "admin.ai", "KI, Textsuche, Graph und Chat einstellen", "yes", hint="Legt auch fest, an welchen Server KIMS Inhalte aus dem Inventar schickt.")
     add("Verwaltung", "admin.catalog", "Risikokatalog sehen, Additional Risks und Schwellen der Risikomatrix pflegen", "yes")
     add("Verwaltung", TRAIL, "Änderungsprotokoll sehen", "yes", hint="Zeigt alle früheren und neuen Werte, auch aus Feldern, die die Rolle sonst nicht lesen darf. Früheres wiederherstellen kann nur ein Admin.")
     return rows

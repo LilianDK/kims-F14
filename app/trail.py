@@ -183,6 +183,11 @@ def _compare(db, table: str, keys: list[str], touched) -> list[tuple]:
     return changes
 
 
+def _mark(table: str, key: str) -> str:
+    """Zeile merken, jede nur einmal. Kein INSERT OR IGNORE: Bei einem Upsert gilt dessen Konfliktregel auch hier und bricht die Änderung ab."""
+    return f"INSERT INTO touched SELECT {table}, {key} WHERE NOT EXISTS (SELECT 1 FROM touched WHERE object = {table} AND key = {key});"
+
+
 def watch(db) -> bool:
     """Vor einer Änderung: Log-Datenbank anhängen und berührte Zeilen merken. Ist sie nicht beschreibbar, scheitert auch die Änderung."""
     if not _has(db, "main", "trail_head"):
@@ -192,10 +197,10 @@ def watch(db) -> bool:
     db.execute("CREATE TEMP TABLE touched (object TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (object, key))")
     for table, keys in tables(db).items():
         for what, sides in (("INSERT", ("NEW",)), ("UPDATE", ("OLD", "NEW")), ("DELETE", ("OLD",))):
-            marks = "".join(f"INSERT OR IGNORE INTO touched VALUES ('{table}', json_array({', '.join(f'CAST({s}.{k} AS TEXT)' for k in keys)}));" for s in sides)
+            marks = "".join(_mark(f"'{table}'", f"json_array({', '.join(f'CAST({s}.{k} AS TEXT)' for k in keys)})") for s in sides)
             db.execute(f'CREATE TEMP TRIGGER "watch_{table}_{what}" AFTER {what} ON main."{table}" BEGIN {marks} END')
     for what, side in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):          # Pakete gehören zu ihrer SBOM
-        db.execute(f'CREATE TEMP TRIGGER watch_components_{what} AFTER {what} ON main.components BEGIN INSERT OR IGNORE INTO touched VALUES (\'sboms\', json_array({side}.sbom_id)); END')
+        db.execute(f"CREATE TEMP TRIGGER watch_components_{what} AFTER {what} ON main.components BEGIN {_mark("'sboms'", f'json_array({side}.sbom_id)')} END")
     db.commit()
     return True
 
