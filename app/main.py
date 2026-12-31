@@ -93,13 +93,15 @@ CSP = "default-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'n
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     trail.start(store.reading)
+    checked = store.stamp()[:-1]          # ohne die Zahl der Schreibvorgänge, denn die meisten ändern beim Start nichts
     with trail.acting(trail.Actor("KIMS", trail.UPDATE)):
         inventory.init()
         access.refresh()
         access.init()
         marketing.seed()
         texts.adopt()
-        trail.start(store.reading, trail.UPDATE)       # was beim Einrichten an store.writing() vorbeiging
+        if store.stamp()[:-1] != checked:       # der Abgleich liest alles, bei vielen Anwendungen dauert er am längsten
+            trail.start(store.reading, trail.UPDATE)       # was beim Einrichten an store.writing() vorbeiging
     if config.TRANSLATE:
         texts.worker.start()
     if config.VULN_UPDATE:
@@ -118,7 +120,7 @@ app = FastAPI(title="KIMS-F14", version=VERSION, lifespan=lifespan, default_resp
 
 
 app.add_middleware(texts.Incoming)
-app.add_middleware(GZipMiddleware, minimum_size=2000)   # die Paketliste hat mehrere Tausend Einträge
+app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=6)   # die Paketliste hat mehrere Tausend Einträge
 
 
 @app.middleware("http")

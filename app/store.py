@@ -43,15 +43,23 @@ def checked():
         raise Invalid(str(exc)) from None
 
 
-_saved = 0      # wie oft diese App gespeichert hat
+_saved = 0                      # wie oft diese App gespeichert hat
+_quiet: tuple = (None, None)    # Stand der Datei nach einem Speichern ohne Folgen und der Stand, der dafür weiter gilt
 
 
 def stamp() -> tuple:
     """Kennung für den Stand der Datenbank. Gleich heißt: Seitdem hat niemand gespeichert, auch keine andere Datei wurde eingespielt.
     Wer etwas im Speicher behält, fragt sie vor dem Lesen ab. Behalten wird immer der ungekürzte Bestand, die Rechte der Person kommen danach."""
+    now_, (after, valid) = (*_file(), _saved), _quiet
+    return valid if now_ == after else now_
+
+
+def _file() -> tuple:
     path = Path(config.DATA_DIR) / "kims.db"
+    if not path.exists():
+        return str(path), 0, 0, 0
     about = path.stat()
-    return str(path), about.st_ino, about.st_mtime_ns, about.st_size, _saved
+    return str(path), about.st_ino, about.st_mtime_ns, about.st_size
 
 
 class Kept:
@@ -93,10 +101,12 @@ def _needs_log():
 
 
 @contextmanager
-def writing(after=None):
-    """Eine Transaktion unter der Sperre. Bei einem Fehler bleibt alles, wie es war. after(db) läuft nach dem Speichern, noch unter der Sperre."""
-    global _saved
+def writing(after=None, quiet: bool = False):
+    """Eine Transaktion unter der Sperre. Bei einem Fehler bleibt alles, wie es war. after(db) läuft nach dem Speichern, noch unter der Sperre.
+    quiet: ändert nur Mitschriften wie das Protokoll des Chats, die in keinem Kept stehen. Was im Speicher liegt, gilt dann weiter."""
+    global _saved, _quiet
     with lock, closing(connect()) as db:
+        valid = stamp()
         with _needs_log():
             watched = trail.watch(db)
         with db:
@@ -111,7 +121,10 @@ def writing(after=None):
             if after:
                 after(db)
         finally:
-            _saved += 1             # erst jetzt stimmt auch, was die App daneben im Speicher hält, zum Beispiel Übersetzungen
+            if quiet:
+                _quiet = ((*_file(), _saved), valid)
+            else:
+                _saved += 1             # erst jetzt stimmt auch, was die App daneben im Speicher hält, zum Beispiel Übersetzungen
 
 
 @contextmanager

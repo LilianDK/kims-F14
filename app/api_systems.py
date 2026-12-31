@@ -31,7 +31,7 @@ api = APIRouter()
 # ---------- Inventar ----------
 @api.get("/api/systems")
 def list_systems(user: LoggedIn):
-    return visible(user)
+    return texts.Reply(visible(user))           # fertig als Antwort, sonst geht FastAPI jeden Wert noch einmal einzeln durch
 
 
 @api.post("/api/systems", status_code=201)

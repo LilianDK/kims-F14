@@ -282,7 +282,12 @@ def _ask(prompt: str) -> str | None:
         return None
 
 
-worker = bilingual.Worker(_Store(), _ask, lambda: settings.get("llm_model"))
+class _Worker(bilingual.Worker):
+    def run_once(self) -> int:
+        return super().run_once() if settings.get("llm_url") else 0         # ohne Sprachmodell gibt es nichts zu holen, und bei vielen Anwendungen warten Hunderttausende
+
+
+worker = _Worker(_Store(), _ask, lambda: settings.get("llm_model"))
 
 
 def state() -> dict:

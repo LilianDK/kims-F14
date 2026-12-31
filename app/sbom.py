@@ -163,14 +163,20 @@ def packages(db) -> list[dict]:
 
 
 def _read_packages(db) -> list[dict]:
-    result: dict[tuple, dict] = {}
-    for r in db.execute("""SELECT c.kind, c.name, c.version, s.system_id, MAX(c.license) AS license FROM components c JOIN sboms s ON s.id = c.sbom_id
-                           GROUP BY c.kind, c.name, c.version, s.system_id"""):
-        package = result.setdefault((r["kind"], r["name"]), {"kind": r["kind"], "name": r["name"], "license": "", "versions": {}})
-        package["license"] = package["license"] or r["license"]
-        package["versions"].setdefault(r["version"], []).append(r["system_id"])
-    for package in result.values():
-        package["systems"] = len({s for ids in package["versions"].values() for s in ids})
+    owner = dict(db.execute("SELECT id, system_id FROM sboms").fetchall())
+    found: dict[tuple, dict] = {}           # (Art, Name): Version: Lizenz und Anwendungen
+    cursor = db.cursor()
+    cursor.row_factory = None               # einfache Tupel, hier kommen schnell eine Million Zeilen
+    for sbom_id, kind, name, version, license_ in cursor.execute("SELECT sbom_id, kind, name, version, license FROM components"):
+        if sbom_id in owner:
+            known = found.setdefault((kind, name), {}).setdefault(version, ["", set()])
+            known[0] = max(known[0], license_)
+            known[1].add(owner[sbom_id])
+    result = {}
+    for (kind, name), versions in found.items():
+        ordered = sorted(versions.items())
+        result[kind, name] = {"kind": kind, "name": name, "license": next((x for _, (x, _) in ordered if x), ""), "versions": {v: sorted(ids) for v, (_, ids) in ordered},
+                              "systems": len(set().union(*(ids for _, ids in versions.values())))}
     return sorted(result.values(), key=lambda p: (-p["systems"], p["name"].lower(), p["kind"]))
 
 

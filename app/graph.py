@@ -67,6 +67,7 @@ class Node:
 class Graph:
     def __init__(self, user: access.Access):
         self.user, self.nodes, self.edges = user, {}, {}
+        self.texts: list[dict] | None = None
         self.systems = detailed(user)
         self.by_id = {s["id"]: s for s in self.systems}
         self.fields = [f for f in schema.FIELDS if user.reads(f"field.{f['key']}")]
@@ -548,6 +549,12 @@ def nothing(_g: Graph, _q: Query) -> Result:
 
 
 def passages(g: Graph) -> list[dict]:
+    if g.texts is None:         # bleibt mit dem Graphen im Speicher, der Suchindex dazu in textsearch.py
+        g.texts = _passages(g)
+    return g.texts
+
+
+def _passages(g: Graph) -> list[dict]:
     """Alle Texte, in denen die Textsuche nachsieht: Kapitel, lange Felder, Begründungen, Maßnahmen, Nachweise und Datenkatalog"""
     result, titles = [], {c["id"]: c["title"] for c in schema.CHAPTERS}
 

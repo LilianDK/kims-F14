@@ -275,7 +275,7 @@ def remember(name: str) -> None:
     with store.reading() as db:         # läuft bei jedem Seitenaufruf, geschrieben wird nur beim ersten Mal
         if db.execute("SELECT 1 FROM people WHERE name = ?", (name,)).fetchone():
             return
-    with store.writing() as db:
+    with store.writing(quiet=True) as db:
         db.execute("INSERT OR IGNORE INTO people VALUES (?, ?)", (name, DEFAULT_ROLE))
 
 

@@ -240,7 +240,7 @@ def export_standards(user: LoggedIn, system: str = standards.ORG):
 @api.get("/api/packages")
 def list_packages(user: LoggedIn):
     user.need_read("area.sbom")
-    return access.packages(user, inventory.packages())
+    return texts.Reply(access.packages(user, inventory.packages()))
 
 
 @api.post("/api/packages/export")
@@ -268,7 +268,7 @@ def _vuln_view(user: Access) -> dict:
 @api.get("/api/vulnerabilities")
 def list_vulnerabilities(user: LoggedIn):
     _vulns(user)
-    return _vuln_view(user)
+    return texts.Reply(_vuln_view(user))
 
 
 @api.post("/api/vulnerabilities/refresh")

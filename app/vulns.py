@@ -92,9 +92,19 @@ def _places(c) -> tuple[list[tuple[str, str, str, str, str]], str]:
     return [], {"model": "", "os": "", "container": ""}.get(kind, "Bestandteile ohne Paketquelle")
 
 
+PACKAGE = ("kind", "name", "version", "source", "distro")
+
+
 def _components(db) -> list[dict]:
-    return [dict(r) for r in db.execute("""SELECT DISTINCT s.system_id, c.kind, c.name, c.version, c.source, c.distro
-                                           FROM components c JOIN sboms s ON s.id = c.sbom_id""")]
+    """Jedes Paket einmal, mit allen Anwendungen, in denen es steckt. Bei vielen Anwendungen wiederholen sich fast alle."""
+    owner = dict(db.execute("SELECT id, system_id FROM sboms").fetchall())
+    result: dict[tuple, dict] = {}
+    cursor = db.cursor()
+    cursor.row_factory = None           # einfache Tupel, hier kommen schnell eine Million Zeilen
+    for sbom_id, *package in cursor.execute(f"SELECT sbom_id, {', '.join(PACKAGE)} FROM components"):
+        if sbom_id in owner:
+            result.setdefault(tuple(package), {})[owner[sbom_id]] = None
+    return [{**dict(zip(PACKAGE, package)), "systems": list(systems)} for package, systems in result.items()]
 
 
 _wanted: tuple = ("", {})
@@ -319,10 +329,9 @@ def _merge(found: dict, key: str, c: dict, fixed: str, source: str, severity: st
     for value, into in ((source, f["sources"]), (manual_id, f["manual"])):
         if value and value not in into:
             into.append(value)
-    hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": []})
+    hit = f["hits"].setdefault((c["kind"], c["name"], c["version"]), {"kind": c["kind"], "name": c["name"], "version": c["version"], "fixed": fixed, "systems": {}})
     hit["fixed"] = hit["fixed"] or fixed
-    if c["system_id"] not in hit["systems"]:
-        hit["systems"].append(c["system_id"])
+    hit["systems"].update(dict.fromkeys(c["systems"]))        # wie eine Liste ohne Doppelte, auch bei tausenden schnell
 
 
 def _manual_hit(m: dict, c: dict) -> tuple[bool, str]:
@@ -370,26 +379,26 @@ def _match(db) -> dict:
 
     for c in _components(db):
         places, reason = _places(c)
-        reasons = unchecked.setdefault(c["system_id"], Counter())
-        if reason:
-            reasons[reason] += 1
+        reasons = [reason] if reason else []
         for place in places:
             label = LABELS[place[0]]
             if place[0] not in loaded:
-                reasons[f"{label}: noch nicht geladen"] += 1
+                reasons.append(f"{label}: noch nicht geladen")
             elif hits(place) is None:
-                reasons["Version nicht lesbar"] += 1
+                reasons.append("Version nicht lesbar")
             else:
-                checked[c["system_id"]] += 1
+                checked.update(c["systems"])
                 for record, d, fixed in hits(place):
                     for key in _names(record, d):
                         known = scores.get(key, {}) if d["severity"] == "unknown" else {}
                         _merge(found, key, c, fixed, label, known.get("severity", d["severity"]), known.get("score", d["score"]), d["summary"], d["published"])
+        for i in c["systems"] if reasons else ():
+            unchecked.setdefault(i, Counter()).update(reasons)
         for m in manual:
             inside, fixed = _manual_hit(m, c)
             if inside:
                 _merge(found, m["cve"], c, fixed, "von Hand", m["severity"], None, m["summary"], m["at"][:10], m["id"])
-    findings = [{**f, "hits": list(f["hits"].values()), "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
+    findings = [{**f, "hits": [{**h, "systems": list(h["systems"])} for h in f["hits"].values()], "exploited": exploited.get(f["id"]), "cert": advised.get(f["id"], [])} for f in found.values()]
     for f in findings:
         if f["severity"] == "unknown" and f["cert"]:
             f["severity"] = min((a["severity"] for a in f["cert"]), key=RANK.get)

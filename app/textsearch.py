@@ -1,6 +1,6 @@
 """Textsuche über die Texte, die eine Person sehen darf, für Fragen, die sich nicht zählen lassen.
 
-Die Wortsuche läuft immer, mit einem Index im Speicher je Anfrage (SQLite FTS5). Mit einem Embedding-Modell kommt eine Suche nach der Bedeutung dazu:
+Die Wortsuche läuft immer, mit einem Index im Speicher (SQLite FTS5), der bleibt, bis sich die Texte ändern. Mit einem Embedding-Modell kommt eine Suche nach der Bedeutung dazu:
 Jeder Textabschnitt bekommt einmal einen Vektor, abgelegt unter der Prüfsumme seines Textes. Geänderte Texte bekommen so von selbst einen neuen.
 Mit einem Reranker sortiert ein drittes Modell die besten Treffer. Fällt eines davon aus, bleibt die Wortsuche.
 """
@@ -10,8 +10,8 @@ import logging
 import re
 import sqlite3
 from array import array
-from contextlib import closing
 from math import sqrt
+from threading import Lock
 
 import settings
 from lang import tr
@@ -45,13 +45,27 @@ def _terms(question: str) -> list[str]:
     return list(dict.fromkeys(w[:-2] if len(w) > 6 else w for w in words))[:20]
 
 
+_lock, _index = Lock(), (None, None)        # der letzte Index und die Liste, zu der er gehört
+
+
+def _indexed(passages: list[dict]) -> sqlite3.Connection:
+    db = sqlite3.connect(":memory:", check_same_thread=False)
+    db.execute("CREATE VIRTUAL TABLE t USING fts5 (place, body, tokenize = 'trigram')")
+    db.executemany("INSERT INTO t (rowid, place, body) VALUES (?, ?, ?)", ((n, p["where"], p["text"]) for n, p in enumerate(passages)))
+    return db
+
+
 def by_words(question: str, passages: list[dict]) -> list[int]:
     terms = _terms(question)
     if not terms or not passages:
         return []
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.execute("CREATE VIRTUAL TABLE t USING fts5 (place, body, tokenize = 'trigram')")
-        db.executemany("INSERT INTO t (rowid, place, body) VALUES (?, ?, ?)", ((n, p["where"], p["text"]) for n, p in enumerate(passages)))
+    global _index
+    with _lock:
+        if _index[0] is not passages:
+            if _index[1]:
+                _index[1].close()
+            _index = (passages, _indexed(passages))
+        db = _index[1]
         match = " OR ".join('"' + t.replace('"', '""') + '"' for t in terms)
         return [r[0] for r in db.execute("SELECT rowid FROM t WHERE t MATCH ? ORDER BY bm25(t) LIMIT ?", (match, settings.get("search_candidates")))]
 
@@ -102,7 +116,7 @@ async def refresh(passages: list[dict]) -> None:
     _running = True
     try:
         texts = {_hash(p["text"]): p["text"] for p in passages}
-        with store.writing() as db:
+        with store.writing(quiet=True) as db:
             known = {r["hash"] for r in db.execute("SELECT hash FROM embeddings WHERE model = ?", (settings.get("embed_model"),))}
             db.executemany("DELETE FROM embeddings WHERE hash = ?", [(h,) for h in known - texts.keys()])
             db.execute("DELETE FROM embeddings WHERE model != ?", (settings.get("embed_model"),))
@@ -110,7 +124,7 @@ async def refresh(passages: list[dict]) -> None:
         for start in range(0, len(missing), BATCH):
             part = missing[start:start + BATCH]
             vectors = await embed([texts[h] for h in part])
-            with store.writing() as db:
+            with store.writing(quiet=True) as db:
                 db.executemany("INSERT OR REPLACE INTO embeddings VALUES (?, ?, ?)", [(h, settings.get("embed_model"), v.tobytes()) for h, v in zip(part, vectors)])
     except llm.LLMError as exc:
         logger.warning("Embeddings: %s", exc)
