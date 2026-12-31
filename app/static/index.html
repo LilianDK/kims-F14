@@ -115,6 +115,14 @@
   </form>
 </dialog>
 
+<dialog id="ob-dialog" class="notes-dialog wide" aria-labelledby="ob-title">
+  <div class="notes-head">
+    <h2 id="ob-title"></h2>
+    <button class="icon" type="button" data-close aria-label="Schließen">✕</button>
+  </div>
+  <div id="ob-body" class="notes-body"></div>
+</dialog>
+
 <dialog id="dk-dialog" class="notes-dialog" aria-labelledby="dk-title">
   <div class="notes-head">
     <h2 id="dk-title"></h2>
@@ -254,13 +262,13 @@
     <div class="filters">
       <input id="dk-search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Datenkatalog durchsuchen">
       <select id="dk-app" class="input" aria-label="Nach KI-Anwendung filtern"></select>
-      <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Katalog und Datensätze</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option></select>
+      <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Alles</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option><option value="ob">Nur Attribute von KIMS</option></select>
       <span id="dk-filters"></span>
     </div>
     <div id="dk-msg" class="msg" role="status"></div>
     <div id="dk-table" class="table-wrap" tabindex="0" role="region" aria-label="Datenkatalog"><table class="source-table"><thead id="dk-head"></thead><tbody id="dk-rows"></tbody></table></div>
     <p id="dk-empty" class="hint"></p>
-    <p class="hint">DK sind Einträge des Katalogs. DS sind Test-, Validierungs- und Trainingsdatensätze, sie werden bei der jeweiligen KI-Anwendung gepflegt.</p>
+    <p class="hint">DK sind Einträge des Katalogs. DS sind Test-, Validierungs- und Trainingsdatensätze, sie werden bei der jeweiligen KI-Anwendung gepflegt. KIMS sind die Objekte dieser Anwendung mit ihren Attributen, sie kommen aus dem Datenmodell und ändern sich mit ihm.</p>
   </div>
 </div>
 

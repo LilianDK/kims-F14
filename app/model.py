@@ -62,6 +62,7 @@ START = [
     *(_start(*args, object_="source", **more) for args, more in [
         (("dk_description", "Beschreibung", "long", "Inhalt", "Was enthält der Datenbestand?"), {}),
         (("dk_usage", "Verwendung", "multi", "Inhalt"), {"options": _values("Betriebsdaten", "Testdaten", "Validierungsdaten", "Trainingsdaten"), "filter_": True}),
+        (("dk_attributes", "Attribute", "long", "Inhalt", "Eine Zeile je Attribut, zum Beispiel: Kundennummer, Zahl, eindeutige Nummer im CRM"), {}),
         (("dk_version", "Version oder Stand", "text", "Inhalt"), {}),
         (("dk_origin", "Herkunft", "long", "Herkunft", "Aus welchem System oder von wem stammen die Daten?"), {}),
         (("dk_location", "Ablageort", "text", "Herkunft", "Adresse oder Pfad, zum Beispiel s3://bucket/pfad. Keine Zugangsdaten eintragen."), {}),
@@ -239,3 +240,15 @@ def entities(own: list[dict]) -> dict:
         return attributes
     return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
             "relations": [{"from": a, "to": b, "from_count": x, "to_count": y} for a, b, x, y in relations]}
+
+
+# Attribute, die nach ihrer Bedeutung Namen von Personen enthalten. Vorschlag für den Datenkatalog, nicht geprüft. In freien Texten können Namen trotzdem stehen.
+_NAMES = {("person", "Name"), ("source", "Verantwortliche Person")}
+
+
+def catalogue(own: list[dict], hidden: dict[str, set[str]]) -> list[dict]:
+    """Objekte und Attribute von KIMS für den Datenkatalog, immer aus dem Datenmodell. hidden: Bezeichnungen je Objekt, die die Person nicht lesen darf"""
+    meaning = {(name, f["label"]): f.get("hint", "") for name, found in [("system", schema.FIELDS), ("dataset", datasets.FIELDS), ("source", sources.FIELDS)] for f in found}
+    return [{"id": o["id"], "title": o["title"], "text": o["text"],
+             "attributes": [{**{k: a[k] for k in ("id", "label", "type", "note")}, "meaning": meaning.get((o["id"], a["label"]), ""), "pii": "Person" in a["type"].split(", ") or (o["id"], a["label"]) in _NAMES}
+                            for a in o["attributes"] if a["label"] not in hidden.get(o["id"], ())]} for o in entities(own)["objects"]]

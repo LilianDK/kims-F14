@@ -6,7 +6,10 @@ import access
 import catalogs
 import config
 import export
+import datasets
 import inventory
+import model
+import schema
 import sources
 import standardfeed
 import standards
@@ -23,7 +26,14 @@ def _sources(user: Access) -> dict:
     user.need_read("source.name")
     keys = user.dataset_fields()
     datasets_ = [{"system": s["id"], **d} for s in inventory.list_all() if user.covers(s["id"]) for d in access.view(user, inventory.get(s["id"]))["datasets"]] if "dataset_name" in keys else []
-    return {"sources": access.source_list(user, catalogs.all_sources()), "datasets": datasets_}
+    return {"sources": access.source_list(user, catalogs.all_sources()), "datasets": datasets_, "objects": _objects(user)}
+
+
+def _objects(user: Access) -> list[dict]:
+    """Attribute von KIMS selbst. Felder, die die Rolle nicht lesen darf, fehlen auch hier."""
+    hidden = {name: {f["label"] for f in found if not user.reads(f"{right}.{f['key']}")}
+              for name, right, found in [("system", "field", schema.FIELDS), ("dataset", "dataset", datasets.FIELDS), ("source", "source", sources.FIELDS)]}
+    return model.catalogue([f for f in schema.FIELDS if "id" in f], hidden)
 
 
 def _linked(user: Access, sent: list[str] | None, source_id: str = "") -> list[str] | None:

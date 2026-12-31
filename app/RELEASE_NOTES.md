@@ -3,6 +3,12 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.13.5
+
+- Der Datenkatalog enthält alle Objekte und Attribute von KIMS selbst, mit ID, Art, erlaubten Werten und einem Vorschlag, wo Namen von Personen stehen. Sie kommen aus dem Datenmodell und ändern sich mit ihm
+- Neues Feld „Attribute“ für eigene Einträge, um die Attribute anderer Anwendungen einzutragen
+- Die Suche im Datenkatalog findet auch Attribute, der Excel-Export hat dafür ein eigenes Blatt
+
 ## 0.13.4
 
 - Hinweis auf jeder Seite, dass KIMS ein Prototyp ist. Abschalten mit `PROTOTYPE_BANNER=false`
