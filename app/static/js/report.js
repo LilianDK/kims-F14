@@ -4,6 +4,7 @@ import { bought, classified, reads, resultLabel, resultOf, results, state } from
 import { levelOf, renderMatrix, score } from "./matrix.js";
 import { affected, allRisks } from "./risks.js";
 import { levelTag } from "./vcio.js";
+import { tr, word } from "./lang.js";
 
 const link = (s) => `<a href="#${esc(s.id)}">${esc(s.values.name)}</a>`;
 const figure = (value, label) => `<div class="figure"><strong>${value}</strong> <span>${esc(label)}</span></div>`;
@@ -12,8 +13,8 @@ function figures(all) {
   const count = (test) => all.filter(test).length;
   return [
     ...state.schema.countings.map((c) => figure(count((s) => Object.entries(c.where).every(([k, v]) => v.includes(s.values[k]))), c.label)),
-    figure(`${count((s) => s.reviewed)} von ${all.length}`, "Factsheets geprüft"),
-    reads("area.vcio") && figure(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, "vollständig bewertet"),
+    figure(tr(`${count((s) => s.reviewed)} von ${all.length}`, `${count((s) => s.reviewed)} of ${all.length}`), tr("Factsheets geprüft", "factsheets reviewed")),
+    reads("area.vcio") && figure(tr(`${count((s) => s.vcio.done === s.vcio.total)} von ${all.length}`, `${count((s) => s.vcio.done === s.vcio.total)} of ${all.length}`), tr("vollständig bewertet", "fully assessed")),
   ].filter(Boolean).join("");
 }
 
@@ -26,10 +27,10 @@ function risks(all) {
 
 function matrix(all) {
   const { model } = state.schema.vcio;
-  $("r-head").innerHTML = `<tr><th>KI-Anwendung</th>${classified() ? "<th>Einstufung KI-VO</th>" : ""}${model.map((v) => `<th>${esc(v.title)}</th>`).join("")}<th>Bearbeitet</th></tr>`;
+  $("r-head").innerHTML = `<tr><th>${tr("KI-Anwendung", "AI application")}</th>${classified() ? tr("<th>Einstufung KI-VO</th>", "<th>AI Act classification</th>") : ""}${model.map((v) => `<th>${esc(word(v.title))}</th>`).join("")}<th>${tr("Bearbeitet", "Completed")}</th></tr>`;
   $("r-rows").innerHTML = all.map((s) => `<tr><td class="nowrap">${link(s)}</td>${classified() ? `<td>${riskTag(resultOf(s), resultLabel(s))}</td>` : ""}
-    ${model.map((v) => `<td title="${esc(v.criteria.map((c) => `${c.id} ${c.title}: ${s.vcio.criteria[c.id].level || "nicht bewertet"}`).join("\n"))}">${levelTag(s.vcio.values[v.id].level)}</td>`).join("")}
-    <td class="nowrap">${s.vcio.done} von ${s.vcio.total}</td></tr>`).join("");
+    ${model.map((v) => `<td title="${esc(v.criteria.map((c) => `${c.id} ${word(c.title)}: ${s.vcio.criteria[c.id].level || tr("nicht bewertet", "not assessed")}`).join("\n"))}">${levelTag(s.vcio.values[v.id].level)}</td>`).join("")}
+    <td class="nowrap">${tr(`${s.vcio.done} von ${s.vcio.total}`, `${s.vcio.done} of ${s.vcio.total}`)}</td></tr>`).join("");
 }
 
 /** Handlungsbedarf, das Wichtigste zuerst. Zeilen ohne Treffer entfallen. */
@@ -37,20 +38,20 @@ function actions(all) {
   const weak = (s) => Object.values(s.vcio.values).some((v) => v.level === "F" || v.level === "G");
   const legal = classified(), vcio = reads("area.vcio");
   return [       // [Text, Prüfung, darf die Rolle das sehen?]
-    ["Als verboten eingestuft, Einsatz klären", (s) => resultOf(s) === "verboten", legal],
-    ["Hochrisiko, Pflichten der KI-Verordnung umsetzen", (s) => resultOf(s) === "hoch", legal],
-    ["Risiko der Stufe „Sehr hoch“, auch nach der Maßnahme oder ohne Bewertung danach", (s) => Object.values(s.risks.ratings).some((r) => { const value = score(r, "after") || score(r, "before"); return value && levelOf(value).id === "sehr-hoch"; }), reads("area.risks")],
-    ["Zutreffendes Risiko noch nicht bewertet", (s) => Object.values(s.risks.ratings).some((r) => !score(r, "before")), reads("area.risks")],
-    ["Stufe F oder G in mindestens einem Wert", weak, vcio],
-    ["Einordnung nach KI-Verordnung noch offen", (s) => resultOf(s) === "offen", legal],
-    ["Bereichsausschluss noch offen", (s) => s.values.eu_ai !== "nein" && !s.values.exclusion, legal],
-    ["KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki"), true],
-    ["KI-Texte im Factsheet noch nicht bestätigt", (s) => Object.values(s.ai).some((o) => o.origin === "ki"), true],
-    ["Factsheet noch nicht geprüft", (s) => !s.reviewed, true],
-    ["Bewertung nach VDE SPEC 90012 unvollständig", (s) => s.vcio.done < s.vcio.total, vcio],
-    ["Risikokatalog noch nicht vollständig geprüft", (s) => s.risks.done < s.risks.total, reads("area.risks")],
-    ["Testdatensatz fehlt", (s) => !s.test_datasets && !bought(s), state.schema.dataset_fields.length > 0],
-    ["SBOM fehlt", (s) => !s.packages && !bought(s), reads("area.sbom")],
+    [tr("Als verboten eingestuft, Einsatz klären", "Classified as prohibited, clarify use"), (s) => resultOf(s) === "verboten", legal],
+    [tr("Hochrisiko, Pflichten der KI-Verordnung umsetzen", "High-risk, implement the obligations of the AI Act"), (s) => resultOf(s) === "hoch", legal],
+    [tr("Risiko der Stufe „Sehr hoch“, auch nach der Maßnahme oder ohne Bewertung danach", "Risk at level “Very high”, even after the measure or without an assessment afterwards"), (s) => Object.values(s.risks.ratings).some((r) => { const value = score(r, "after") || score(r, "before"); return value && levelOf(value).id === "sehr-hoch"; }), reads("area.risks")],
+    [tr("Zutreffendes Risiko noch nicht bewertet", "Applicable risk not assessed yet"), (s) => Object.values(s.risks.ratings).some((r) => !score(r, "before")), reads("area.risks")],
+    [tr("Stufe F oder G in mindestens einem Wert", "Level F or G in at least one value"), weak, vcio],
+    [tr("Einordnung nach KI-Verordnung noch offen", "Classification under the AI Act still open"), (s) => resultOf(s) === "offen", legal],
+    [tr("Bereichsausschluss noch offen", "Exclusion from scope still open"), (s) => s.values.eu_ai !== "nein" && !s.values.exclusion, legal],
+    [tr("KI-generierte Begründungen zu Art. 3 Nr. 1 noch nicht bestätigt", "AI-generated reasons for Art. 3(1) not confirmed yet"), (s) => Object.values(s.criteria.origins).some((o) => o.origin === "ki"), true],
+    [tr("KI-Texte im Factsheet noch nicht bestätigt", "AI texts in the factsheet not confirmed yet"), (s) => Object.values(s.ai).some((o) => o.origin === "ki"), true],
+    [tr("Factsheet noch nicht geprüft", "Factsheet not reviewed yet"), (s) => !s.reviewed, true],
+    [tr("Bewertung nach VDE SPEC 90012 unvollständig", "Assessment under VDE SPEC 90012 incomplete"), (s) => s.vcio.done < s.vcio.total, vcio],
+    [tr("Risikokatalog noch nicht vollständig geprüft", "Risk catalogue not fully checked yet"), (s) => s.risks.done < s.risks.total, reads("area.risks")],
+    [tr("Testdatensatz fehlt", "Test data set missing"), (s) => !s.test_datasets && !bought(s), state.schema.dataset_fields.length > 0],
+    [tr("SBOM fehlt", "SBOM missing"), (s) => !s.packages && !bought(s), reads("area.sbom")],
   ].filter(([, , allowed]) => allowed).map(([label, test]) => [label, all.filter(test)]).filter(([, hit]) => hit.length)
     .map(([label, hit]) => `<li><strong>${esc(label)}</strong> (${hit.length})<span class="sub">${hit.map(link).join(", ")}</span></li>`).join("");
 }
@@ -60,7 +61,7 @@ function catalog() {
   const hits = allRisks().map((r) => [r, affected(r.id)]).filter(([, apps]) => apps.length).sort((a, b) => b[1].length - a[1].length);
   $("r-risk-table").hidden = !hits.length;
   $("r-risk-empty").hidden = !!hits.length;
-  $("r-risk-rows").innerHTML = hits.map(([r, apps]) => `<tr><td class="mono nowrap">${r.id}</td><td><strong>${esc(r.title)}</strong><span class="sub">${esc(r.text)}</span></td>
+  $("r-risk-rows").innerHTML = hits.map(([r, apps]) => `<tr><td class="mono nowrap">${r.id}</td><td><strong>${esc(word(r.title))}</strong><span class="sub">${esc(r.text)}</span></td>
     <td class="number">${apps.length}</td><td>${apps.map(link).join(", ")}</td></tr>`).join("");
 }
 
@@ -77,7 +78,7 @@ export function openReport() {
     renderMatrix($("r-matrix"), all.flatMap((s) => s.risks.applies.map((id) => ({ risk: known.get(id), rating: s.risks.ratings[id], system: s }))));
     catalog();
   }
-  $("r-actions").innerHTML = actions(all) || "<li>Nichts offen.</li>";
+  $("r-actions").innerHTML = actions(all) || tr("<li>Nichts offen.</li>", "<li>Nothing open.</li>");
   $("report").hidden = false;
 }
 

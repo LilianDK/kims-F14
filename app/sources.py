@@ -24,6 +24,8 @@ TABLES = """
         PRIMARY KEY (source_id, system_id));
     CREATE TABLE IF NOT EXISTS source_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL, at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS source_systems_system ON source_systems (system_id);
+    CREATE INDEX IF NOT EXISTS source_log_source ON source_log (source_id);
 """
 
 

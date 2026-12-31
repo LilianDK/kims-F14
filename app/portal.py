@@ -5,6 +5,7 @@ Das Portal setzt nach der Anmeldung das Cookie `portal_session`. Diese App reich
 Ist das Portal nicht erreichbar, wird niemand eingelassen.
 """
 from dataclasses import dataclass
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 from fastapi import HTTPException, Request
@@ -33,6 +34,24 @@ def session_token(cookie_header: str) -> str | None:
     return None
 
 
+_shared: httpx.AsyncClient | None = None
+
+
+def _client() -> httpx.AsyncClient:
+    """Eine Verbindung für alle Anfragen, sonst kostet jede einen neuen Aufbau. Cookies aus Antworten merkt sie sich nie: Die Sitzung einer Person darf nicht in der Anfrage der nächsten landen."""
+    global _shared
+    if _shared is None or _shared.is_closed:
+        _shared = httpx.AsyncClient(timeout=config.PORTAL_TIMEOUT, cookies=CookieJar(DefaultCookiePolicy(allowed_domains=[])))
+    return _shared
+
+
+async def close() -> None:
+    global _shared
+    if _shared is not None:
+        await _shared.aclose()
+        _shared = None
+
+
 async def current_user(request: Request) -> User:
     if config.LOCAL_USER:
         if request.url.hostname not in ("localhost", "127.0.0.1"):
@@ -42,8 +61,7 @@ async def current_user(request: Request) -> User:
     if not token:
         raise HTTPException(401, "Bitte zuerst im Portal anmelden.")
     try:
-        async with httpx.AsyncClient(timeout=config.PORTAL_TIMEOUT) as client:
-            r = await client.get(f"{config.PORTAL_URL}/api/me", headers={"Cookie": f"{COOKIE}={token}"})
+        r = await _client().get(f"{config.PORTAL_URL}/api/me", headers={"Cookie": f"{COOKIE}={token}"})
         if r.status_code == 401:
             raise HTTPException(401, "Die Anmeldung ist abgelaufen. Bitte im Portal neu anmelden.")
         r.raise_for_status()

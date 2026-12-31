@@ -6,7 +6,6 @@ Einträge im Datenkatalog. Stehen mehrere Anwendungen mit demselben Modell da, w
 import json
 
 import sbom
-import sources
 
 RIGHTS = {"package": "area.sbom", "dataset": "dataset.dataset_name", "source": "source.name"}
 
@@ -25,13 +24,14 @@ def options(db, system_id: str) -> list[dict]:
     rows = db.execute("SELECT DISTINCT c.kind, c.name FROM components c JOIN sboms s ON s.id = c.sbom_id WHERE s.system_id = ? ORDER BY c.kind != 'model', c.name COLLATE NOCASE", (system_id,))
     packages = [{"ref": f"package:{r['kind']}/{r['name']}", "label": _package(r["kind"], r["name"])} for r in rows]
     models = [p for p in packages if p["ref"].startswith("package:model/")]
-    data = [{"ref": ref, "label": label} for ref, (label, system, used) in _data(db).items() if system_id == system or system_id in used]
+    data = [{"ref": ref, "label": label} for ref, label in _data(db, "system_id = ?", "id IN (SELECT source_id FROM source_systems WHERE system_id = ?)", [system_id]).items()]
     return [*models, *data, *packages[len(models):]]
 
 
-def _data(db) -> dict[str, tuple]:
-    result = {f"dataset:{r['id']}": (f"Datensatz DS-{r['number']:03d} {json.loads(r['data']).get('dataset_name', '')}".strip(), r["system_id"], []) for r in db.execute("SELECT id, number, system_id, data FROM datasets ORDER BY number")}
-    return result | {f"source:{s['id']}": (f"Daten {s['number']} {s['values'].get('name', '')}".strip(), "", s["systems"]) for s in sources.all_sources(db)}
+def _data(db, datasets: str, sources: str, values: list[str]) -> dict[str, str]:
+    """Bezeichnungen der Datensätze und der Einträge im Datenkatalog, auf die die Bedingungen passen. Nie alle, denn gelesen wird das bei jedem Öffnen einer Anwendung."""
+    result = {f"dataset:{r['id']}": f"Datensatz DS-{r['number']:03d} {json.loads(r['data']).get('dataset_name', '')}".strip() for r in db.execute(f"SELECT id, number, data FROM datasets WHERE {datasets} ORDER BY number", values)}
+    return result | {f"source:{r['id']}": f"Daten DK-{r['number']:03d} {json.loads(r['data']).get('name', '')}".strip() for r in db.execute(f"SELECT id, number, data FROM sources WHERE {sources} ORDER BY number", values)}
 
 
 def labels(db, checks: dict) -> dict[str, str]:
@@ -39,5 +39,7 @@ def labels(db, checks: dict) -> dict[str, str]:
     refs = {r for c in checks.values() for r in c.get("causes", [])}
     if not refs:
         return {}
-    data = _data(db)
-    return {r: _package(*r.removeprefix("package:").split("/", 1)) if r.startswith("package:") else data[r][0] if r in data else "gelöschter Eintrag" for r in refs}
+    ids = [r.partition(":")[2] for r in refs if not r.startswith("package:")]
+    match = f"id IN ({', '.join('?' * len(ids))})"
+    data = _data(db, match, match, ids)
+    return {r: _package(*r.removeprefix("package:").split("/", 1)) if r.startswith("package:") else data[r] if r in data else "gelöschter Eintrag" for r in refs}

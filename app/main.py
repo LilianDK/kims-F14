@@ -70,6 +70,7 @@ import llm
 import marketing
 import materials
 import measures
+import portal
 import risks
 import sbom
 import schema
@@ -102,6 +103,7 @@ async def lifespan(_app: FastAPI):
     if config.STANDARDS_UPDATE:
         standardfeed.loop.start()
     yield
+    await portal.close()
     standardfeed.loop.stop()
     vulnfeeds.loop.stop()
 
@@ -174,7 +176,7 @@ def choose_local_role(body: RoleChoice, _user: LoggedIn, response: Response):
 
 @app.get("/api/release-notes")
 def release_notes(_user: LoggedIn):
-    return {"version": VERSION, "markdown": (HERE / "RELEASE_NOTES.md").read_text(encoding="utf-8")}
+    return {"version": VERSION, "markdown": (HERE / lang.tr("RELEASE_NOTES.md", "RELEASE_NOTES.en.md")).read_text(encoding="utf-8")}
 
 
 @app.get("/api/schema")

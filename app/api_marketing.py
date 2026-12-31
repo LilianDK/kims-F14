@@ -12,6 +12,7 @@ import schema
 import slide
 import slidefile
 from access import Access
+from lang import tr
 from models import MaterialUpdate, NewLink, Revision, SlideUpdate, Suggest
 from web import LoggedIn, download
 
@@ -85,6 +86,11 @@ def get_material(system_id: str, material_id: str, user: Reader):
 
 
 # ---------- Folie ----------
+def _foot(system: dict) -> str:
+    day = system["changed_at"][:10]
+    return tr(f"{system['number']}, Stand {schema.german(day)}, erstellt mit KIMS-F14", f"{system['number']}, as of {day}, created with KIMS-F14")
+
+
 def _plain(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-.") or "datei"
 
@@ -117,4 +123,4 @@ def export_slide(system_id: str, kind: str, user: Reader):
     system = access.view(user, inventory.get(system_id))
     make, type_ = EXPORTS[kind]
     name = system["values"]["name"]
-    return download(make(name, f"{system['number']}, Stand {schema.german(system['changed_at'][:10])}, erstellt mit KIMS-F14", system["marketing"]["slide"]["parts"]), type_, f"{system['number']}_{_plain(name)}_Folie.{kind}")
+    return download(make(name, _foot(system), system["marketing"]["slide"]["parts"]), type_, f"{system['number']}_{_plain(name)}_{tr('Folie', 'slide')}.{kind}")

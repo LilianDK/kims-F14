@@ -2,6 +2,14 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.23.0
+
+- KIMS in English: the button "EN" in the header switches everything, that is menus, fields, options, hints, messages and catalogues. "DE" switches back. Everyone chooses for themselves, the browser remembers it
+- Excel, PDF, Markdown and slide also follow the chosen language. Terms of the AI Act follow its official English version
+- Stored values do not change. In the export of the change log, old and new values are kept as stored
+- Texts written by people still appear in the language they were entered in, their translation comes next. The BSI provides the requirements of Grundschutz++ in German only
+- Faster with very many applications: opening or saving an application only reads its own data, a page view no longer writes anything, and the portal login uses one shared connection
+
 ## 0.22.0
 
 - New design: straight edges instead of rounded corners, fine lines instead of shadows, more white space. Buttons, fields, badges, graphs and the data model are square

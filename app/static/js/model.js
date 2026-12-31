@@ -4,7 +4,7 @@ import { accessDirty, openAccess } from "./access.js";
 import { api } from "./api.js";
 import { renderList, setupList } from "./list.js";
 import { state } from "./state.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 
 const W = 188, H = 62, GAP_X = 58, GAP_Y = 22, PAD = 6;
 const LISTS = ["choice", "multi", "tests"];       // Arten mit pflegbaren Werten
@@ -26,7 +26,7 @@ function path(a, b, x, y) {
 export function drawModel(svg, model, chosen) {
   const { objects, relations } = model, find = (id) => objects.find((o) => o.id === id);
   const size = (o) => tr(`${o.size ?? o.attributes.length} Attribute`, `${o.size ?? o.attributes.length} attributes`);
-  const linked = (o) => relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => (r.from === o.id ? `${r.label} ${find(r.to).title}` : `${find(r.from).title} ${r.label}`)).join(", ");
+  const linked = (o) => relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => ((name) => (r.from === o.id ? `${name} ${word(find(r.to).title)}` : `${word(find(r.from).title)} ${name}`))(tr(r.label, r.label_en ?? r.label))).join(", ");
   const rows = Math.max(...objects.map((o) => o.row)) + 1, columns = Math.max(...objects.map((o) => o.column)) + 1;
   const x = (o) => PAD + o.column * (W + GAP_X), y = (o) => PAD + o.row * (H + GAP_Y), tall = rows * (H + GAP_Y) - GAP_Y;
   svg.setAttribute("viewBox", `0 0 ${2 * PAD + columns * (W + GAP_X) - GAP_X} ${2 * PAD + tall}`);
@@ -38,28 +38,28 @@ export function drawModel(svg, model, chosen) {
       <text class="relation-count" x="${x(a) + W + 4}" y="${way.line - 5}">${esc(left)}</text><text class="relation-count" x="${x(b) - 4}" y="${way.line - 5}" text-anchor="end">${esc(right)}</text>` : ""}</g>`;
   }).join("") + objects.map((o) => {
     const high = o.id === "system" ? tall : H, middle = y(o) + high / 2;
-    return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === chosen}" aria-label="${esc(o.title)}, ${size(o)}. ${esc(linked(o))}">
-      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(o.title)}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${size(o)}</text></g>`;
+    return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === chosen}" aria-label="${esc(word(o.title))}, ${size(o)}. ${esc(linked(o))}">
+      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(word(o.title))}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${size(o)}</text></g>`;
   }).join("");
 }
 
 function renderObject() {
   const o = objectOf(selected), retired = data.fields.filter((f) => f.retired && f.object === selected);
-  $("m-object").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${o.airo ? `<p class="hint">In der AI Risk Ontology (AIRO): <span class="mono">${esc(o.airo)}</span></p>` : ""}
-    <h4>Beziehungen</h4><ul class="relations">${data.relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => `<li>${esc(objectOf(r.from).title)} <strong>${esc(r.label)}</strong> ${esc(objectOf(r.to).title)} <span class="sub">${esc(r.from_count)} zu ${esc(r.to_count)}${r.airo ? `, AIRO: ${esc(r.airo)}` : ""}</span></li>`).join("")}</ul>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Angaben</th></tr></thead><tbody>
-    ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${esc(a.label)} bearbeiten">Bearbeiten</button>` : ""}</td></tr>`).join("")}
-    ${retired.map((f) => `<tr><td class="mono nowrap">${esc(f.id)}</td><th scope="row">${esc(f.label)}</th><td>${esc(data.types[f.type])}</td><td>stillgelegt <button type="button" class="expand" data-edit="${esc(f.key)}" aria-label="${esc(f.label)} bearbeiten">Bearbeiten</button></td></tr>`).join("")}</tbody></table></div>`;
+  $("m-object").innerHTML = `<h3>${esc(word(o.title))}</h3><p>${esc(o.text)}</p>${o.airo ? `<p class="hint">${tr("In der AI Risk Ontology (AIRO):", "In the AI Risk Ontology (AIRO):")} <span class="mono">${esc(o.airo)}</span></p>` : ""}
+    <h4>${tr("Beziehungen", "Relations")}</h4><ul class="relations">${data.relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => `<li>${esc(word(objectOf(r.from).title))} <strong>${esc(tr(r.label, r.label_en))}</strong> ${esc(word(objectOf(r.to).title))} <span class="sub">${tr(`${esc(r.from_count)} zu ${esc(r.to_count)}`, `${esc(r.from_count)} to ${esc(r.to_count)}`)}${r.airo ? `, AIRO: ${esc(r.airo)}` : ""}</span></li>`).join("")}</ul>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${tr(`Attribute von ${esc(word(o.title))}`, `Attributes of ${esc(word(o.title))}`)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">${tr("Attribut", "Attribute")}</th><th scope="col">${tr("Art", "Type")}</th><th scope="col">${tr("Angaben", "Details")}</th></tr></thead><tbody>
+    ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(word(a.label))}</th><td>${esc(a.type)}</td><td>${esc(a.note)}${a.key ? ` <button type="button" class="expand" data-edit="${esc(a.key)}" aria-label="${tr(`${esc(word(a.label))} bearbeiten`, `Edit ${esc(word(a.label))}`)}">${tr("Bearbeiten", "Edit")}</button>` : ""}</td></tr>`).join("")}
+    ${retired.map((f) => `<tr><td class="mono nowrap">${esc(f.id)}</td><th scope="row">${esc(word(f.label))}</th><td>${esc(data.types[f.type])}</td><td>${tr("stillgelegt", "retired")} <button type="button" class="expand" data-edit="${esc(f.key)}" aria-label="${tr(`${esc(word(f.label))} bearbeiten`, `Edit ${esc(word(f.label))}`)}">${tr("Bearbeiten", "Edit")}</button></td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function render() {
   $("m-lists").innerHTML = data.fields.filter((f) => LISTS.includes(f.type) && !f.retired && !f.shared).map((f) => {
     const count = f.options.filter((o) => !o.retired).length;
-    return `<button type="button" class="secondary" data-edit="${esc(f.key)}">${esc(f.label)}${f.object === "system" ? "" : `, ${esc(data.own_objects[f.object])}`} (${count})</button>`;
+    return `<button type="button" class="secondary" data-edit="${esc(f.key)}">${esc(word(f.label))}${f.object === "system" ? "" : `, ${esc(word(data.own_objects[f.object]))}`} (${count})</button>`;
   }).join("");
   drawModel($("m-svg"), data, selected);
   renderObject();
-  $("m-log").innerHTML = data.log.map((l) => `<li>${esc(l.detail)}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || "<li>Noch keine Änderungen.</li>";
+  $("m-log").innerHTML = data.log.map((l) => `<li>${esc(word(l.detail))}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || tr("<li>Noch keine Änderungen.</li>", "<li>No changes yet.</li>");
 }
 
 export async function openModel() {
@@ -71,9 +71,9 @@ export async function openModel() {
 
 // ---------- Feld anlegen oder ändern ----------
 function addOption(o = { id: "", label: "", name: "", retired: false }) {
-  $("m-option-rows").insertAdjacentHTML("beforeend", `<div class="option-row" data-option="${esc(o.id)}"><input class="input" data-part="label" maxlength="60" value="${esc(o.label)}" placeholder="Kürzel oder Wert" aria-label="Kürzel oder Wert">
-    <input class="input" data-part="name" maxlength="200" value="${esc(o.name)}" placeholder="langer Name" aria-label="Langer Name">
-    <label><input type="checkbox" data-part="retired" ${o.retired ? "checked" : ""}> stillgelegt</label><button type="button" class="ghost" data-remove-option aria-label="${esc(o.label || "Wert")} entfernen">✕</button></div>`);
+  $("m-option-rows").insertAdjacentHTML("beforeend", `<div class="option-row" data-option="${esc(o.id)}"><input class="input" data-part="label" maxlength="60" value="${esc(o.label)}" placeholder="${tr("Kürzel oder Wert", "Code or value")}" aria-label="${tr("Kürzel oder Wert", "Code or value")}">
+    <input class="input" data-part="name" maxlength="200" value="${esc(o.name)}" placeholder="${tr("langer Name", "long name")}" aria-label="${tr("Langer Name", "Long name")}">
+    <label><input type="checkbox" data-part="retired" ${o.retired ? "checked" : ""}> ${tr("stillgelegt", "retired")}</label><button type="button" class="ghost" data-remove-option aria-label="${esc(o.label || tr("Wert", "Value"))} entfernen">✕</button></div>`);
 }
 const readOptions = () => [...$("m-option-rows").children].map((row) => {
   const part = (name) => row.querySelector(`[data-part=${name}]`);
@@ -99,7 +99,7 @@ function showObject() {
 
 function openField(field) {
   editing = field;
-  $("m-title").textContent = field ? field.label : "Neues Feld";
+  $("m-title").textContent = field ? field.label : tr("Neues Feld", "New field");
   $("m-for").innerHTML = Object.entries(data.own_objects).map(([k, label]) => option(k, label, field?.object ?? selected)).join("");
   $("m-for").disabled = !!field;
   showObject();
@@ -113,10 +113,10 @@ function openField(field) {
   $("m-option-rows").innerHTML = "";
   (field?.options ?? []).forEach(addOption);
   $("m-rights").hidden = !!field;
-  $("m-right-rows").innerHTML = field ? "" : data.roles.map((r, n) => `<div class="right-row"><label for="m-right-${n}">${esc(r.name)}</label><select class="right" id="m-right-${n}" data-role="${esc(r.id)}">${option("", "kein Zugriff", r.start)}${option("read", "lesen", r.start)}${option("edit", "bearbeiten", r.start)}</select></div>`).join("");
+  $("m-right-rows").innerHTML = field ? "" : data.roles.map((r, n) => `<div class="right-row"><label for="m-right-${n}">${esc(r.name)}</label><select class="right" id="m-right-${n}" data-role="${esc(r.id)}">${option("", tr("kein Zugriff", "no access"), r.start)}${option("read", "lesen", r.start)}${option("edit", "bearbeiten", r.start)}</select></div>`).join("");
   $("m-remove").hidden = $("m-retire").hidden = !field;
-  $("m-retire").textContent = field?.retired ? "Wieder aktivieren" : "Stilllegen";
-  $("m-remove").textContent = "Löschen";
+  $("m-retire").textContent = field?.retired ? tr("Wieder aktivieren", "Reactivate") : tr("Stilllegen", "Retire");
+  $("m-remove").textContent = tr("Löschen", "Delete");
   delete $("m-remove").dataset.sure;
   $("m-form-msg").textContent = "";
   showType();
@@ -158,10 +158,10 @@ export function initModel() {
   $("m-option-add").addEventListener("click", () => { addOption(); $("m-option-rows").lastElementChild.querySelector("input").focus(); });
   $("m-option-rows").addEventListener("click", (e) => { if (e.target.closest("[data-remove-option]")) { e.target.closest(".option-row").remove(); $("m-option-add").focus(); } });
   $("m-dialog").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => $("m-dialog").close()));
-  $("m-form").addEventListener("submit", (e) => { e.preventDefault(); done(() => api.saveField(read(editing?.retired ?? false)), "Gespeichert, gilt ab sofort."); });
-  $("m-retire").addEventListener("click", () => done(() => api.saveField(read(!editing.retired)), editing.retired ? "Das Feld ist wieder aktiv." : "Stillgelegt. Die Eingaben bleiben gespeichert."));
+  $("m-form").addEventListener("submit", (e) => { e.preventDefault(); done(() => api.saveField(read(editing?.retired ?? false)), tr("Gespeichert, gilt ab sofort.", "Saved, effective immediately.")); });
+  $("m-retire").addEventListener("click", () => done(() => api.saveField(read(!editing.retired)), editing.retired ? tr("Das Feld ist wieder aktiv.", "The field is active again.") : tr("Stillgelegt. Die Eingaben bleiben gespeichert.", "Retired. The entries stay stored.")));
   $("m-remove").addEventListener("click", () => {
-    if (!$("m-remove").dataset.sure) { $("m-remove").dataset.sure = "1"; $("m-remove").textContent = "Wirklich löschen"; return; }      // erst der zweite Klick löscht
-    done(() => api.removeField(editing), "Gelöscht.");
+    if (!$("m-remove").dataset.sure) { $("m-remove").dataset.sure = "1"; $("m-remove").textContent = tr("Wirklich löschen", "Really delete"); return; }      // erst der zweite Klick löscht
+    done(() => api.removeField(editing), tr("Gelöscht.", "Deleted."));
   });
 }

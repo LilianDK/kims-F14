@@ -17,6 +17,7 @@ TABLE = """
     CREATE TABLE IF NOT EXISTS materials (
         id TEXT PRIMARY KEY, system_id TEXT NOT NULL REFERENCES systems (id) ON DELETE CASCADE, position INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('image', 'file', 'link')),
         title TEXT NOT NULL, alt TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, url TEXT NOT NULL, content BLOB, user TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS materials_system ON materials (system_id);
 """
 
 

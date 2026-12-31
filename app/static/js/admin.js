@@ -6,7 +6,7 @@ import { openAi } from "./ai.js";
 import { initModel, openModel } from "./model.js";
 import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 import { initTrail, openTrail } from "./trail.js";
 
 let prompts = null, chosen = "";
@@ -22,14 +22,14 @@ const textOf = (part) => drafts.get(part.key) ?? part.text;
 
 /** Auswahl mit Hinweis, was vom Standard abweicht oder noch nicht gespeichert ist */
 function renderChoice() {
-  $("prompt-part").innerHTML = prompts.checks.map((c) => `<optgroup label="${esc(c.title)}">${partsOf(c).map((p, i) =>
-    option(p.key, `${i ? `${i}. ` : ""}${p.title}${drafts.has(p.key) ? " (nicht gespeichert)" : p.text === p.default ? "" : " (geändert)"}`, chosen)).join("")}</optgroup>`).join("");
+  $("prompt-part").innerHTML = prompts.checks.map((c) => `<optgroup label="${esc(word(c.title))}">${partsOf(c).map((p, i) =>
+    option(p.key, `${i ? `${i}. ` : ""}${word(p.title)}${drafts.has(p.key) ? tr(" (nicht gespeichert)", " (not saved)") : p.text === p.default ? "" : tr(" (geändert)", " (changed)")}`, chosen)).join("")}</optgroup>`).join("");
 }
 
 /** Der ganze Prompt, wie ihn das Sprachmodell bekommt. Beim gemeinsamen Teil mit dem ersten Merkmal als Beispiel. */
 function renderWhole() {
   const check = checkOf(chosen), own = chosen === check.common.key ? check.parts[0] : partOf(chosen);
-  $("prompt-whole-title").textContent = `Ganzer Prompt für „${own.title}“`;
+  $("prompt-whole-title").textContent = tr(`Ganzer Prompt für „${own.title}“`, `Complete prompt for “${word(own.title)}”`);
   $("prompt-whole").textContent = [textOf(check.common), textOf(own), own.fixed].join("\n\n");
 }
 
@@ -38,11 +38,11 @@ function render() {
   const p = partOf(chosen), common = p === checkOf(chosen).common;
   renderChoice();
   $("prompt-text").value = textOf(p);
-  $("prompt-note").textContent = common ? "Gilt für alles in dieser Gruppe und steht immer am Anfang." : "Steht hinter dem gemeinsamen Teil.";
-  $("prompt-model").textContent = prompts.address ? `${prompts.model} unter ${prompts.address}` : "noch nicht eingerichtet, die Adresse steht oben unter „KI und Suche“";
-  $("prompt-state").textContent = p.version ? `Version ${p.version}, ${p.user}, ${moment(p.at)}${p.text === p.default ? ", entspricht dem Standard" : ""}` : "Standard, noch nie geändert.";
+  $("prompt-note").textContent = common ? tr("Gilt für alles in dieser Gruppe und steht immer am Anfang.", "Applies to everything in this group and always comes first.") : tr("Steht hinter dem gemeinsamen Teil.", "Follows the common part.");
+  $("prompt-model").textContent = prompts.address ? tr(`${prompts.model} unter ${prompts.address}`, `${prompts.model} at ${prompts.address}`) : tr("noch nicht eingerichtet, die Adresse steht oben unter „KI und Suche“", "not set up yet, the address is above under “AI and search”");
+  $("prompt-state").textContent = p.version ? `Version ${p.version}, ${p.user}, ${moment(p.at)}${p.text === p.default ? tr(", entspricht dem Standard", ", same as the default") : ""}` : tr("Standard, noch nie geändert.", "Default, never changed.");
   $("prompt-versions").innerHTML = p.versions.filter((v) => v.version !== p.version)
-    .map((v) => `<details><summary>Version ${v.version}, ${esc(v.user)}, ${moment(v.at)}</summary><pre>${esc(v.text)}</pre></details>`).join("") || "Noch keine.";
+    .map((v) => `<details><summary>Version ${v.version}, ${esc(v.user)}, ${moment(v.at)}</summary><pre>${esc(v.text)}</pre></details>`).join("") || tr("Noch keine.", "None yet.");
   renderWhole();
 }
 
@@ -57,7 +57,7 @@ function keep(text) {
 /** Inhaltsverzeichnis aus den Überschriften, die für diese Rolle sichtbar sind */
 function renderNav() {
   const heads = [...$("admin").querySelectorAll("h2")].filter((h) => !h.closest("[hidden]"));
-  $("admin-nav").innerHTML = `<p class="label-text">Inhalt</p><ul>${heads.map((h, i) => `<li><button type="button" class="secondary" data-go="${i}">${esc(h.textContent)}</button></li>`).join("")}</ul>`;
+  $("admin-nav").innerHTML = `<p class="label-text">${tr("Inhalt", "Contents")}</p><ul>${heads.map((h, i) => `<li><button type="button" class="secondary" data-go="${i}">${esc(h.textContent)}</button></li>`).join("")}</ul>`;
   $("admin-nav").onclick = (e) => {
     const head = heads[e.target.dataset.go];
     if (!head) return;
@@ -112,7 +112,7 @@ export function initAdmin() {
     const p = partOf(chosen);
     $("prompt-text").value = p.default;
     keep(p.default);
-    $("prompt-msg").textContent = drafts.has(chosen) ? "Standard eingesetzt, gilt erst nach dem Speichern." : "Der Standard ist schon eingestellt.";
+    $("prompt-msg").textContent = drafts.has(chosen) ? tr("Standard eingesetzt, gilt erst nach dem Speichern.", "Default inserted, takes effect after saving.") : tr("Der Standard ist schon eingestellt.", "The default is already set.");
   });
   $("prompt-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -120,7 +120,7 @@ export function initAdmin() {
       prompts = await api.savePrompt(chosen, partOf(chosen).version, $("prompt-text").value);
       drafts.delete(chosen);
       render();
-      $("prompt-msg").textContent = "Gespeichert, gilt ab dem nächsten Erzeugen.";
+      $("prompt-msg").textContent = tr("Gespeichert, gilt ab dem nächsten Erzeugen.", "Saved, takes effect the next time text is generated.");
     } catch (err) {
       $("prompt-msg").innerHTML = errorHtml(err.message);
     }

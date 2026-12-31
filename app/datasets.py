@@ -46,6 +46,7 @@ TABLE = """
         test_id TEXT REFERENCES datasets (id) ON DELETE CASCADE,
         revision INTEGER NOT NULL, data TEXT NOT NULL,
         CHECK ((role = 'test') = (test_id IS NULL)), UNIQUE (test_id, role));
+    CREATE INDEX IF NOT EXISTS datasets_system ON datasets (system_id);
 """
 
 

@@ -2,7 +2,7 @@
 import { $, errorHtml, esc } from "./dom.js";
 import { api } from "./api.js";
 import { ask } from "./chat.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 import { drawModel } from "./model.js";
 import { reads } from "./state.js";
 
@@ -24,7 +24,7 @@ function show(name, focus = false) {
 
 // ---------- Weg ----------
 function renderWay() {
-  const values = (...groups) => `<ul class="values">${data.settings.filter((s) => groups.some((g) => s.group === g || s.key === g)).map((s) => `<li>${esc(s.label)}: <strong>${esc(s.value)}</strong></li>`).join("")}</ul>`;
+  const values = (...groups) => `<ul class="values">${data.settings.filter((s) => groups.some((g) => s.group === g || s.key === g)).map((s) => `<li>${esc(word(s.label))}: <strong>${esc(s.value)}</strong></li>`).join("")}</ul>`;
   const { llm, embed, rerank } = data.services, model = data.settings.find((s) => s.key === "llm_model").value;
   const steps = [
     [tr("Frage", "Question"), tr("Du fragst auf der Startseite in eigenen Worten, auf Deutsch oder Englisch.", "You ask on the start page in your own words, in German or English."), ""],
@@ -45,8 +45,8 @@ function renderWay() {
 const titleOf = (id) => data.objects.find((o) => o.id === id).title;
 function renderOntology() {
   drawModel($("kg-model"), data, chosen);
-  const o = data.objects.find((x) => x.id === chosen), line = (r) => `<li>${esc(titleOf(r.from))} <strong>${esc(r.label)}</strong> ${esc(titleOf(r.to))} <span class="sub">${esc(r.from_count)} ${tr("zu", "to")} ${esc(r.to_count)}${r.airo ? `, AIRO: ${esc(r.airo)}` : ""}</span></li>`;
-  $("kg-class").innerHTML = `<h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${o.airo ? `<p class="hint">${tr("In der AI Risk Ontology (AIRO)", "In the AI Risk Ontology (AIRO)")}: <span class="mono">${esc(o.airo)}</span></p>` : ""}
+  const o = data.objects.find((x) => x.id === chosen), line = (r) => `<li>${esc(titleOf(r.from))} <strong>${esc(word(r.label))}</strong> ${esc(titleOf(r.to))} <span class="sub">${esc(r.from_count)} ${tr("zu", "to")} ${esc(r.to_count)}${r.airo ? `, AIRO: ${esc(r.airo)}` : ""}</span></li>`;
+  $("kg-class").innerHTML = `<h3>${esc(word(o.title))}</h3><p>${esc(o.text)}</p>${o.airo ? `<p class="hint">${tr("In der AI Risk Ontology (AIRO)", "In the AI Risk Ontology (AIRO)")}: <span class="mono">${esc(o.airo)}</span></p>` : ""}
     <ul class="relations">${data.relations.filter((r) => [r.from, r.to].includes(o.id)).map(line).join("")}</ul>`;
   $("kg-relations").innerHTML = `<details><summary>${tr(`Alle ${data.relations.length} Beziehungen als Liste`, `All ${data.relations.length} relations as a list`)}</summary><ul class="relations">${data.relations.map(line).join("")}</ul></details>`;
 }
@@ -60,25 +60,25 @@ function renderPicture() {
   const sides = [node.groups.filter((g) => !g.out), node.groups.filter((g) => g.out)], most = node.shown;
   const rows = (g) => Math.min(g.nodes.length, most) + (g.total > most ? 1 : 0), high = (g) => HEAD + rows(g) * (HIGH + GAP) + 12;
   const tall = Math.max(120, ...sides.map((s) => s.reduce((sum, g) => sum + high(g), 0))), cy = tall / 2, cx = (WIDE - MIDDLE) / 2;
-  const box = (n, x, y, extra = "") => `<g class="kg-node" role="button" tabindex="0" data-node="${esc(n.id)}" aria-label="${esc(n.kind)} ${esc(n.label)}"><title>${esc(n.label)}</title><rect x="${x}" y="${y}" width="${BOX}" height="${HIGH}"/><text class="kind" x="${x + 10}" y="${y + 16}">${esc(n.kind)}</text><text x="${x + 10}" y="${y + 33}">${esc(short(n.label))}</text>${extra}</g>`;
+  const box = (n, x, y, extra = "") => `<g class="kg-node" role="button" tabindex="0" data-node="${esc(n.id)}" aria-label="${esc(word(n.kind))} ${esc(word(n.label))}"><title>${esc(word(n.label))}</title><rect x="${x}" y="${y}" width="${BOX}" height="${HIGH}"/><text class="kind" x="${x + 10}" y="${y + 16}">${esc(word(n.kind))}</text><text x="${x + 10}" y="${y + 33}">${esc(short(n.label))}</text>${extra}</g>`;
   let html = "";
   sides.forEach((side, right) => {
     const x = right ? WIDE - BOX - 2 : 2;
     let y = (tall - side.reduce((sum, g) => sum + high(g), 0)) / 2;
     for (const g of side) {
       const edge = y + HEAD - 8, from = right ? cx + MIDDLE : x + BOX, to = right ? x : cx, a = right ? cy : edge, b = right ? edge : cy;
-      html += `<path class="kg-edge" d="M${from} ${a}C${(from + to) / 2} ${a} ${(from + to) / 2} ${b} ${to} ${b}"/><text class="kg-relation" x="${x + 4}" y="${y + 18}">${esc(g.relation)} → (${g.total})</text>`;
+      html += `<path class="kg-edge" d="M${from} ${a}C${(from + to) / 2} ${a} ${(from + to) / 2} ${b} ${to} ${b}"/><text class="kg-relation" x="${x + 4}" y="${y + 18}">${esc(word(g.relation))} → (${g.total})</text>`;
       y += HEAD;
       for (const n of g.nodes.slice(0, most)) { html += box(n, x, y); y += HIGH + GAP; }
       if (g.total > most) { html += `<text class="kg-relation" x="${x + 10}" y="${y + 18}">${tr(`und ${g.total - most} weitere, siehe Liste`, `and ${g.total - most} more, see the list`)}</text>`; y += HIGH + GAP; }
       y += 12;
     }
   });
-  html += `<g class="kg-node main"><title>${esc(node.label)}</title><rect x="${cx}" y="${cy - 32}" width="${MIDDLE}" height="64"/><text class="kind" x="${WIDE / 2}" y="${cy - 8}" text-anchor="middle">${esc(node.kind)}</text><text x="${WIDE / 2}" y="${cy + 13}" text-anchor="middle">${esc(short(node.label, 34))}</text></g>`;
+  html += `<g class="kg-node main"><title>${esc(word(node.label))}</title><rect x="${cx}" y="${cy - 32}" width="${MIDDLE}" height="64"/><text class="kind" x="${WIDE / 2}" y="${cy - 8}" text-anchor="middle">${esc(word(node.kind))}</text><text x="${WIDE / 2}" y="${cy + 13}" text-anchor="middle">${esc(short(node.label, 34))}</text></g>`;
   $("kg-svg").setAttribute("viewBox", `0 0 ${WIDE} ${tall}`);
   $("kg-svg").innerHTML = html;
-  $("kg-node").innerHTML = `<h3 tabindex="-1">${esc(node.kind)}: ${esc(node.label)}</h3>${node.link ? `<p><a href="${esc(node.link)}">${tr("Factsheet öffnen", "Open factsheet")}</a></p>` : ""}${node.groups.length ? "" : `<p class="hint">${tr("Keine Nachbarn, die du sehen darfst.", "No neighbours you may see.")}</p>`}
-    ${node.groups.map((g) => `<details><summary>${g.out ? esc(g.relation) : `${tr("Eingehend", "Incoming")}: ${esc(g.relation)}`} (${g.total})</summary><div class="chat-buttons">${g.nodes.map((n) => `<button type="button" class="secondary" data-node="${esc(n.id)}">${esc(n.kind)}: ${esc(n.label)}</button>`).join("")}</div>${g.total > g.nodes.length ? `<p class="hint">${tr(`Gezeigt sind ${g.nodes.length}.`, `Showing ${g.nodes.length}.`)}</p>` : ""}</details>`).join("")}`;
+  $("kg-node").innerHTML = `<h3 tabindex="-1">${esc(word(node.kind))}: ${esc(word(node.label))}</h3>${node.link ? `<p><a href="${esc(node.link)}">${tr("Factsheet öffnen", "Open factsheet")}</a></p>` : ""}${node.groups.length ? "" : `<p class="hint">${tr("Keine Nachbarn, die du sehen darfst.", "No neighbours you may see.")}</p>`}
+    ${node.groups.map((g) => `<details><summary>${g.out ? esc(word(g.relation)) : `${tr("Eingehend", "Incoming")}: ${esc(word(g.relation))}`} (${g.total})</summary><div class="chat-buttons">${g.nodes.map((n) => `<button type="button" class="secondary" data-node="${esc(n.id)}">${esc(word(n.kind))}: ${esc(word(n.label))}</button>`).join("")}</div>${g.total > g.nodes.length ? `<p class="hint">${tr(`Gezeigt sind ${g.nodes.length}.`, `Showing ${g.nodes.length}.`)}</p>` : ""}</details>`).join("")}`;
 }
 
 async function pick(id, focus = false) {
@@ -98,7 +98,7 @@ function renderCounts() {
 function renderQueries() {
   $("kg-queries").innerHTML = `<h2>${tr("Abfragen", "Queries")}</h2><p class="hint">${tr("Jede Frage wird in eine dieser Abfragen übersetzt. Etwas anderes kann der Chat nicht ausführen, und ändern kann er nichts.", "Every question is translated into one of these queries. The chat cannot run anything else, and it cannot change anything.")}</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="${tr("Abfragen", "Queries")}"><table class="chat-table"><thead><tr>${[tr("Abfrage", "Query"), tr("Beantwortet", "Answers"), tr("Weg durch den Graphen", "Path through the graph"), tr("Beispiel", "Example")].map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead>
-    <tbody>${data.queries.map((q, i) => `<tr><th scope="row">${esc(q.title)}</th><td>${esc(q.text)}</td><td>${esc(q.way)}</td><td>${q.allowed ? `<button type="button" class="secondary" data-ask="${i}">${esc(q.example)}</button>` : `${esc(q.example)} <span class="sub">${tr("Für deine Rolle gesperrt", "Locked for your role")}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+    <tbody>${data.queries.map((q, i) => `<tr><th scope="row">${esc(word(q.title))}</th><td>${esc(q.text)}</td><td>${esc(q.way)}</td><td>${q.allowed ? `<button type="button" class="secondary" data-ask="${i}">${esc(q.example)}</button>` : `${esc(q.example)} <span class="sub">${tr("Für deine Rolle gesperrt", "Locked for your role")}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 export async function openKnowledge() {
@@ -130,7 +130,7 @@ export function initKnowledge() {
     e.preventDefault();
     try {
       const hits = await api.graphNodes($("kg-search").value);
-      $("kg-hits").innerHTML = hits.map((n) => `<button type="button" class="secondary" data-node="${esc(n.id)}">${esc(n.kind)}: ${esc(n.label)}</button>`).join("") || esc(tr("Nichts gefunden, was du sehen darfst.", "Nothing found that you may see."));
+      $("kg-hits").innerHTML = hits.map((n) => `<button type="button" class="secondary" data-node="${esc(n.id)}">${esc(word(n.kind))}: ${esc(word(n.label))}</button>`).join("") || esc(tr("Nichts gefunden, was du sehen darfst.", "Nothing found that you may see."));
       if (hits.length === 1) await pick(hits[0].id);
     } catch (err) { $("kg-hits").innerHTML = errorHtml(err.message); }
   });

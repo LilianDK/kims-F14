@@ -21,6 +21,7 @@ TABLES = """
     CREATE TABLE IF NOT EXISTS measures (
         number INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, system_id TEXT NOT NULL REFERENCES systems (id) ON DELETE CASCADE,
         revision INTEGER NOT NULL, data TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS measures_system ON measures (system_id);
 """
 
 

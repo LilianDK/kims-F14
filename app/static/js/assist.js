@@ -5,8 +5,9 @@ import { api } from "./api.js";
 import { flag } from "./criteria.js";
 import { fitTextareas, readFields } from "./fields.js";
 import { edits, fieldOf, shown, state } from "./state.js";
+import { tr, word } from "./lang.js";
 
-const FITS = { ja: "Der Inhalt passt zu diesem Feld.", teilweise: "Der Inhalt passt nur teilweise zu diesem Feld.", nein: "Der Inhalt passt nicht zu diesem Feld." };
+const FITS = { ja: tr("Der Inhalt passt zu diesem Feld.", "The content fits this field."), teilweise: tr("Der Inhalt passt nur teilweise zu diesem Feld.", "The content fits this field only partly."), nein: tr("Der Inhalt passt nicht zu diesem Feld.", "The content does not fit this field.") };
 const SENT = ["domain", "goal", "capability", "misuse", "stakeholder"];      // ungespeicherte Eingaben, die die KI mitbekommt
 const talks = new Map();       // Gespräch je Feld: {open, notes, wish, found, busy, error}
 const taken = new Map();       // übernommene Vorschläge je Feld: {id, model, text}
@@ -25,7 +26,7 @@ export function originHtml(key, system) {
   const origin = system.ai[key];
   if (!origin) return "";
   const confirm = origin.origin === "ki" && edits("action.confirm") && keysOf(key).every((k) => fieldOf(k)?.editable);
-  return `<div class="cell-foot">${flag(origin)}${confirm ? `<button type="button" class="ghost" data-confirm-field="${key}" aria-label="${esc(fieldOf(key).label)}: KI-Text bestätigen">Bestätigen</button>` : ""}</div>`;
+  return `<div class="cell-foot">${flag(origin)}${confirm ? `<button type="button" class="ghost" data-confirm-field="${key}" aria-label="${tr(`${esc(word(fieldOf(key).label))}: KI-Text bestätigen`, `${esc(word(fieldOf(key).label))}: confirm AI text`)}">${tr("Bestätigen", "Confirm")}</button>` : ""}</div>`;
 }
 
 /** Knöpfe und Gespräch unter dem Eingabefeld */
@@ -39,27 +40,27 @@ const list = (items) => `<ul>${items.map((q) => `<li>${esc(q)}</li>`).join("")}<
 function foundHtml(f, talk) {
   const { found } = talk, id = `a-${f.key}`;
   const judged = found.fits ? `<p><strong>${FITS[found.fits]}</strong> ${esc(found.comment)}</p>` : "";
-  const questions = found.questions?.length ? `<p class="label-text">${f.assist === "risk" ? "Das fehlt für eine sichere Einstufung:" : "Rückfragen der KI:"}</p>${list(found.questions)}` : "";
+  const questions = found.questions?.length ? `<p class="label-text">${f.assist === "risk" ? tr("Das fehlt für eine sichere Einstufung:", "Missing for a reliable classification:") : tr("Rückfragen der KI:", "Questions from the AI:")}</p>${list(found.questions)}` : "";
   if (found.items) {
-    return `<fieldset class="assist-items"><legend>Vorschläge, passende ankreuzen</legend>${found.items.map((t, i) => `<label><input type="checkbox" value="${i}"> <span>${esc(t)}</span></label>`).join("")}</fieldset>
-      <div class="assist-bar"><button type="button" class="primary" data-ask="take">Ausgewählte übernehmen</button><button type="button" class="ghost" data-ask="drop">Verwerfen</button></div>`;
+    return `<fieldset class="assist-items"><legend>${tr("Vorschläge, passende ankreuzen", "Suggestions, tick those that fit")}</legend>${found.items.map((t, i) => `<label><input type="checkbox" value="${i}"> <span>${esc(t)}</span></label>`).join("")}</fieldset>
+      <div class="assist-bar"><button type="button" class="primary" data-ask="take">${tr("Ausgewählte übernehmen", "Accept selected")}</button><button type="button" class="ghost" data-ask="drop">${tr("Verwerfen", "Discard")}</button></div>`;
   }
   if (!found.values) return judged + questions;
-  const text = f.assist === "risk" ? `<p><strong>${esc(shown(f, found.values.risk) || "Offen")}</strong></p><p class="read">${esc(found.values.risk_reason)}</p>` : `<p class="read">${esc(found.values[f.key])}</p>`;
-  return `<p class="label-text">Vorschlag der KI</p>${text}${judged}${questions}
-    <div class="assist-bar"><button type="button" class="primary" data-ask="take">Übernehmen</button><button type="button" class="ghost" data-ask="drop">Verwerfen</button></div>
-    <label for="${id}-wish">Was soll anders werden? Hier kannst du auch die Rückfragen beantworten.</label><textarea class="input" id="${id}-wish" data-talk="wish" rows="2" maxlength="4000">${esc(talk.wish)}</textarea>
-    <button type="button" class="secondary" data-ask="write">Neuer Vorschlag</button>`;
+  const text = f.assist === "risk" ? `<p><strong>${esc(shown(f, found.values.risk) || tr("Offen", "Open"))}</strong></p><p class="read">${esc(found.values.risk_reason)}</p>` : `<p class="read">${esc(found.values[f.key])}</p>`;
+  return `<p class="label-text">${tr("Vorschlag der KI", "Suggestion by the AI")}</p>${text}${judged}${questions}
+    <div class="assist-bar"><button type="button" class="primary" data-ask="take">${tr("Übernehmen", "Accept")}</button><button type="button" class="ghost" data-ask="drop">${tr("Verwerfen", "Discard")}</button></div>
+    <label for="${id}-wish">${tr("Was soll anders werden? Hier kannst du auch die Rückfragen beantworten.", "What should change? You can also answer the questions here.")}</label><textarea class="input" id="${id}-wish" data-talk="wish" rows="2" maxlength="4000">${esc(talk.wish)}</textarea>
+    <button type="button" class="secondary" data-ask="write">${tr("Neuer Vorschlag", "New suggestion")}</button>`;
 }
 
 function talkHtml(f) {
   const talk = talks.get(f.key) ?? {}, off = state.schema.ai ? "" : "disabled", id = `a-${f.key}`;
   const button = (ask, label, more = "") => `<button type="button" class="secondary" data-ask="${ask}" ${off || (talk.busy ? "disabled" : "")} ${more}>${label}</button>`;
-  const bar = f.assist === "text" ? button("open", "Mit KI schreiben", `aria-expanded="${!!talk.open}"`) + button("check", "Passt der Inhalt?")
-    : button("write", f.assist === "risk" ? "Mit KI vorschlagen" : "KI-Vorschläge");
-  const notes = talk.open ? `<label for="${id}-notes">Stichpunkte, gern ganz grob</label><textarea class="input" id="${id}-notes" data-talk="notes" rows="3" maxlength="4000">${esc(talk.notes)}</textarea>${button("write", "Text vorschlagen")}` : "";
-  return `<div class="assist-bar">${bar}${off ? '<span class="sub">Es ist noch kein Sprachmodell eingerichtet.</span>' : ""}</div>${notes}
-    <div role="status">${talk.busy ? "Die KI schreibt. Das kann einige Minuten dauern …" : talk.error ? errorHtml(talk.error) : talk.said ? esc(talk.said) : ""}</div>
+  const bar = f.assist === "text" ? button("open", tr("Mit KI schreiben", "Write with AI"), `aria-expanded="${!!talk.open}"`) + button("check", tr("Passt der Inhalt?", "Does the content fit?"))
+    : button("write", f.assist === "risk" ? tr("Mit KI vorschlagen", "Suggest with AI") : tr("KI-Vorschläge", "AI suggestions"));
+  const notes = talk.open ? `<label for="${id}-notes">${tr("Stichpunkte, gern ganz grob", "Keywords, rough is fine")}</label><textarea class="input" id="${id}-notes" data-talk="notes" rows="3" maxlength="4000">${esc(talk.notes)}</textarea>${button("write", tr("Text vorschlagen", "Suggest text"))}` : "";
+  return `<div class="assist-bar">${bar}${off ? tr('<span class="sub">Es ist noch kein Sprachmodell eingerichtet.</span>', '<span class="sub">No language model has been set up yet.</span>') : ""}</div>${notes}
+    <div role="status">${talk.busy ? tr("Die KI schreibt. Das kann einige Minuten dauern …", "The AI is writing. This can take a few minutes …") : talk.error ? errorHtml(talk.error) : talk.said ? esc(talk.said) : ""}</div>
     ${talk.found && !talk.busy ? `<div class="assist-found" tabindex="-1">${foundHtml(f, talk)}</div>` : ""}`;
 }
 
@@ -79,7 +80,7 @@ function relabel(key) {
   const kind = now === saved ? "" : draft?.text === now ? "ki" : draft || system.ai[key] ? "mensch" : "";
   const empty = keysOf(key).every((k) => !inputOf(k)?.value);
   label.innerHTML = empty ? "" : !kind ? (now === saved ? flag(system.ai[key]) : "")
-    : `<div class="origin"><span class="flag ${kind === "ki" ? "flag-ai" : "flag-human"}">${kind === "ki" ? "KI-generiert" : "Human Control"}</span> <span class="sub">noch nicht gespeichert</span></div>`;
+    : `<div class="origin"><span class="flag ${kind === "ki" ? "flag-ai" : "flag-human"}">${kind === "ki" ? tr("KI-generiert", "AI-generated") : "Human Control"}</span> <span class="sub">${tr("noch nicht gespeichert", "not saved yet")}</span></div>`;
 }
 
 function take(key) {
@@ -87,12 +88,12 @@ function take(key) {
   let values = found.values;
   if (found.items) {
     const chosen = [...box.querySelectorAll(".assist-items :checked")].map((c) => found.items[c.value]);
-    if (!chosen.length) { talks.get(key).error = "Bitte mindestens einen Vorschlag ankreuzen."; draw(key, ".assist-items input"); return; }
+    if (!chosen.length) { talks.get(key).error = tr("Bitte mindestens einen Vorschlag ankreuzen.", "Please tick at least one suggestion."); draw(key, ".assist-items input"); return; }
     values = { [key]: [inputOf(key).value.trim(), ...chosen].filter(Boolean).join("\n") };
   }
   for (const [k, text] of Object.entries(values)) inputOf(k).value = text;
   taken.set(key, { id: found.id, text: written(key) });
-  talks.set(key, { said: "Übernommen. Bitte prüfen und speichern." });
+  talks.set(key, { said: tr("Übernommen. Bitte prüfen und speichern.", "Accepted. Please check and save.") });
   keysOf(key).forEach((k) => inputOf(k).dispatchEvent(new Event("input", { bubbles: true })));
   fitTextareas(box.closest(".section"));
   draw(key);
@@ -103,7 +104,7 @@ async function ask(key, mode) {
   const system = current(), talk = talks.get(key) ?? {}, entered = readFields($("sheet"));
   const values = Object.fromEntries(SENT.filter((k) => k in entered && fieldOf(k)?.editable).map((k) => [k, entered[k]]));
   const again = mode === "write" && talk.found?.values;
-  const draft = !again ? "" : key === "risk" ? `${shown(fieldOf(key), again.risk) || "Offen"}. ${again.risk_reason}` : again[key];
+  const draft = !again ? "" : key === "risk" ? `${shown(fieldOf(key), again.risk) || tr("Offen", "Open")}. ${again.risk_reason}` : again[key];
   talks.set(key, { ...talk, busy: true, error: "", said: "" });
   draw(key);
   let next;
@@ -130,8 +131,8 @@ export function initAssist(find, done, unsaved) {
   $("sheet").addEventListener("click", async (e) => {
     const { ask: action, confirmField } = e.target.dataset;
     if (confirmField) {
-      if (unsaved()) { $("sheet-msg").innerHTML = errorHtml("Bitte zuerst speichern."); return; }
-      try { done(await api.confirmField(find(), confirmField)); $("sheet-msg").textContent = "Bestätigt."; } catch (err) { $("sheet-msg").innerHTML = errorHtml(err.message); }
+      if (unsaved()) { $("sheet-msg").innerHTML = errorHtml(tr("Bitte zuerst speichern.", "Please save first.")); return; }
+      try { done(await api.confirmField(find(), confirmField)); $("sheet-msg").textContent = tr("Bestätigt.", "Confirmed."); } catch (err) { $("sheet-msg").innerHTML = errorHtml(err.message); }
       return;
     }
     if (!action) return;

@@ -51,7 +51,7 @@ LABELS = {"ordnet ein": "classifies", "prüft": "checks", "dokumentiert": "docum
 ENGLISH = {
     "system": ("AI application", "Factsheet of an AI application or a purchased system. New fields are added here."),
     "choice": ("Selection value", "Values of the selection fields, for example department codes. Maintained in the administration."),
-    "criterion": ("Element of Art. 3 No. 1", "Check whether it is an AI system. Seven fixed elements."),
+    "criterion": ("Element of Article 3(1)", "Check whether it is an AI system. Seven fixed elements."),
     "chapter": ("Documentation chapter", "Every save creates a new version."),
     "person": ("Person", "Comes from the portal. The assignment to applications matters for roles that only see assigned ones."),
     "audit": ("History entry", "Who changed what when. Remains after the application is deleted."),

@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
+import access
 import config
 import criteria
 import datasets
@@ -299,6 +300,27 @@ def test_portal_login(client, monkeypatch, answer, status):
     r = client.get("/api/me", headers={"cookie": "fremd=1; portal_session=abc"})
     assert r.status_code == status
     assert seen == ["portal_session=abc"]  # nur das eigene Cookie geht ans Portal
+
+
+def test_portal_never_mixes_sessions(client, monkeypatch):
+    """Alle teilen sich eine Verbindung zum Portal. Setzt es dabei ein neues Cookie, darf das nicht bei der nächsten Person landen."""
+    main.app.dependency_overrides.clear()
+    seen, made, real = [], [], httpx.AsyncClient
+
+    def portal_app(request):
+        seen.append(request.headers["cookie"])
+        return httpx.Response(200, json={"name": "Ada", "role": "user"}, headers={"set-cookie": "portal_session=neu; Path=/"})
+    monkeypatch.setattr(portal.httpx, "AsyncClient", lambda **kw: made.append(1) or real(transport=httpx.MockTransport(portal_app), **kw))
+    for token in "abc":
+        client.cookies.clear()
+        assert client.get("/api/me", headers={"cookie": f"portal_session={token}"}).status_code == 200
+    assert seen == [f"portal_session={t}" for t in "abc"] and len(made) == 1
+
+
+def test_known_person_costs_no_write(client, monkeypatch):
+    client.get("/api/me")
+    monkeypatch.setattr(access.store, "writing", lambda: pytest.fail("Ein Seitenaufruf darf nichts schreiben"))
+    assert client.get("/api/me").status_code == 200
 
 
 def test_local_user_only_on_localhost(client, monkeypatch):

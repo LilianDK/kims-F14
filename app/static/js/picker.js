@@ -1,5 +1,6 @@
 // Auswahl mehrerer Einträge aus einer langen Liste: tippen, wählen, als Marke anzeigen
 import { esc } from "./dom.js";
+import { tr } from "./lang.js";
 
 const lists = new Map();        // Kennung der Liste -> Map(Bezeichnung -> Verweis)
 
@@ -9,11 +10,11 @@ export function setOptions(id, options) {
   document.getElementById(id).innerHTML = options.map((o) => `<option value="${esc(o.label)}"></option>`).join("");
 }
 
-const chip = (ref, label, readonly) => `<span class="chip" data-ref="${esc(ref)}">${esc(label)}${readonly ? "" : `<button type="button" data-unpick aria-label="${esc(label)} entfernen">✕</button>`}</span>`;
+const chip = (ref, label, readonly) => `<span class="chip" data-ref="${esc(ref)}">${esc(label)}${readonly ? "" : `<button type="button" data-unpick aria-label="${tr(`${esc(label)} entfernen`, `Remove ${esc(label)}`)}">✕</button>`}</span>`;
 
 /** list: Kennung des datalist-Elements, chosen: [{ref, label}] */
 export const pickerHtml = (list, title, placeholder, chosen, readonly = false) => `<div class="picker" data-list="${list}" role="group" aria-label="${esc(title)}"><span class="chips">${chosen.map((c) => chip(c.ref, c.label, readonly)).join("")}</span>
-  ${readonly ? "" : `<input class="input" list="${list}" data-pick placeholder="${esc(placeholder)}" aria-label="${esc(title)} hinzufügen">`}</div>`;
+  ${readonly ? "" : `<input class="input" list="${list}" data-pick placeholder="${esc(placeholder)}" aria-label="${tr(`${esc(title)} hinzufügen`, `Add ${esc(title)}`)}">`}</div>`;
 
 export const picked = (root) => [...root.querySelectorAll(".picker [data-ref]")].map((c) => c.dataset.ref);
 

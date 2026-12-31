@@ -65,6 +65,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
+            CREATE INDEX IF NOT EXISTS audit_system ON audit (system_id);
         """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
@@ -151,8 +152,9 @@ def _view(row: sqlite3.Row, filled: list[str], tests: int, packages: int, rating
             "reviewed_at": row["reviewed_at"], "updated_by": row["updated_by"], "updated_at": row["updated_at"]}
 
 
-def _latest_chapters(db) -> dict[str, dict[str, sqlite3.Row]]:
-    rows = db.execute("SELECT system_id, chapter, MAX(version) AS version, text, user, at FROM chapters GROUP BY system_id, chapter")
+def _latest_chapters(db, system_id: str = "") -> dict[str, dict[str, sqlite3.Row]]:
+    """Neueste Fassung je Kapitel, von allen Anwendungen oder nur von einer"""
+    rows = db.execute(f"SELECT system_id, chapter, MAX(version) AS version, text, user, at FROM chapters {'WHERE system_id = ?' if system_id else ''} GROUP BY system_id, chapter", (system_id,) if system_id else ())
     result: dict[str, dict[str, sqlite3.Row]] = {}
     for r in rows:
         result.setdefault(r["system_id"], {})[r["chapter"]] = r
@@ -174,12 +176,12 @@ def get(system_id: str) -> dict:
     """Eine Anwendung mit Texten der Dokumentation und Protokoll."""
     with store.reading() as db:
         row = find(db, system_id)
-        latest = _latest_chapters(db).get(system_id, {})
+        latest = _latest_chapters(db, system_id).get(system_id, {})
         history = [dict(h) for h in db.execute("SELECT at, user, action, detail FROM audit WHERE system_id = ? ORDER BY id DESC", (system_id,))]
         linked = datasets.of_system(db, system_id)
         assessment, risk_check = _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id)
         return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
-                        sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
+                        sbom.package_counts(db, system_id).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
                 "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"])}, "measures": measures.of_system(db, system_id),
                 "marketing": {"slide": slide.view(db, system_id, json.loads(row["data"])), "materials": materials.of_system(db, system_id)},
                 "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],

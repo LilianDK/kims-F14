@@ -16,6 +16,7 @@ import pdf_roles
 import settings
 import store
 from access import Access
+from lang import tr
 from models import ChapterText, FieldUpdate, NewField, NewRisk, NewRole, Person, RiskLevels, RiskUpdate, RoleUpdate, Settings
 from web import Admin, LoggedIn, download
 
@@ -97,7 +98,7 @@ def export_roles(user: Admin, people: bool = False, changes: bool = True):
     """Dokumentation der Rollen und Rechte. Die Namen der Personen stehen nur auf Wunsch darin."""
     content = pdf_roles.document(access.overview(), people, changes)
     package.note(user.name, "roles", "mit Personen" if people else "ohne Personen", 0, 1, hashlib.sha256(content).hexdigest())
-    return download(content, "application/pdf", f"kims-rollen-und-rechte_{datetime.now():%Y%m%d}.pdf")
+    return download(content, "application/pdf", f"{tr('kims-rollen-und-rechte', 'kims-roles-and-rights')}_{datetime.now():%Y%m%d}.pdf")
 
 
 @api.delete("/api/access/people/{name}")

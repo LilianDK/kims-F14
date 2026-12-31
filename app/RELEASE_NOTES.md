@@ -3,6 +3,14 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.23.0
+
+- KIMS auf Englisch: Der Knopf „EN“ in der Kopfzeile stellt alles um, also Menüs, Felder, Auswahlwerte, Hinweise, Meldungen und Kataloge. „DE“ stellt zurück. Jede Person wählt für sich, der Browser merkt es sich
+- Auch Excel, PDF, Markdown und Folie kommen in der gewählten Sprache. Begriffe aus der KI-Verordnung folgen der amtlichen englischen Fassung
+- Gespeicherte Werte ändern sich dadurch nicht. Im Export des Änderungsprotokolls stehen alte und neue Werte weiter im Wortlaut
+- Selbst geschriebene Texte erscheinen noch in der Sprache, in der sie eingetragen wurden, ihre Übersetzung folgt als Nächstes. Die Vorgaben aus Grundschutz++ gibt es vom BSI nur auf Deutsch
+- Schneller bei sehr vielen Anwendungen: Eine Anwendung zu öffnen oder zu speichern liest nur noch ihre eigenen Daten, ein Seitenaufruf schreibt nichts mehr, und die Anmeldung am Portal nutzt eine gemeinsame Verbindung
+
 ## 0.22.0
 
 - Neue Gestaltung: gerade Kanten statt Rundungen, feine Linien statt Schatten, mehr Weißraum. Knöpfe, Felder, Marken, Graphen und Datenmodell sind eckig

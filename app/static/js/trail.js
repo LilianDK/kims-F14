@@ -1,7 +1,7 @@
 // Änderungsprotokoll in der Verwaltung: filtern, alte und neue Werte ansehen, frühere Stände wiederherstellen
 import { $, errorHtml, esc, option } from "./dom.js";
 import { api } from "./api.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 import { state } from "./state.js";
 
 const FILTERS = ["system", "object", "user", "source", "q"], SHOWN = 6;       // so viele Angaben je Eintrag, der Rest auf Klick
@@ -22,23 +22,27 @@ function filters() {
 }
 
 /** Zeitpunkte lesbar, alles andere wie gespeichert */
-const nice = (value) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?\+00:00$/.test(value) ? when(value) : value);
-const rows = (list) => list.map((c) => `<tr><th scope="row">${esc(c.field)}</th><td><div tabindex="${c.old.length > 100 ? 0 : -1}">${esc(nice(c.old)) || "–"}</div></td><td><div tabindex="${c.new.length > 100 ? 0 : -1}">${esc(nice(c.new)) || "–"}</div></td></tr>`).join("");
+const nice = (value) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?\+00:00$/.test(value) ? when(value) : word(value));
+/** Pfad im Protokoll, jeder Teil einzeln übersetzt */
+const path = (text) => text.split(" › ").map(word).join(" › ");
+/** Im Protokoll heißt „Lücke“ eine fehlende Nummer, keine Sicherheitslücke */
+const op = (e) => (e.op === "Lücke" ? tr("Lücke", "gap") : word(e.op));
+const rows = (list) => list.map((c) => `<tr><th scope="row">${esc(path(c.field))}</th><td><div tabindex="${c.old.length > 100 ? 0 : -1}">${esc(nice(c.old)) || "–"}</div></td><td><div tabindex="${c.new.length > 100 ? 0 : -1}">${esc(nice(c.new)) || "–"}</div></td></tr>`).join("");
 const table = (list) => `<table><thead><tr><th scope="col">${tr("Angabe", "Item")}</th><th scope="col">${tr("Alter Wert", "Old value")}</th><th scope="col">${tr("Neuer Wert", "New value")}</th></tr></thead><tbody>${rows(list)}</tbody></table>`;
 
 function entryHtml(e) {
-  const title = [e.object_label, e.entry].filter(Boolean).join(": "), name = `${title}, Version ${e.version}`;
-  const restore = !state.user.admin ? "" : e.restorable ? `<button type="button" class="secondary" data-restore="${e.seq}" data-name="${esc(name)}" aria-label="${tr("Diesen Stand wiederherstellen", "Restore this version")}: ${esc(name)}">${tr("Diesen Stand wiederherstellen", "Restore this version")}</button>` : `<span class="sub">${esc(e.why)}</span>`;
+  const title = [word(e.object_label), path(e.entry ?? "")].filter(Boolean).join(": "), name = `${title}, Version ${e.version}`;
+  const restore = !state.user.admin ? "" : e.restorable ? `<button type="button" class="secondary" data-restore="${e.seq}" data-name="${esc(name)}" aria-label="${tr("Diesen Stand wiederherstellen", "Restore this version")}: ${esc(name)}">${tr("Diesen Stand wiederherstellen", "Restore this version")}</button>` : `<span class="sub">${esc(word(e.why))}</span>`;
   const first = e.changes.slice(0, SHOWN), rest = e.changes.slice(SHOWN);
   const values = !e.changes.length ? "" : e.op === "angelegt" ? `<details><summary>${tr(`${e.changes.length} Angaben`, `${e.changes.length} items`)}</summary>${table(e.changes)}</details>`
     : table(first) + (rest.length ? `<details><summary>${tr(`${rest.length} weitere Angaben`, `${rest.length} more items`)}</summary>${table(rest)}</details>` : "");
-  return `<li><strong>${esc(title)}</strong> ${esc(e.op)}, Version ${e.version}${e.system ? ` · ${esc(e.system)}` : ""}
-    <span class="sub">${when(e.at)} · ${esc([e.user, e.role].filter(Boolean).join(", "))} · ${esc(e.source)} · ${tr("Eintrag", "Entry")} ${e.seq}, <span class="mono" title="${esc(e.hash)}">${esc(e.hash.slice(0, 12))}</span></span>
+  return `<li><strong>${esc(title)}</strong> ${esc(op(e))}, Version ${e.version}${e.system ? ` · ${esc(e.system)}` : ""}
+    <span class="sub">${when(e.at)} · ${esc([e.user, word(e.role ?? "")].filter(Boolean).join(", "))} · ${esc(word(e.source))} · ${tr("Eintrag", "Entry")} ${e.seq}, <span class="mono" title="${esc(e.hash)}">${esc(e.hash.slice(0, 12))}</span></span>
     ${values}<div class="assist-bar">${e.op === "gelöscht" || e.op === "angelegt" ? "" : `<button type="button" class="ghost" data-whole="${e.seq}" aria-label="${tr("Ganzen Stand ansehen", "Show whole version")}: ${esc(name)}">${tr("Ganzen Stand ansehen", "Show whole version")}</button>`}${restore}</div><div data-state="${e.seq}"></div></li>`;
 }
 
 function choices(found) {
-  const fill = (id, all, list) => { const now = $(id).value; $(id).innerHTML = option("", all, now) + list.map((x) => option(x.id ?? x, x.label ?? x, now)).join(""); };
+  const fill = (id, all, list) => { const now = $(id).value; $(id).innerHTML = option("", all, now) + list.map((x) => option(x.id ?? x, word(x.label ?? x), now)).join(""); };
   fill("t-system", tr("Alle KI-Anwendungen", "All AI applications"), found.systems);
   fill("t-object", tr("Alle Bereiche", "All areas"), found.objects);
   fill("t-user", tr("Alle Personen", "All people"), found.users);

@@ -8,6 +8,7 @@ from xml.sax.saxutils import escape
 from fpdf import FPDF
 
 import slide
+from lang import tr, word
 from pdf import GREY, KHAKI, NAVY, add_fonts
 
 WIDTH, HEIGHT, EDGE, GAP = 28.0, 15.75, 1.4, 0.6        # Zentimeter, 16:9
@@ -42,13 +43,13 @@ def _clean(text: str) -> str:
 
 
 def _notes(parts: list[dict]) -> list[str]:
-    return ["Woher die Texte kommen:", *(slide.lineage(p) for p in parts)]
+    return [tr("Woher die Texte kommen:", "Where the texts come from:"), *(word(slide.lineage(p)) for p in parts)]
 
 
 def _text_style(name: str, size: float, color: tuple, bold: bool = False) -> str:
     weight = ' fo:font-weight="bold"' if bold else ""
     return (f'<style:style style:name="{name}" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.2cm" fo:line-height="115%"/>'
-            f'<style:text-properties fo:font-family="\'Liberation Sans\', Arial, sans-serif" fo:font-size="{size}pt" fo:color="{_hex(color)}" fo:language="de" fo:country="DE"{weight}/></style:style>')
+            f'<style:text-properties fo:font-family="\'Liberation Sans\', Arial, sans-serif" fo:font-size="{size}pt" fo:color="{_hex(color)}" fo:language="{tr("de", "en")}" fo:country="{tr("DE", "GB")}"{weight}/></style:style>')
 
 
 def _frame(x: float, y: float, w: float, h: float, style: str, text: str, about: str = "") -> str:
@@ -61,13 +62,13 @@ def odp(name: str, foot: str, parts: list[dict]) -> bytes:
     styles, body = [_text_style("title", 26, NAVY, True), _text_style("head", 16, NAVY, True), _text_style("small", 9, GREY), _text_style("notes", 12, (0, 0, 0))], []
     size = _size(parts, 0.5)
     for n, p in enumerate(parts):
-        x, text = _left(n), p["text"] or OPEN
+        x, text = _left(n), p["text"] or word(OPEN)
         styles.append(_text_style(f"body{n}", size, (17, 24, 39) if p["text"] else GREY))
         body.append(f'<draw:rect draw:style-name="rule" draw:layer="layout" svg:x="{x:.2f}cm" svg:y="{TOP}cm" svg:width="{COLUMN:.2f}cm" svg:height="0.05cm"/>')
         body.append(_frame(x, TOP + 0.3, COLUMN, 1, "head", p["title"]))
         body.append(_frame(x, TOP + 1.5, COLUMN, BOX - 2.4, f"body{n}", text))
         if slide.mark(p):
-            body.append(_frame(x, TOP + BOX - 0.8, COLUMN, 0.6, "small", slide.mark(p)))
+            body.append(_frame(x, TOP + BOX - 0.8, COLUMN, 0.6, "small", word(slide.mark(p))))
     content = f"""{_XML}<office:document-content {_NS} office:version="1.3"><office:automatic-styles>
 <style:style style:name="page" style:family="drawing-page"><style:drawing-page-properties draw:fill="solid" draw:fill-color="#ffffff" presentation:display-footer="false" presentation:display-page-number="false" presentation:display-date-time="false"/></style:style>
 <style:style style:name="rule" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="{_hex(KHAKI)}" draw:stroke="none"/></style:style>
@@ -102,7 +103,7 @@ def pdf(name: str, foot: str, parts: list[dict]) -> bytes:
     page.set_margin(0)
     page.c_margin = 0
     page.set_title(name)
-    page.set_lang("de-DE")
+    page.set_lang(tr("de-DE", "en-GB"))
     page.set_creator("KIMS-F14")
     page.add_page()
 
@@ -115,11 +116,11 @@ def pdf(name: str, foot: str, parts: list[dict]) -> bytes:
     page.set_fill_color(*KHAKI)
     size = _size(parts, 0.56)
     for n, p in enumerate(parts):
-        x, text = _left(n), p["text"] or OPEN
+        x, text = _left(n), p["text"] or word(OPEN)
         page.rect(x, TOP, COLUMN, 0.05, "F")
         write(x, TOP + 0.4, COLUMN, p["title"], 15, NAVY, True)
         write(x, TOP + 1.5, COLUMN, text, size, (17, 24, 39) if p["text"] else GREY)     # DejaVu läuft breiter als Liberation Sans
         if slide.mark(p):
-            write(x, TOP + BOX - 0.7, COLUMN, slide.mark(p), 8)
+            write(x, TOP + BOX - 0.7, COLUMN, word(slide.mark(p)), 8)
     write(EDGE, HEIGHT - 1.1, WIDTH - 2 * EDGE, foot, 8)
     return bytes(page.output())

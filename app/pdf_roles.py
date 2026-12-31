@@ -7,6 +7,7 @@ from fpdf.fonts import FontFace
 
 import access
 import schema
+from lang import word
 from package import VERSION
 from pdf import GREY, NAVY, SOFT, Sheet
 
@@ -27,7 +28,7 @@ def _about(role: dict, resources: list[dict], people: int) -> list[str]:
     actions = [r["label"] for r, level in levels if level == "yes"]
     editable = [(group, sum(1 for _ in rows)) for group, rows in groupby((r["group"] for r, level in levels if level == "edit"))]
     count = Counter(level for _, level in levels)
-    return [role["name"], access.SCOPES[role["scope"]], f"{count['read'] + count['edit']} von {sum('read' in r['levels'] for r in resources)}", "\n".join(f"{g}: {n}" for g, n in editable) or "nichts", "\n".join(actions) or "keine", str(people)]
+    return [role["name"], access.SCOPES[role["scope"]], f"{count['read'] + count['edit']} von {sum('read' in r['levels'] for r in resources)}", "\n".join(f"{word(g)}: {n}" for g, n in editable) or "nichts", "\n".join(actions) or "keine", str(people)]
 
 
 def document(data: dict, people: bool, changes: bool) -> bytes:

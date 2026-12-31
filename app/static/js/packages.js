@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { bought, edits, state } from "./state.js";
 import { drawGraph, initGraph } from "./graph.js";
 import { exploitedHtml, findingOf, idHtml, initVulns, loadVulns, mayVulns, renderVulns, severity, vulnsOf } from "./vulns.js";
+import { tr, word } from "./lang.js";
 
 const MAX_ROWS = 300;
 let packages = [], focus = "";      // focus: Kennung der Lücke, die der Graph gerade zeigt
@@ -16,8 +17,8 @@ const byVersion = (a, b) => b[0].localeCompare(a[0], undefined, { numeric: true 
 
 /** Versionen eines Pakets und die Anwendungen dazu */
 export const versionList = (p) => `<dl>${Object.entries(p.versions).sort(byVersion).map(([version, ids]) =>
-    `<div><dt class="mono">${esc(version || "ohne Version")}</dt><dd>${ids.map(link).join(", ")}</dd></div>`).join("")}</dl>
-    ${p.license ? `<span class="sub">Lizenz: ${esc(p.license)}</span>` : ""}`;
+    `<div><dt class="mono">${esc(version || tr("ohne Version", "no version"))}</dt><dd>${ids.map(link).join(", ")}</dd></div>`).join("")}</dl>
+    ${p.license ? `<span class="sub">${tr(`Lizenz: ${esc(p.license)}`, `Licence: ${esc(p.license)}`)}</span>` : ""}`;
 const versions = (p) => `<tr class="versions"><td colspan="5">${versionList(p)}</td></tr>`;
 
 function row(p) {
@@ -25,7 +26,7 @@ function row(p) {
   return `<tr data-package="${esc(id(p))}"><td><button type="button" class="line expand" aria-expanded="${open.has(id(p))}" title="${esc(p.name)}">${esc(p.name)}</button></td>
     <td class="nowrap">${esc(state.schema.package_kinds[p.kind])}</td><td class="number"><strong>${p.systems}</strong></td>
     <td><div class="line" title="${esc(names)}">${esc(names)}</div></td>
-    <td><div class="line mono" title="${esc(all.join(", "))}">${all.length > 1 ? `${all.length}: ` : ""}${esc(all.join(", ") || "ohne Version")}</div></td></tr>${open.has(id(p)) ? versions(p) : ""}`;
+    <td><div class="line mono" title="${esc(all.join(", "))}">${all.length > 1 ? `${all.length}: ` : ""}${esc(all.join(", ") || tr("ohne Version", "no version"))}</div></td></tr>${open.has(id(p)) ? versions(p) : ""}`;
 }
 
 /** Nur die Pakete, Versionen und Anwendungen, die eine Lücke betrifft */
@@ -44,9 +45,9 @@ function render() {
   $("p-vulns").hidden = view !== "vulns";
   $("v-level").hidden = view !== "vulns";
   $("p-only").hidden = view === "vulns";
-  $("p-search").placeholder = view === "vulns" ? "Lücke oder Paket, zum Beispiel CVE-2026 oder openssl" : "Name und Version, zum Beispiel openssl 3.5";
+  $("p-search").placeholder = view === "vulns" ? tr("Lücke oder Paket, zum Beispiel CVE-2026 oder openssl", "Vulnerability or package, for example CVE-2026 or openssl") : tr("Name und Version, zum Beispiel openssl 3.5", "Name and version, for example openssl 3.5");
   $("p-focus").hidden = !finding || view === "vulns";
-  if (finding) $("p-focus-text").innerHTML = `Gezeigt wird nur <strong>${idHtml(finding)}</strong> ${severity(finding)} ${exploitedHtml(finding)}`;
+  if (finding) $("p-focus-text").innerHTML = `${tr("Gezeigt wird nur", "Showing only")} <strong>${idHtml(finding)}</strong> ${severity(finding)} ${exploitedHtml(finding)}`;
   const words = $("p-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const kind = $("p-kind").value, app = $("p-app").value, only = $("p-only").value;
   // Jedes Wort muss im Namen oder in einer Version vorkommen, zum Beispiel "openssl 3.5"
@@ -54,16 +55,16 @@ function render() {
     $("p-graph").hidden = $("p-table").hidden = $("p-more").hidden = $("p-empty").hidden = true;
     const count = renderVulns(words, kind, app);
     $("p-count").textContent = count;
-    $("p-unit").textContent = count === 1 ? "Sicherheitslücke" : "Sicherheitslücken";
+    $("p-unit").textContent = count === 1 ? tr("Sicherheitslücke", "Vulnerability") : tr("Sicherheitslücken", "Vulnerabilities");
     return;
   }
   const found = finding ? hitBy(finding) : packages.filter((p) => (!kind || p.kind === kind) && (!app || Object.values(p.versions).some((ids) => ids.includes(app)))
     && (only !== "shared" || p.systems > 1) && (only !== "versions" || Object.keys(p.versions).length > 1) && (only !== "vulns" || vulnsOf(p).length)
     && words.every((w) => p.name.toLowerCase().includes(w) || Object.keys(p.versions).some((v) => v.toLowerCase().startsWith(w))));
   $("p-count").textContent = found.length;
-  $("p-unit").textContent = found.length === 1 ? "Paket" : "Pakete";
+  $("p-unit").textContent = found.length === 1 ? tr("Paket", "Package") : tr("Pakete", "Packages");
   $("p-rows").innerHTML = found.slice(0, MAX_ROWS).map(row).join("");
-  $("p-more").textContent = found.length > MAX_ROWS ? `Gezeigt werden die ersten ${MAX_ROWS}. Bitte die Suche eingrenzen.` : "";
+  $("p-more").textContent = found.length > MAX_ROWS ? tr(`Gezeigt werden die ersten ${MAX_ROWS}. Bitte die Suche eingrenzen.`, `Showing the first ${MAX_ROWS}. Please narrow your search.`) : "";
   const graph = view !== "table";
   $("p-graph").hidden = !graph || !found.length;
   $("p-more").hidden = graph;
@@ -78,9 +79,9 @@ function renderGaps() {
   const names = (list) => list.map((s) => s.values.name).join(", ");
   const none = state.systems.filter((s) => !s.packages && !bought(s)), closed = state.systems.filter((s) => !s.packages && bought(s)), partial = state.systems.filter((s) => s.packages && !has(s, "deb", "apk", "rpm"));
   $("p-gaps").hidden = !none.length && !closed.length && !partial.length;
-  $("p-gaps").innerHTML = [none.length && `<strong>Ohne SBOM:</strong> ${esc(names(none))}.`,
+  $("p-gaps").innerHTML = [none.length && `<strong>${tr("Ohne SBOM:", "Without SBOM:")}</strong> ${esc(names(none))}.`,
     closed.length && `<strong>SBOM ${esc(state.schema.not_supplied)}:</strong> ${esc(names(closed))}.`,
-    partial.length && `<strong>Ohne Systempakete (Debian und andere) in der SBOM:</strong> ${esc(names(partial))}. Ob diese Anwendungen von einem Systempaket betroffen sind, ist hier nicht zu sehen.`]
+    partial.length && `<strong>${tr("Ohne Systempakete (Debian und andere) in der SBOM:", "Without system packages (Debian and others) in the SBOM:")}</strong> ${tr(`${esc(names(partial))}. Ob diese Anwendungen von einem Systempaket betroffen sind, ist hier nicht zu sehen.`, `${esc(names(partial))}. Whether a system package affects these applications is not visible here.`)}`]
     .filter(Boolean).join("<br>");
 }
 
@@ -96,14 +97,14 @@ export async function openPackages() {
   $("packages").hidden = false;
   [packages] = await Promise.all([api.packages(), loadVulns()]);
   const app = $("p-app").value;
-  $("p-app").innerHTML = '<option value="">Alle Anwendungen</option>' + state.systems.map((s) => `<option value="${esc(s.id)}">${esc(s.values.name)}</option>`).join("");
+  $("p-app").innerHTML = tr('<option value="">Alle Anwendungen</option>', '<option value="">All applications</option>') + state.systems.map((s) => `<option value="${esc(s.id)}">${esc(s.values.name)}</option>`).join("");
   $("p-app").value = state.systems.some((s) => s.id === app) ? app : "";
   renderGaps();
   render();
 }
 
 export function initPackages() {
-  $("p-kind").innerHTML = '<option value="">Alle Arten</option>' + Object.entries(state.schema.package_kinds).map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
+  $("p-kind").innerHTML = tr('<option value="">Alle Arten</option>', '<option value="">All kinds</option>') + Object.entries(state.schema.package_kinds).map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
   initGraph();
   initVulns(render, (id) => { focus = id; show("graph"); $("p-focus-off").focus(); });
   $("p-only").querySelector('[value="vulns"]').hidden = !mayVulns();
@@ -133,9 +134,9 @@ let system = null;
 export function renderSboms(current) {
   system = current;
   $("sboms").innerHTML = current.sboms.map((b) => `<div class="ds-entry"><div><strong>${esc(b.name)}</strong>
-      <span class="sub">${b.components} Einträge: ${b.kinds.map((k) => esc(state.schema.package_kinds[k])).join(", ")}</span>
-      <span class="sub">${esc(b.note || `${b.format}, hochgeladen von ${b.user}`)}</span></div>
-    ${edits("area.sbom") ? `<button class="ghost" type="button" data-sbom="${b.id}">Entfernen<span class="visually-hidden">: ${esc(b.name)}</span></button>` : ""}</div>`).join("") || (bought(current) ? `<p class="hint">SBOM: ${esc(state.schema.not_supplied)}.</p>` : '<div class="notice warn">Die SBOM fehlt.</div>');
+      <span class="sub">${tr(`${b.components} Einträge: ${b.kinds.map((k) => esc(state.schema.package_kinds[k])).join(", ")}`, `${b.components} entries: ${b.kinds.map((k) => esc(word(state.schema.package_kinds[k]))).join(", ")}`)}</span>
+      <span class="sub">${esc(b.note || tr(`${b.format}, hochgeladen von ${b.user}`, `${b.format}, uploaded by ${b.user}`))}</span></div>
+    ${edits("area.sbom") ? `<button class="ghost" type="button" data-sbom="${b.id}">${tr("Entfernen", "Remove")}<span class="visually-hidden">: ${esc(b.name)}</span></button>` : ""}</div>`).join("") || (bought(current) ? `<p class="hint">SBOM: ${esc(state.schema.not_supplied)}.</p>` : tr('<div class="notice warn">Die SBOM fehlt.</div>', '<div class="notice warn">The SBOM is missing.</div>'));
 }
 
 export function initSboms(accept) {
@@ -151,7 +152,7 @@ export function initSboms(accept) {
   $("sboms").addEventListener("click", (e) => {
     const button = e.target.closest("[data-sbom]");
     if (!button) return;
-    if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Wirklich entfernen"; $("sbom-msg").textContent = "Noch einmal drücken, um die SBOM zu entfernen."; return; }   // erst der zweite Klick löscht
+    if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = tr("Wirklich entfernen", "Really remove"); $("sbom-msg").textContent = tr("Noch einmal drücken, um die SBOM zu entfernen.", "Press again to remove the SBOM."); return; }   // erst der zweite Klick löscht
     run(() => api.removeSbom(system, { id: button.dataset.sbom })).then(() => $("sbom-add").focus());
   });
 }

@@ -2,6 +2,7 @@
 import { $, esc } from "./dom.js";
 import { api } from "./api.js";
 import { edits } from "./state.js";
+import { tr, word } from "./lang.js";
 
 let system = null, images = [], at = 0;
 
@@ -10,8 +11,8 @@ function draw() {
   for (const id of ["shots", "shot-dialog"]) {
     const box = $(id), image = box.querySelector("img");
     if (m) { image.src = url; image.alt = m.alt || m.title; }
-    box.querySelector("figcaption").innerHTML = m ? `<strong>${esc(m.title)}</strong>${m.alt ? `<span class="sub">${esc(m.alt)}</span>` : ""}` : "";
-    box.querySelector(".shot-count").textContent = m ? `Bild ${at + 1} von ${images.length}` : "";
+    box.querySelector("figcaption").innerHTML = m ? `<strong>${esc(word(m.title))}</strong>${m.alt ? `<span class="sub">${esc(m.alt)}</span>` : ""}` : "";
+    box.querySelector(".shot-count").textContent = m ? tr(`Bild ${at + 1} von ${images.length}`, `Image ${at + 1} of ${images.length}`) : "";
     box.querySelectorAll("[data-turn]").forEach((b) => { b.hidden = images.length < 2; });
   }
 }

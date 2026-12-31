@@ -1,6 +1,6 @@
 # KIMS-F14
 
-Inventory and documentation of AI applications for AI governance. The interface is in German, so names of buttons and pages are quoted as shown.
+Inventory and documentation of AI applications for AI governance. The interface is in German and English, the button in the header switches. Names of buttons and pages are quoted in German.
 
 - **List:** all AI applications, one line each, with the most important of the 12 fields of the "AI system factsheet" (data model from the OSF wiki, project jrxyn), with search, filters and Excel export. Empty fields appear as "offen" (open).
 - **Statistics:** number of AI applications per risk level above the list. Unclassified ones count as open. You choose what is counted: all applications, AI systems under the EU AI Act, or AI systems under ISO/IEC 22989. Further ways are listed in `COUNTINGS` in `app/schema.py`.
@@ -192,7 +192,7 @@ tools/sbom.sh              # after changes to app/requirements.txt
 
 `tools/sakura.py` draws the background pattern, `app/static/css/wind.css` controls the wind. Periods and shapes of the seasons are in `SEASONS` in `app/static/js/seasons.js`. `app/static/js/weather.js` controls falling, piling up and wiping away.
 
-With every change, increase `app/VERSION` and extend the release notes in [English](app/RELEASE_NOTES.en.md) and [German](app/RELEASE_NOTES.md), the app shows the latter. The look is defined in `app/static/css/theme.css`, the fixed fields in `app/schema.py`. Administrators add further fields under "Verwaltung", "Datenmodell" (`app/model.py`). Form, overview, rights and exports follow from that.
+With every change, increase `app/VERSION` and extend the release notes in [English](app/RELEASE_NOTES.en.md) and [German](app/RELEASE_NOTES.md), the app shows the one in the chosen language. New fixed texts need an English version, either as a pair in the code (`tr("Risiken", "Risks")`) or in `app/static/en.json`, `tests/test_lang.py` checks this. The API always stores and returns the German wording of fixed texts, translation happens on display and in downloaded files (`app/lang.py`, `app/static/js/lang.js`). The look is defined in `app/static/css/theme.css`, the fixed fields in `app/schema.py`. Administrators add further fields under "Verwaltung", "Datenmodell" (`app/model.py`). Form, overview, rights and exports follow from that.
 
 ## Licence
 

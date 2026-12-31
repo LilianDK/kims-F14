@@ -18,6 +18,7 @@ import schema
 import vcio
 import vulns
 from datasets import ROLES
+from lang import tr, word, written
 
 FONTS = Path(__file__).parent / "fonts"
 NAVY, GREY, LINE, SOFT, KHAKI = (38, 60, 114), (83, 91, 102), (203, 210, 211), (240, 243, 243), (165, 117, 31)
@@ -34,12 +35,12 @@ def add_fonts(pdf: FPDF) -> None:
 class Sheet(FPDF):
     def __init__(self, title: str, foot: str):
         super().__init__(format="A4")
-        self.foot = foot
+        self.foot = written(foot)
         add_fonts(self)
         self.set_margins(16, 16, 16)
         self.set_auto_page_break(True, 18)
-        self.set_title(title)
-        self.set_lang("de-DE")
+        self.set_title(written(title))
+        self.set_lang(tr("de-DE", "en-GB"))
         self.set_creator("KIMS-F14")
         self.add_page()
 
@@ -49,7 +50,7 @@ class Sheet(FPDF):
         self.set_text_color(*GREY)
         self.cell(0, 5, self.foot)
         self.set_x(16)
-        self.cell(0, 5, f"Seite {self.page_no()} von {{nb}}", align="R")
+        self.cell(0, 5, tr(f"Seite {self.page_no()} von {{nb}}", f"Page {self.page_no()} of {{nb}}"), align="R")
 
     def text_(self, text: str, size: float = 9, bold: bool = False, color=(0, 0, 0), after: float = 1.5):
         if bold and size >= 12:
@@ -57,7 +58,7 @@ class Sheet(FPDF):
         else:
             self.set_font("DejaVu", "B" if bold else "", size)
         self.set_text_color(*color)
-        self.multi_cell(0, size * 0.52, text, align="L", new_x="LMARGIN", new_y="NEXT")
+        self.multi_cell(0, size * 0.52, written(text), align="L", new_x="LMARGIN", new_y="NEXT")
         self.ln(after)
 
     def head(self, text: str, need: float = 30):
@@ -81,7 +82,7 @@ class Sheet(FPDF):
                 line = table.row()
                 for c, value in enumerate(row):
                     text, style = value if isinstance(value, tuple) else (value, None)
-                    line.cell(text or " ", style=style or (FontFace(emphasis="BOLD") if first_bold and c == 0 and (n or not header) else None))
+                    line.cell(written(text) or " ", style=style or (FontFace(emphasis="BOLD") if first_bold and c == 0 and (n or not header) else None))
         self.ln(2)
 
 
@@ -91,7 +92,7 @@ def _matrix(pdf: Sheet, checks: dict, pair: tuple[str, str], starts: list[int], 
     pdf.set_xy(x, y)
     pdf.set_font("DejaVu", "B", 8)
     pdf.set_text_color(*NAVY)
-    pdf.cell(80, 5, title)
+    pdf.cell(80, 5, word(title))
     names = dict(risks.LEVELS)
     for row, likelihood in enumerate(range(5, 0, -1)):
         pdf.set_text_color(*GREY)
@@ -108,12 +109,12 @@ def _matrix(pdf: Sheet, checks: dict, pair: tuple[str, str], starts: list[int], 
             pdf.set_text_color(*ink)
             pdf.set_font("DejaVu", "", 5)
             pdf.set_xy(left, top + high - 3.4)
-            pdf.cell(size, 3, names[level], align="C")
+            pdf.cell(size, 3, word(names[level]), align="C")
             hits = [i for i, c in checks.items() if (c.get(pair[0]), c.get(pair[1])) == (likelihood, impact)]
             if hits:
                 pdf.set_font("DejaVu", "B", 6)
                 pdf.set_xy(left, top + 0.8)
-                text = hits if len(hits) <= 2 else [hits[0], f"+ {len(hits) - 1} weitere"]
+                text = hits if len(hits) <= 2 else [hits[0], tr(f"+ {len(hits) - 1} weitere", f"+ {len(hits) - 1} more")]
                 pdf.multi_cell(size, 3, "\n".join(text), align="C")
     pdf.set_text_color(*GREY)
     pdf.set_font("DejaVu", "", 7)
@@ -121,7 +122,7 @@ def _matrix(pdf: Sheet, checks: dict, pair: tuple[str, str], starts: list[int], 
         pdf.set_xy(x + 5 + (impact - 1) * size, y + 6 + 5 * high)
         pdf.cell(size, 4, str(impact), align="C")
     pdf.set_xy(x, y + 10 + 5 * high)
-    pdf.cell(80, 4, "senkrecht Wahrscheinlichkeit, waagerecht Auswirkung")
+    pdf.cell(80, 4, tr("senkrecht Wahrscheinlichkeit, waagerecht Auswirkung", "vertical: likelihood, horizontal: impact"))
 
 
 def _factsheet(pdf: Sheet, user, system: dict) -> None:
@@ -199,7 +200,7 @@ def _parts(pdf: Sheet, user, system: dict, found: list[dict] | None, cleared: in
         return
     pdf.head("Bestandteile (SBOM)")
     if not system["sboms"]:
-        pdf.text_(f"SBOM: {schema.missing(system['values'])}", color=GREY)
+        pdf.text_(f"SBOM: {word(schema.missing(system['values']))}", color=GREY)
         return
     kinds = [k for k in sbom.KINDS if any(k in b["kinds"] for b in system["sboms"])]
     pdf.text_(f"{system['packages']} verschiedene Pakete aus {len(system['sboms'])} SBOMs: {', '.join(sbom.KINDS[k] for k in kinds)}.")
@@ -224,7 +225,7 @@ def excerpt(system: dict, user, setup: dict, found: list[dict] | None, cleared: 
     pdf.text_(f"{system['number']} · Auszug aus dem KI-Managementsystem", 9, color=GREY, after=0.5)
     pdf.text_(values["name"], 20, True, NAVY, 1)
     state = export._review(system)
-    draft = " Die Angaben hat noch niemand als geprüft gekennzeichnet." if not system["reviewed"] else ""
+    draft = " " + word("Die Angaben hat noch niemand als geprüft gekennzeichnet.") if not system["reviewed"] else ""
     pdf.text_(f"Stand: {state}, zuletzt geändert am {datetime.fromisoformat(system['changed_at']).astimezone():%d.%m.%Y}.{draft}", bold=bool(draft), after=1)
     _factsheet(pdf, user, system)
     _criteria(pdf, user, system)

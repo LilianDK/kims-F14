@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException, Response
 import access
 import inventory
 from access import Access, current_access
+from lang import tr
 
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
@@ -47,5 +48,9 @@ def download(content: bytes, media_type: str, filename: str) -> Response:
     return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
+NAMES = {"datenkatalog": "data-catalogue", "vorgaben": "requirements", "auswirkung": "impact", "sicherheitsluecken": "vulnerabilities", "antwort": "answer", "ki-anwendungen": "ai-applications", "aenderungsprotokoll": "change-log"}
+
+
 def excel(content: bytes, name: str) -> Response:
+    name = tr(name, NAMES[name])
     return download(content, XLSX, f"{name}_{datetime.now():%Y%m%d_%H%M%S}.xlsx")

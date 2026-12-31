@@ -1,9 +1,10 @@
 // Hell/Dunkel, im Browser gemerkt
 import { $, settings } from "./dom.js";
+import { tr } from "./lang.js";
 
 function apply(theme) {
   document.documentElement.dataset.theme = theme;
-  $("theme-toggle").innerHTML = theme === "dark" ? '<span aria-hidden="true">☀</span> Hell' : '<span aria-hidden="true">☾</span> Dunkel';
+  $("theme-toggle").innerHTML = theme === "dark" ? tr('<span aria-hidden="true">☀</span> Hell', '<span aria-hidden="true">☀</span> Light') : tr('<span aria-hidden="true">☾</span> Dunkel', '<span aria-hidden="true">☾</span> Dark');
 }
 
 export function initTheme() {

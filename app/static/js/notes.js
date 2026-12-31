@@ -1,6 +1,7 @@
 // Release Notes: Info-Symbol neben der Versionsnummer, Text aus app/RELEASE_NOTES.md
 import { $, esc } from "./dom.js";
 import { api } from "./api.js";
+import { tr } from "./lang.js";
 
 /** Einfaches Markdown: "## Abschnitt", "### Unterabschnitt", "- " als Stichpunkt, sonst Absatz. */
 function render(markdown) {
@@ -23,7 +24,7 @@ async function open() {
   const body = $("notes-body");
   try {
     const { markdown } = await api.releaseNotes();
-    body.innerHTML = render(markdown) || "<p>Noch keine Release Notes.</p>";
+    body.innerHTML = render(markdown) || tr("<p>Noch keine Release Notes.</p>", "<p>No release notes yet.</p>");
   } catch (err) {
     body.textContent = err.message;
   }

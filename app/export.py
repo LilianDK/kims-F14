@@ -3,6 +3,7 @@
 Beide bekommen Anwendungen, die access.view() schon auf die Rechte der Rolle gekürzt hat. Was fehlt, fehlt auch im Export.
 """
 import io
+import re
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -21,6 +22,7 @@ import standards as rules
 import vcio
 import vulns
 from datasets import FIELDS as DATASET_FIELDS, ROLES
+from lang import tr, word, written
 
 OPEN, NO_ACCESS = "offen", "kein Zugriff"
 DATASET_LABELS = {f["key"]: f["label"] if f["number"] is None else f"{f['number']} {f['key']}" for f in DATASET_FIELDS}
@@ -32,12 +34,13 @@ def _review(system: dict) -> str:
     return f"geprüft von {system['reviewed_by']} am {system['reviewed_at'][:10]}" if system["reviewed"] else "Entwurf"
 
 
-def _sheet(ws, title: str, rows: list[list[str]], wide: set[int]) -> None:
-    ws.title = title
+def _sheet(ws, title: str, rows: list[list[str]], wide: set[int], stored: tuple = ()) -> None:
+    """stored: Spalten mit gespeicherten Werten als Nachweis, die bleiben auch auf Englisch im Wortlaut"""
+    ws.title = written(title)[:31]
     for r, row in enumerate(rows, start=1):
         for c, value in enumerate(row, start=1):
             cell = ws.cell(row=r, column=c)
-            cell.value = ILLEGAL_CHARACTERS_RE.sub("", value)
+            cell.value = ILLEGAL_CHARACTERS_RE.sub("", value if c in stored and r > 1 else written(value))
             cell.data_type = "s"  # immer Text: Eingaben mit "=" am Anfang werden nie zur Formel
             cell.alignment = Alignment(vertical="top", wrap_text=True)
     for c, cell in enumerate(ws[1], start=1):
@@ -158,7 +161,7 @@ def sources(found: dict, models: list[dict], systems: list[dict], user) -> bytes
     if labels:
         rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
         _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
-    rows = [[m["name"], o["title"], a["id"], a["label"], a["type"], a["meaning"] or OPEN, a["note"], a["kind"] or OPEN, a["filled"] or OPEN, ", ".join(a["used"]), "ja (Vorschlag)" if a["pii"] else ""] for m in models for o in m["objects"] for a in o["attributes"]]
+    rows = [[m["name"], o["title"], a["id"], a["label"], a["type"], a["meaning"] or OPEN, a["note"], a["kind"] or OPEN, a["filled"] or OPEN, ", ".join(map(word, a["used"])), "ja (Vorschlag)" if a["pii"] else ""] for m in models for o in m["objects"] for a in o["attributes"]]
     rows += [[m["name"], OPEN, *[""] * 9] for m in models if not m["objects"]]
     _sheet(wb.create_sheet(), "Alle Attribute", [["KI-Anwendung", "Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "Fachlich oder technisch", "Befüllt durch", "Verwendet für", "PII"], *rows], {6, 7, 9, 10})
     buf = io.BytesIO()
@@ -190,14 +193,14 @@ def standards(data: dict, system_id: str, systems: list[dict]) -> bytes:
 def vulnerabilities(view: dict, systems: list[dict]) -> bytes:
     """Sicherheitslücken mit den betroffenen Anwendungen. Was sich nicht prüfen ließ und wie alt die Daten sind, steht dabei."""
     wb, by_id = Workbook(), {s["id"]: s for s in systems}
-    rows = [[f["id"], vulns.SEVERITIES[f["severity"]], "" if f["score"] is None else f"{f['score']:.1f}".replace(".", ","), f"ja, seit {f['exploited']['since']}" if f["exploited"] else "nein",
+    rows = [[f["id"], vulns.SEVERITIES[f["severity"]], "" if f["score"] is None else f"{f['score']:.1f}".replace(".", ","), tr(f"ja, seit {f['exploited']['since']}", f"yes, since {f['exploited']['since']}") if f["exploited"] else "nein",
              h["name"], sbom.KINDS[h["kind"]], h["version"], h["fixed"] or "keine Behebung bekannt", *_about(by_id[i]), f["summary"], f["published"], ", ".join(f["sources"]), ", ".join(a["id"] for a in f["cert"])]
             for f in view["findings"] for h in f["hits"] for i in h["systems"] if i in by_id]
     _sheet(wb.active, "Sicherheitslücken", [["Lücke", "Schwere", "CVSS", "Wird ausgenutzt (CISA)", "Paket", "Art", "Eingesetzte Version", "Behoben ab", *ABOUT, "Beschreibung", "Veröffentlicht", "Quelle", "CERT-Bund"], *rows], {5, 14})
     _sheet(wb.create_sheet(), "Nicht betroffen", [["Lücke", "Schwere", "Wird ausgenutzt (CISA)", "Paket", "Art", "Geprüfte Version", *ABOUT, "Begründung", "Gekennzeichnet von", "Am"],
                                                   *[[m["vuln"], vulns.SEVERITIES[m["severity"]], "ja" if m["exploited"] else "nein", m["name"], sbom.KINDS[m["kind"]], m["version"], *_about(by_id[m["system_id"]]),
                                                      m["reason"], m["user"], m["at"][:16].replace("T", " ")] for m in view["cleared"] if m["system_id"] in by_id]], {4, 7 + len(ABOUT)})
-    unknown = [[*_about(s), f"SBOM {schema.missing(s['values'])}", "alle"] if not s["packages"] else [*_about(s), reason, str(count)]
+    unknown = [[*_about(s), f"SBOM {word(schema.missing(s['values']))}", "alle"] if not s["packages"] else [*_about(s), reason, str(count)]
                for s in systems for reason, count in (view["unchecked"].get(s["id"], {}) if s["packages"] else {"": 0}).items()]
     _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund", "Einträge"], *unknown], {6})
     _sheet(wb.create_sheet(), "CERT-Bund nach Namen", [[*ABOUT, "Hinweis", "Titel", "Schwere", "Aktualisiert", "Adresse"],
@@ -215,7 +218,7 @@ def impact(packages: list[dict], systems: list[dict], apps: list[str] | None) ->
     rows = [[p["name"], sbom.KINDS[p["kind"]], version or "ohne Angabe", p["license"] or "ohne Angabe", *_about(by_id[i])]
             for p in packages for version, ids in p["versions"].items() for i in ids if i in by_id]
     _sheet(wb.active, "Auswirkung", [["Paket", "Art", "Version", "Lizenz", *ABOUT], *rows], {1, 9})
-    _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund"], *[[*_about(s), f"SBOM {schema.missing(s['values'])}"] for s in by_id.values() if not s["packages"]]], {5, 6})
+    _sheet(wb.create_sheet(), "Nicht prüfbar", [[*ABOUT, "Grund"], *[[*_about(s), f"SBOM {word(schema.missing(s['values']))}"] for s in by_id.values() if not s["packages"]]], {5, 6})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -265,4 +268,13 @@ def markdown(system: dict, user, setup: dict) -> str:
         if c["id"] == "A1":
             text = "\n\n".join(filter(None, [system["criteria"]["report"], text]))
         parts += [f"## [{c['id']}] {c['title']}", text or OPEN]
-    return "\n\n".join(parts) + "\n"
+    return "\n".join(map(_line, "\n\n".join(parts).split("\n"))) + "\n"
+
+
+def _line(line: str) -> str:
+    """Zeile der Markdown-Datei in der gewählten Sprache: Überschrift, Aufzählung oder „Angabe: Wert“"""
+    start, text = re.fullmatch(r"(#+ (?:\[[A-Z]\d?\] )?|- (?:[A-Z]{1,3}-?[\d.]+ )?|\[)?(.*)", line, re.S).groups()
+    if (english := written(text)) == text and ": " in text:
+        label, value = text.split(": ", 1)
+        english = f"{word(label)}: {written(value)}"
+    return f"{start or ''}{english}"

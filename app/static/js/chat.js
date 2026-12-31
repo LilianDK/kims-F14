@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { edits, reads, state } from "./state.js";
 import { showInGraph } from "./packages.js";
 import { showNode } from "./knowledge.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 
 const ROWS = 8;                 // so viele Zeilen stehen gleich da, der Rest nach einem Klick
 let turns = [], busy = false, folded = false;   // [{question, answer, text, error}], nur in diesem Fenster
@@ -31,7 +31,7 @@ function howHtml(a, n) {
 
 function turn(t, n) {
   const a = t.answer;
-  const buttons = (list, kind) => list.map((c, i) => `<button type="button" class="secondary" data-${kind}="${n}-${i}">${esc(c.label)}</button>`).join("");
+  const buttons = (list, kind) => list.map((c, i) => `<button type="button" class="secondary" data-${kind}="${n}-${i}">${esc(word(c.label))}</button>`).join("");
   return `<article class="chat-turn"><p class="chat-question">${esc(t.question)}</p>
     ${t.error ? errorHtml(t.error) : !a ? `<p class="chat-wait">${tr("Ich lese die Frage und hole die Daten …", "Reading the question and getting the data …")}</p>` : `
     <p class="sub">${tr("So verstanden:", "Understood as:")} ${esc(a.understood)}</p>
@@ -102,7 +102,7 @@ export function initChat() {
   if (!edits("action.chat")) return;
   $("search").placeholder = tr("Suchen oder fragen, Eingabetaste stellt die Frage …", "Search or ask, Enter asks the question …");
   $("search").setAttribute("aria-label", tr("Liste durchsuchen, Eingabetaste stellt die Frage an den Chat", "Search the list, Enter sends the question to the chat"));
-  $("chat-examples").innerHTML = state.schema.chat.map((x, i) => `<button type="button" class="secondary" data-example="${i}">${esc(x.label)}</button>`).join("");
+  $("chat-examples").innerHTML = state.schema.chat.map((x, i) => `<button type="button" class="secondary" data-example="${i}">${esc(word(x.label))}</button>`).join("");
   renderChatState();
   $("search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !$("search").value.trim()) return;

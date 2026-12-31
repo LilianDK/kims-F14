@@ -2,7 +2,7 @@
 import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { api } from "./api.js";
 import { renderChatState } from "./chat.js";
-import { tr } from "./lang.js";
+import { tr, word } from "./lang.js";
 import { state } from "./state.js";
 
 const SERVICES = { llm: [["llm", tr("Verbindung testen", "Test connection")]], search: [["embed", tr("Embeddings testen", "Test embeddings")], ["rerank", tr("Reranker testen", "Test reranker")]] };
@@ -27,7 +27,7 @@ function control(s) {
   const id = `ai-${s.key}`, v = valueOf(s), common = `id="${id}" class="input" data-setting="${s.key}" aria-describedby="${id}-hint"`;
   if (s.kind === "flag") return `<select ${common}>${option("true", tr("ja", "yes"), String(v))}${option("false", tr("nein", "no"), String(v))}</select>`;
   if (s.kind === "choice") return `<select ${common}>${s.options.map((o) => option(o.id, o.label, v)).join("")}</select>`;
-  if (s.kind === "multi") return `<div class="checks" role="group" aria-label="${esc(s.label)}">${s.options.map((o) => `<label><input type="checkbox" data-setting="${s.key}" value="${esc(o.id)}" ${v.includes(o.id) ? "checked" : ""}> ${esc(o.label)}</label>`).join("")}</div>`;
+  if (s.kind === "multi") return `<div class="checks" role="group" aria-label="${esc(word(s.label))}">${s.options.map((o) => `<label><input type="checkbox" data-setting="${s.key}" value="${esc(o.id)}" ${v.includes(o.id) ? "checked" : ""}> ${esc(word(o.label))}</label>`).join("")}</div>`;
   if (s.kind === "words") return `<textarea ${common} rows="4" maxlength="${s.max_length}">${esc(v)}</textarea>`;
   if (s.kind === "secret") return `<input ${common} type="password" autocomplete="new-password" maxlength="4000" value="${esc(drafts.get(s.key) ?? "")}" placeholder="${s.set ? tr("gesetzt, wird nie angezeigt", "set, is never shown") : tr("nicht gesetzt", "not set")}">`;
   if (s.kind === "int" || s.kind === "number") return `<input ${common} type="number" min="${s.least}" max="${s.most}" step="${s.kind === "int" ? 1 : "any"}" value="${v}">`;
@@ -38,8 +38,8 @@ function row(s) {
   const id = `ai-${s.key}`, own = drafts.has(s.key) ? drafts.get(s.key) !== null : s.own, secret = s.kind === "secret";
   const range = s.least === null ? "" : ` ${tr(`Von ${words(s, s.least)} bis ${words(s, s.most)}.`, `From ${words(s, s.least)} to ${words(s, s.most)}.`)}`;
   const standard = secret ? "" : ` ${tr("Standard", "Default")}: ${words(s, s.standard)}.`;
-  return `<div class="setting ${drafts.has(s.key) ? "changed" : ""}" data-row="${s.key}">${s.kind === "multi" ? `<span class="label-text setting-name">${esc(s.label)}</span>` : `<label class="setting-name" for="${id}">${esc(s.label)}</label>`}
-    <div><div class="setting-line">${control(s)}${own ? `<button type="button" class="ghost" data-reset="${s.key}" aria-label="${esc(s.label)}: ${secret ? tr("Schlüssel entfernen", "remove key") : tr("Standard einsetzen", "restore default")}">${secret ? tr("Entfernen", "Remove") : tr("Standard", "Default")}</button>` : ""}</div>
+  return `<div class="setting ${drafts.has(s.key) ? "changed" : ""}" data-row="${s.key}">${s.kind === "multi" ? `<span class="label-text setting-name">${esc(word(s.label))}</span>` : `<label class="setting-name" for="${id}">${esc(word(s.label))}</label>`}
+    <div><div class="setting-line">${control(s)}${own ? `<button type="button" class="ghost" data-reset="${s.key}" aria-label="${esc(word(s.label))}: ${secret ? tr("Schlüssel entfernen", "remove key") : tr("Standard einsetzen", "restore default")}">${secret ? tr("Entfernen", "Remove") : tr("Standard", "Default")}</button>` : ""}</div>
     <p id="${id}-hint" class="hint">${esc(s.hint + standard + range)}${secret ? ` ${tr("Er gilt nur für die Adresse darüber und verfällt, wenn sie sich ändert.", "It only applies to the address above and expires when that changes.")}` : ""}</p></div></div>`;
 }
 
@@ -47,12 +47,12 @@ function render() {
   const open = new Set([...$("ai-groups").querySelectorAll("details[open]")].map((d) => d.dataset.group));
   $("ai-groups").innerHTML = data.groups.map((g) => {
     const own = g.items.filter((s) => s.own).length;
-    return `<details class="section" data-group="${g.id}" ${open.has(g.id) ? "open" : ""}><summary><span class="section-title">${esc(g.title)}</span><span class="sub">${own ? tr(`${own} eigene Werte`, `${own} own values`) : tr("alles Standard", "all default")}</span></summary>
+    return `<details class="section" data-group="${g.id}" ${open.has(g.id) ? "open" : ""}><summary><span class="section-title">${esc(word(g.title))}</span><span class="sub">${own ? tr(`${own} eigene Werte`, `${own} own values`) : tr("alles Standard", "all default")}</span></summary>
       <div class="section-body"><p class="hint">${esc(g.text)}</p>${g.items.map(row).join("")}
       ${SERVICES[g.id] ? `<div class="chat-buttons">${SERVICES[g.id].map(([k, label]) => `<button type="button" class="secondary" data-test="${k}">${label}</button>`).join("")}</div><p class="msg" role="status" data-result="${g.id}"></p>` : ""}
       ${g.id === "log" && state.user.admin ? `<button type="button" class="secondary" data-log>${tr("Protokoll anzeigen", "Show log")}</button><div id="ai-chat-log"></div>` : ""}</div></details>`;
   }).join("");
-  $("ai-log").innerHTML = data.log.map((l) => `<li>${esc(l.detail)}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || `<li>${tr("Noch keine Änderungen.", "No changes yet.")}</li>`;
+  $("ai-log").innerHTML = data.log.map((l) => `<li>${esc(word(l.detail))}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || `<li>${tr("Noch keine Änderungen.", "No changes yet.")}</li>`;
   foot();
 }
 const foot = () => { $("ai-discard").hidden = !aiDirty(); $("ai-save").disabled = !aiDirty(); };

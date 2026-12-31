@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { fitTextareas } from "./fields.js";
 import { renderShots } from "./shots.js";
 import { edits, state } from "./state.js";
+import { tr, word } from "./lang.js";
 
 let current = null, editing = "", changed = false, draft = null, busy = "", done = () => {};
 const may = () => edits("area.marketing");
@@ -17,49 +18,49 @@ export const discardMarketing = () => { editing = ""; changed = false; draft = n
 /** Schriftgröße für alle drei Teile, nach dem längsten Text */
 const sizeOf = (parts) => { const most = Math.max(0, ...parts.map((p) => p.text.length)); return ["big", "middle", "small", "tiny"][[250, 400, 550].filter((n) => most > n).length]; };
 
-const slideHtml = (s, parts) => `<article class="slide slide-${sizeOf(parts)}" aria-label="Folie zu ${esc(s.values.name)}"><h3>${esc(s.values.name)}</h3>
-  <div class="slide-parts">${parts.map((p) => `<section><h4>${esc(p.title)}</h4><p class="${p.text ? "" : "open"}">${esc(p.text) || "Noch offen"}</p>${p.origin === "ki" ? '<span class="slide-mark">KI-generiert</span>' : ""}</section>`).join("")}</div></article>`;
+const slideHtml = (s, parts) => `<article class="slide slide-${sizeOf(parts)}" aria-label="${tr(`Folie zu ${esc(s.values.name)}`, `Slide for ${esc(s.values.name)}`)}"><h3>${esc(s.values.name)}</h3>
+  <div class="slide-parts">${parts.map((p) => `<section><h4>${esc(word(p.title))}</h4><p class="${p.text ? "" : "open"}">${esc(p.text) || tr("Noch offen", "Still open")}</p>${p.origin === "ki" ? tr('<span class="slide-mark">KI-generiert</span>', '<span class="slide-mark">AI-generated</span>') : ""}</section>`).join("")}</div></article>`;
 
-const FLAGS = { ki: '<span class="flag flag-ai">KI-generiert</span>', mensch: '<span class="flag flag-human">Human Control</span>' };
-const fieldList = (list) => `<ul class="plain-lines">${list.map((f) => `<li><span class="mono">${esc(f.id)}</span> ${esc(f.label)}${f.open ? ' <span class="open">offen</span>' : ""}</li>`).join("")}</ul>`;
+const FLAGS = { ki: tr('<span class="flag flag-ai">KI-generiert</span>', '<span class="flag flag-ai">AI-generated</span>'), mensch: '<span class="flag flag-human">Human Control</span>' };
+const fieldList = (list) => `<ul class="plain-lines">${list.map((f) => `<li><span class="mono">${esc(f.id)}</span> ${esc(word(f.label))}${f.open ? tr(' <span class="open">offen</span>', ' <span class="open">open</span>') : ""}</li>`).join("")}</ul>`;
 
 /** Woher ein Teil kommt, in Worten */
 function originHtml(p) {
   const who = p.at ? `<span class="sub">${esc([p.model, p.user].filter(Boolean).join(", "))}${p.model || p.user ? ", " : ""}${moment(p.at)}</span>` : "";
-  const stale = p.stale ? '<span class="stale">Im Factsheet hat sich seitdem etwas geändert, bitte prüfen.</span>' : "";
-  const text = { factsheet: `Aus dem Factsheet übernommen, ändert sich von selbst mit.${p.shortened ? " Bei langen Feldern stehen nur die ersten Sätze auf der Folie." : ""}`, offen: "Noch offen.", ki: "", mensch: p.drafted ? "Von der KI entworfen, von einem Menschen bestätigt." : "" }[p.origin];
+  const stale = p.stale ? tr('<span class="stale">Im Factsheet hat sich seitdem etwas geändert, bitte prüfen.</span>', '<span class="stale">The factsheet has changed since then, please check.</span>') : "";
+  const text = { factsheet: tr(`Aus dem Factsheet übernommen, ändert sich von selbst mit.${p.shortened ? tr(" Bei langen Feldern stehen nur die ersten Sätze auf der Folie.", " For long fields, only the first sentences are on the slide.") : ""}`, `Taken from the factsheet, updates automatically.${p.shortened ? tr(" Bei langen Feldern stehen nur die ersten Sätze auf der Folie.", " For long fields, only the first sentences are on the slide.") : ""}`), offen: tr("Noch offen.", "Still open."), ki: "", mensch: p.drafted ? tr("Von der KI entworfen, von einem Menschen bestätigt.", "Drafted by the AI, confirmed by a human.") : "" }[p.origin];
   return `<div class="origin">${FLAGS[p.origin] ?? ""} ${text}${who}${stale}</div>`;
 }
 
 function lineageHtml(p) {
   const used = p.sources.filter((f) => f.used);
-  const from = used.length ? fieldList(used) : p.origin === "mensch" ? "von Hand geschrieben" : "Dafür gibt es im Factsheet kein eigenes Feld.";
-  const buttons = !may() || editing ? "" : `<div class="assist-bar">${p.origin === "ki" && edits("action.confirm") ? `<button type="button" class="ghost" data-part-confirm="${p.key}" aria-label="${esc(p.title)}: KI-Text bestätigen">Bestätigen</button>` : ""}
-    <button type="button" class="secondary" data-part-edit="${p.key}" aria-label="${esc(p.title)} bearbeiten">Bearbeiten</button></div>`;
-  return `<tr><th scope="row">${esc(p.title)}</th><td>${from}</td><td>${originHtml(p)}${buttons}</td></tr>`;
+  const from = used.length ? fieldList(used) : p.origin === "mensch" ? tr("von Hand geschrieben", "written by hand") : tr("Dafür gibt es im Factsheet kein eigenes Feld.", "There is no separate field for this in the factsheet.");
+  const buttons = !may() || editing ? "" : `<div class="assist-bar">${p.origin === "ki" && edits("action.confirm") ? `<button type="button" class="ghost" data-part-confirm="${p.key}" aria-label="${tr(`${esc(word(p.title))}: KI-Text bestätigen`, `${esc(word(p.title))}: confirm AI text`)}">${tr("Bestätigen", "Confirm")}</button>` : ""}
+    <button type="button" class="secondary" data-part-edit="${p.key}" aria-label="${tr(`${esc(word(p.title))} bearbeiten`, `Edit ${esc(word(p.title))}`)}">${tr("Bearbeiten", "Edit")}</button></div>`;
+  return `<tr><th scope="row">${esc(word(p.title))}</th><td>${from}</td><td>${originHtml(p)}${buttons}</td></tr>`;
 }
 
 function editorHtml(p) {
   const off = !state.schema.ai, most = state.schema.materials.slide_words;
-  const help = !edits("action.generate") ? "" : `<div class="assist"><label for="mk-notes">Wunsch an die KI (freiwillig)</label><input id="mk-notes" class="input" maxlength="1000">
-    <div class="assist-bar"><button type="button" class="secondary" id="mk-suggest" ${off || busy ? "disabled" : ""}>Mit KI vorschlagen</button>${off ? '<span class="sub">Es ist noch kein Sprachmodell eingerichtet.</span>' : ""}</div>
-    <p class="hint">Die KI bekommt: ${p.sources.map((f) => `${esc(f.id)} ${esc(f.label)}`).join(", ")}.</p>
-    <div role="status">${busy ? "Die KI schreibt. Das kann einige Minuten dauern …" : draft?.questions?.length ? `Rückfragen der KI: ${draft.questions.map(esc).join(" ")}` : ""}</div></div>`;
-  return `<form id="mk-form" class="mk-editor"><label for="mk-text">${esc(p.title)}</label>
+  const help = !edits("action.generate") ? "" : `<div class="assist"><label for="mk-notes">${tr("Wunsch an die KI (freiwillig)", "Request to the AI (optional)")}</label><input id="mk-notes" class="input" maxlength="1000">
+    <div class="assist-bar"><button type="button" class="secondary" id="mk-suggest" ${off || busy ? "disabled" : ""}>${tr("Mit KI vorschlagen", "Suggest with AI")}</button>${off ? tr('<span class="sub">Es ist noch kein Sprachmodell eingerichtet.</span>', '<span class="sub">No language model has been set up yet.</span>') : ""}</div>
+    <p class="hint">${tr("Die KI bekommt:", "The AI receives:")} ${p.sources.map((f) => `${esc(f.id)} ${esc(word(f.label))}`).join(", ")}.</p>
+    <div role="status">${busy ? tr("Die KI schreibt. Das kann einige Minuten dauern …", "The AI is writing. This can take a few minutes …") : draft?.questions?.length ? tr(`Rückfragen der KI: ${draft.questions.map(esc).join(" ")}`, `Questions from the AI: ${draft.questions.map(esc).join(" ")}`) : ""}</div></div>`;
+  return `<form id="mk-form" class="mk-editor"><label for="mk-text">${esc(word(p.title))}</label>
     <textarea id="mk-text" class="input" rows="4" maxlength="800">${esc(draft?.text ?? p.text)}</textarea><p id="mk-words" class="sub"></p>${help}
-    <div class="panel-foot">${p.automatic && p.origin !== "factsheet" ? '<button type="button" class="ghost" id="mk-auto">Wieder aus dem Factsheet übernehmen</button>' : ""}<span class="spacer"></span>
-      <button type="button" class="ghost" id="mk-cancel">Abbrechen</button><button type="submit" class="primary">Speichern</button></div><p class="hint">Höchstens ${most} Wörter, sonst passt der Text nicht auf die Folie.</p></form>`;
+    <div class="panel-foot">${p.automatic && p.origin !== "factsheet" ? tr('<button type="button" class="ghost" id="mk-auto">Wieder aus dem Factsheet übernehmen</button>', '<button type="button" class="ghost" id="mk-auto">Take from the factsheet again</button>') : ""}<span class="spacer"></span>
+      <button type="button" class="ghost" id="mk-cancel">${tr("Abbrechen", "Cancel")}</button><button type="submit" class="primary">${tr("Speichern", "Save")}</button></div><p class="hint">${tr(`Höchstens ${most} Wörter, sonst passt der Text nicht auf die Folie.`, `At most ${most} words, otherwise the text does not fit on the slide.`)}</p></form>`;
 }
 
 function count() {
   const n = wordsOf($("mk-text").value), most = state.schema.materials.slide_words;
-  $("mk-words").textContent = `${n} von höchstens ${most} Wörtern${n > most ? ", bitte kürzen" : ""}`;
+  $("mk-words").textContent = tr(`${n} von höchstens ${most} Wörtern${n > most ? tr(", bitte kürzen", ", please shorten") : ""}`, `${n} of at most ${most} words${n > most ? tr(", bitte kürzen", ", please shorten") : ""}`);
   $("mk-words").classList.toggle("warn-text", n > most);
 }
 
 function drawSlide() {
   const { parts } = current.marketing.slide;
-  $("mk-slide").innerHTML = parts.length ? slideHtml(current, parts) : '<p class="hint">Die Rolle darf die Felder hinter der Folie nicht lesen.</p>';
+  $("mk-slide").innerHTML = parts.length ? slideHtml(current, parts) : tr('<p class="hint">Die Rolle darf die Felder hinter der Folie nicht lesen.</p>', '<p class="hint">Your role may not read the fields behind the slide.</p>');
   $("mk-lineage").innerHTML = parts.map(lineageHtml).join("");
   $("mk-lineage").closest("div").hidden = !parts.length;
   $("mk-editor").innerHTML = editing && partOf(editing) ? editorHtml(partOf(editing)) : "";
@@ -72,11 +73,11 @@ const size = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ","
 
 function materialHtml(m, n) {
   const about = `<span class="sub">${esc([m.kind === "link" ? m.url : `${m.name}, ${size(m.size)}`, m.user, moment(m.at)].filter(Boolean).join(", "))}</span>`;
-  const title = m.kind === "image" ? `<strong>${esc(m.title)}</strong>` : `<a href="${esc(m.kind === "link" ? m.url : api.materialUrl(current, m))}" ${m.kind === "link" ? 'target="_blank" rel="noopener noreferrer"' : "download"}>${esc(m.title)}</a>`;
-  return `<li class="material">${m.kind === "image" ? `<button type="button" class="thumb" data-shot="${esc(m.id)}" aria-label="${esc(m.title)} groß ansehen"><img src="${esc(api.materialUrl(current, m))}" alt="" loading="lazy"></button>` : ""}
+  const title = m.kind === "image" ? `<strong>${esc(word(m.title))}</strong>` : `<a href="${esc(m.kind === "link" ? m.url : api.materialUrl(current, m))}" ${m.kind === "link" ? 'target="_blank" rel="noopener noreferrer"' : "download"}>${esc(word(m.title))}</a>`;
+  return `<li class="material">${m.kind === "image" ? `<button type="button" class="thumb" data-shot="${esc(m.id)}" aria-label="${tr(`${esc(word(m.title))} groß ansehen`, `View ${esc(word(m.title))} enlarged`)}"><img src="${esc(api.materialUrl(current, m))}" alt="" loading="lazy"></button>` : ""}
     <div><div>${title}${m.alt ? `<span class="sub">${esc(m.alt)}</span>` : ""}${about}</div>
-    ${may() || m.kind !== "link" ? `<div class="assist-bar">${m.kind === "link" ? "" : `<a class="button" href="${esc(api.materialUrl(current, m))}" download="${esc(m.name)}" aria-label="${esc(m.title)} herunterladen">Herunterladen</a>`}${!may() ? "" : `${m.kind === "image" && n ? `<button type="button" class="ghost" data-first="${esc(m.id)}" aria-label="${esc(m.title)} an den Anfang stellen">An den Anfang</button>` : ""}<button type="button" class="ghost" data-about="${esc(m.id)}" aria-label="${esc(m.title)} beschriften">Beschriften</button>
-      <button type="button" class="ghost" data-drop="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">Entfernen</button>`}</div>` : ""}</div></li>`;
+    ${may() || m.kind !== "link" ? `<div class="assist-bar">${m.kind === "link" ? "" : `<a class="button" href="${esc(api.materialUrl(current, m))}" download="${esc(m.name)}" aria-label="${tr(`${esc(word(m.title))} herunterladen`, `Download ${esc(word(m.title))}`)}">${tr("Herunterladen", "Download")}</a>`}${!may() ? "" : `${m.kind === "image" && n ? `<button type="button" class="ghost" data-first="${esc(m.id)}" aria-label="${tr(`${esc(word(m.title))} an den Anfang stellen`, `Move ${esc(word(m.title))} to the front`)}">${tr("An den Anfang", "To the front")}</button>` : ""}<button type="button" class="ghost" data-about="${esc(m.id)}" aria-label="${tr(`${esc(word(m.title))} beschriften`, `Add caption: ${esc(word(m.title))}`)}">${tr("Beschriften", "Add caption")}</button>
+      <button type="button" class="ghost" data-drop="${esc(m.id)}" aria-label="${tr(`${esc(word(m.title))} entfernen`, `Remove ${esc(word(m.title))}`)}">${tr("Entfernen", "Remove")}</button>`}</div>` : ""}</div></li>`;
 }
 
 function drawMaterials() {
@@ -114,7 +115,7 @@ const leave = (key) => { discardMarketing(); drawSlide(); $("mk-lineage").queryS
 async function savePart(texts, taken) {
   const key = editing, before = [editing, changed, draft];
   editing = ""; changed = false;
-  if (await run("mk-msg", () => api.saveSlide(current, texts, taken), "Gespeichert.")) { draft = null; $("mk-lineage").querySelector(`[data-part-edit="${key}"]`)?.focus(); } else [editing, changed, draft] = before;
+  if (await run("mk-msg", () => api.saveSlide(current, texts, taken), tr("Gespeichert.", "Saved."))) { draft = null; $("mk-lineage").querySelector(`[data-part-edit="${key}"]`)?.focus(); } else [editing, changed, draft] = before;
 }
 
 async function suggest() {
@@ -128,14 +129,14 @@ async function suggest() {
   if (found) { draft = found; changed = true; }
   drawSlide();
   $("mk-notes").value = notes;
-  $("mk-msg").innerHTML = error ? errorHtml(error) : "Vorschlag eingesetzt. Bitte prüfen und speichern.";
+  $("mk-msg").innerHTML = error ? errorHtml(error) : tr("Vorschlag eingesetzt. Bitte prüfen und speichern.", "Suggestion inserted. Please check and save.");
   $("mk-text").focus();
 }
 
 async function upload(input, msg) {
   const files = [...input.files];
   input.value = "";
-  for (const file of files) if (!(await run(msg, () => api.addMaterial(current, file), files.length > 1 ? `${files.length} Dateien hochgeladen.` : "Hochgeladen."))) return;
+  for (const file of files) if (!(await run(msg, () => api.addMaterial(current, file), files.length > 1 ? tr(`${files.length} Dateien hochgeladen.`, `${files.length} files uploaded.`) : tr("Hochgeladen.", "Uploaded.")))) return;
 }
 
 let about = null;
@@ -156,7 +157,7 @@ export function initMarketing(accept) {
     if (!button) return;
     const { partEdit, partConfirm, first, about: label, drop } = button.dataset;
     if (partEdit) { editing = partEdit; $("mk-msg").textContent = ""; drawSlide(); $("mk-text").focus(); }
-    if (partConfirm) run("mk-msg", () => api.confirmPart(current, partConfirm), "Bestätigt.");
+    if (partConfirm) run("mk-msg", () => api.confirmPart(current, partConfirm), tr("Bestätigt.", "Confirmed."));
     if (button.id === "mk-cancel") leave(editing);
     if (button.id === "mk-suggest") suggest();
     if (button.id === "mk-auto") savePart({ [editing]: "" }, {});
@@ -165,9 +166,9 @@ export function initMarketing(accept) {
     if (label) openAbout(label);
     if (first || drop) {
       const m = current.marketing.materials.find((x) => x.id === (first || drop)), msg = m.kind === "image" ? "mk-images-msg" : "mk-files-msg";
-      if (first) run(msg, () => api.changeMaterial(current, m, m.title, m.alt, true), "Steht jetzt am Anfang.");
-      else if (button.textContent === "Entfernen") button.textContent = "Endgültig entfernen";       // erst der zweite Klick löscht
-      else run(msg, () => api.removeMaterial(current, m), "Entfernt.");
+      if (first) run(msg, () => api.changeMaterial(current, m, m.title, m.alt, true), tr("Steht jetzt am Anfang.", "Now at the front."));
+      else if (button.textContent === tr("Entfernen", "Remove")) button.textContent = tr("Endgültig entfernen", "Remove permanently");       // erst der zweite Klick löscht
+      else run(msg, () => api.removeMaterial(current, m), tr("Entfernt.", "Removed."));
     }
   });
   $("mk-editor").addEventListener("input", (e) => { if (e.target.id === "mk-text") { changed = true; count(); } });
@@ -176,7 +177,7 @@ export function initMarketing(accept) {
   $("mk-file-file").addEventListener("change", (e) => upload(e.target, "mk-files-msg"));
   $("mk-link-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (await run("mk-files-msg", () => api.addLink(current, $("mk-link-title").value, $("mk-link-url").value), "Link hinzugefügt.")) e.target.reset();
+    if (await run("mk-files-msg", () => api.addLink(current, $("mk-link-title").value, $("mk-link-url").value), tr("Link hinzugefügt.", "Link added."))) e.target.reset();
   });
   $("mt-dialog").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => $("mt-dialog").close()));
   $("mt-form").addEventListener("submit", async (e) => {

@@ -22,7 +22,7 @@ import standards
 import store
 import textsearch
 import vulns
-from lang import WORDS, tr, word
+from lang import ENGLISH, tr, word
 from models import Filter, Query
 from web import detailed
 
@@ -241,7 +241,7 @@ def _shown(f: dict, s: dict) -> str:
 
 
 def _short(m: dict) -> str:
-    return tr(measures.short(m), f"{m['number']} {m['title']} ({', '.join(filter(None, [WORDS[measures.STATES[m['state']]], m['responsible'], m['due'] and 'by ' + m['due']]))})")
+    return tr(measures.short(m), f"{m['number']} {m['title']} ({', '.join(filter(None, [ENGLISH[measures.STATES[m['state']]], m['responsible'], m['due'] and 'by ' + m['due']]))})")
 
 
 # ---------- Abfragen ----------
@@ -338,7 +338,7 @@ def _condition(g: Graph, f) -> tuple:
         return lambda s: (schema.shown(fld, s["values"]) in ("offen", "–")) != f.nicht, f"{word(fld['label'])}: {no}{word('offen')}"
     if fld["options"] is not None:
         # Erst genau, dann als Wortanfang: „hoch“ meint „Hoch (Anhang III)“, aber nie auch „sehr hoch“
-        named = {o["id"]: [o["id"].casefold(), o["label"].casefold(), WORDS.get(o["label"], "").casefold(), (o.get("name") or "").casefold()] for o in fld["options"]}
+        named = {o["id"]: [o["id"].casefold(), o["label"].casefold(), ENGLISH.get(o["label"], "").casefold(), (o.get("name") or "").casefold()] for o in fld["options"]}
         ids = [i for i, names in named.items() if wanted in names] or [i for i, names in named.items() if any(n.startswith(wanted) for n in names if n)]
         if not ids:
             raise store.Invalid(tr(f"„{fld['label']}“ kennt den Wert „{f.wert}“ nicht. Möglich: {', '.join(o['label'] for o in fld['options'])}.", f"“{word(fld['label'])}” does not know the value “{f.wert}”. Possible: {', '.join(word(o['label']) for o in fld['options'])}."))
@@ -514,7 +514,7 @@ def shared(g: Graph, q: Query) -> Result:
 def gaps(g: Graph, q: Query) -> Result:
     """Fehlende Angaben, zu einem Feld, einer Anwendung oder im Überblick"""
     wanted = q.thema.casefold()
-    fld = next((f for f in g.fields if wanted and wanted in (f["key"], f["label"].casefold(), WORDS.get(f["label"], "").casefold())), None)
+    fld = next((f for f in g.fields if wanted and wanted in (f["key"], f["label"].casefold(), ENGLISH.get(f["label"], "").casefold())), None)
     if fld:
         systems, where = g.matching(q)
         missing = [s for s in systems if fld["key"] in s["open"] or schema.shown(fld, s["values"]) == "offen"]
@@ -622,7 +622,7 @@ def _tidy(q: Query) -> tuple[Query, list[str]]:
             continue                         # Modelle nennen das Thema gern noch einmal als Filter, das würde „0 betroffen“ ergeben
         if (q.art, f.feld) in GRADES and not f.nicht:
             change[f.feld] = f.wert
-        elif q.art == "risiken" and f.feld == "risk" and f.wert.casefold() in {x.casefold() for level in risks.LEVELS for x in (*level, WORDS[level[1]])}:
+        elif q.art == "risiken" and f.feld == "risk" and f.wert.casefold() in {x.casefold() for level in risks.LEVELS for x in (*level, ENGLISH[level[1]])}:
             change["stufe"] = f.wert         # „hohe Risiken“ meint die Stufe in der Risikomatrix, nicht „Hochrisiko“ nach KI-Verordnung
         elif f.wert.strip() or q.art == "liste" and not q.gruppe:        # leer heißt nur beim Filtern „offen“, sonst hat das Modell bloß das Feld genannt
             change["filter"].append(f)
@@ -630,7 +630,7 @@ def _tidy(q: Query) -> tuple[Query, list[str]]:
     for key in ("stufe", "stand"):
         if value := getattr(q, key).strip().casefold():
             known = GRADES.get((q.art, key))
-            found = next((i for i, label in (known or {}).items() if value in (i.casefold(), label.casefold(), WORDS.get(label, "").casefold())), "")
+            found = next((i for i, label in (known or {}).items() if value in (i.casefold(), label.casefold(), ENGLISH.get(label, "").casefold())), "")
             if known and not found:
                 raise store.Invalid(tr(f"„{key}“ kennt den Wert „{value}“ nicht. Möglich: {', '.join(known)}.", f"“{key}” does not know the value “{value}”. Possible: {', '.join(known)}."))
             q = q.model_copy(update={key: found})

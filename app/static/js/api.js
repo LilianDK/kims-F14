@@ -1,4 +1,5 @@
 // Alle Aufrufe an das Backend an einer Stelle
+import { tr } from "./lang.js";
 
 async function request(path, method = "GET", data) {
   const options = data === undefined ? { method }
@@ -10,7 +11,7 @@ async function answer(r) {
   const body = await r.json().catch(() => ({}));
   // FastAPI liefert Fehler als Text oder als Liste von Prüffehlern
   const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
-  if (!r.ok) throw Object.assign(new Error(detail || `Fehler ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(detail || tr(`Fehler ${r.status}`, `Error ${r.status}`)), { status: r.status });
   return body;
 }
 

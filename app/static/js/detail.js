@@ -17,6 +17,7 @@ import { discardMarketing, initMarketing, marketingDirty, renderMarketing } from
 import { initShots, renderShots } from "./shots.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
 import { bought, classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
+import { tr, word } from "./lang.js";
 
 let current = null, chapter = "A1", editing = "", onChange = () => {};
 const dirty = { sheet: false, chapter: false, criteria: false };
@@ -29,8 +30,8 @@ function renderHead() {
   $("detail-number").textContent = s.number;
   $("detail-title").textContent = s.values.name;
   $("detail-risk").innerHTML = classified() ? riskTag(resultOf(s), resultLabel(s)) : "";
-  $("detail-state").textContent = !s.updated_by ? (s.reviewed ? "Geprüft" : "Entwurf") : s.reviewed ? `Geprüft von ${s.reviewed_by}, ${moment(s.reviewed_at)}`
-    : `Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`;
+  $("detail-state").textContent = !s.updated_by ? (s.reviewed ? tr("Geprüft", "Reviewed") : tr("Entwurf", "Draft")) : s.reviewed ? tr(`Geprüft von ${s.reviewed_by}, ${moment(s.reviewed_at)}`, `Reviewed by ${s.reviewed_by}, ${moment(s.reviewed_at)}`)
+    : tr(`Entwurf, zuletzt geändert von ${s.updated_by}, ${moment(s.updated_at)}`, `Draft, last changed by ${s.updated_by}, ${moment(s.updated_at)}`);
   $("review").hidden = s.reviewed || !edits("action.review");
   $("remove").hidden = !edits("action.delete");
   document.querySelector(".sheet-foot .panel-foot").hidden = $("review").hidden && $("remove").hidden;
@@ -51,7 +52,7 @@ function renderSheet() {
 }
 
 function edit(section) {
-  if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml("Bitte die Änderungen zuerst speichern oder abbrechen."); return; }
+  if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml(tr("Bitte die Änderungen zuerst speichern oder abbrechen.", "Please save or cancel your changes first.")); return; }
   const before = editing || section;
   editing = section;
   forget();
@@ -64,7 +65,7 @@ function edit(section) {
 
 /** Lücken bei Daten und Paketen bleiben am Reiter sichtbar, auch wenn er zu ist */
 function renderNotes() {
-  const gaps = bought(current) ? [] : [state.schema.dataset_fields.length && !current.test_datasets && "Testdatensatz fehlt", reads("area.sbom") && !current.packages && "SBOM fehlt"].filter(Boolean);
+  const gaps = bought(current) ? [] : [state.schema.dataset_fields.length && !current.test_datasets && tr("Testdatensatz fehlt", "Test data set missing"), reads("area.sbom") && !current.packages && tr("SBOM fehlt", "SBOM missing")].filter(Boolean);
   $("tab-data-note").textContent = gaps.join(", ");
   $("tab-data-note").hidden = !gaps.length;
 }
@@ -74,7 +75,7 @@ function renderChapters() {
     : state.schema.chapters.reduce((all, c) => { (all[c.group] ??= []).push(c); return all; }, {});
   $("chapters").innerHTML = Object.entries(groups).map(([group, chapters]) => `<div class="chapter-group"><span class="label">${esc(group)}</span>
     ${chapters.map((c) => `<button type="button" data-chapter="${c.id}" aria-pressed="${c.id === chapter}" title="${esc(c.original)}">
-      <span class="mono">${c.id}</span> ${esc(c.title)}<span class="dot ${current.chapters.includes(c.id) ? "filled" : ""}">${current.chapters.includes(c.id) ? "ausgefüllt" : "leer"}</span></button>`).join("")}</div>`).join("");
+      <span class="mono">${c.id}</span> ${esc(word(c.title))}<span class="dot ${current.chapters.includes(c.id) ? "filled" : ""}">${current.chapters.includes(c.id) ? tr("ausgefüllt", "filled in") : tr("leer", "empty")}</span></button>`).join("")}</div>`).join("");
 }
 
 function renderChapter() {
@@ -82,7 +83,7 @@ function renderChapter() {
   const c = state.schema.chapters.find((x) => x.id === chapter), doc = current.documentation[chapter];
   $("chapter-title").textContent = `${c.id} ${c.title}`;
   $("chapter-text").value = doc?.text ?? "";
-  $("chapter-state").textContent = doc ? `Version ${doc.version}, ${doc.user}, ${moment(doc.at)}` : "Noch nichts eingetragen.";
+  $("chapter-state").textContent = doc ? `Version ${doc.version}, ${doc.user}, ${moment(doc.at)}` : tr("Noch nichts eingetragen.", "Nothing entered yet.");
   $("chapter-versions").hidden = !doc || doc.version < 2;
   $("chapter-old").innerHTML = "";
   $("chapter-msg").textContent = "";
@@ -104,7 +105,7 @@ function renderAuto() {
 }
 
 function renderHistory() {
-  $("history").innerHTML = current.history.map((h) => `<li><strong>${esc(h.action)}</strong>${h.detail ? `: ${esc(h.detail)}` : ""}
+  $("history").innerHTML = current.history.map((h) => `<li><strong>${esc(word(h.action))}</strong>${h.detail ? `: ${esc(word(h.detail))}` : ""}
     <span class="sub">${esc(h.user)}, ${moment(h.at)}</span></li>`).join("");
 }
 
@@ -131,7 +132,7 @@ async function run(msg, action, done) {
   try {
     accept(await action());
     done();
-    $(msg).textContent = "Gespeichert.";
+    $(msg).textContent = tr("Gespeichert.", "Saved.");
   } catch (err) {
     $(msg).innerHTML = errorHtml(err.message);
   }
@@ -190,7 +191,7 @@ export function initDetail(changed, removed) {
     run("sheet-msg", () => api.update(current, readFields($("sheet")), takenDrafts()), () => { dirty.sheet = false; edit(""); });
   });
   $("review").addEventListener("click", () => {
-    if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml("Bitte das Factsheet zuerst speichern."); return; }
+    if (dirty.sheet) { $("sheet-msg").innerHTML = errorHtml(tr("Bitte das Factsheet zuerst speichern.", "Please save the factsheet first.")); return; }
     run("sheet-msg", () => api.review(current), () => {});
   });
   $("remove").addEventListener("click", () => { $("remove-confirm").hidden = false; });
@@ -207,8 +208,8 @@ export function initDetail(changed, removed) {
   $("chapters").addEventListener("click", (e) => {
     const button = e.target.closest("[data-chapter]");
     if (!button || button.dataset.chapter === chapter) return;
-    if (dirty.criteria) { $("criteria-msg").innerHTML = errorHtml("Bitte die Prüfung zuerst speichern."); return; }
-    if (dirty.chapter) { $("chapter-msg").innerHTML = errorHtml("Bitte das Kapitel zuerst speichern oder die Eingabe verwerfen."); return; }
+    if (dirty.criteria) { $("criteria-msg").innerHTML = errorHtml(tr("Bitte die Prüfung zuerst speichern.", "Please save the check first.")); return; }
+    if (dirty.chapter) { $("chapter-msg").innerHTML = errorHtml(tr("Bitte das Kapitel zuerst speichern oder die Eingabe verwerfen.", "Please save the chapter first or discard your input.")); return; }
     chapter = button.dataset.chapter;
     renderChapters();
     renderChapter();

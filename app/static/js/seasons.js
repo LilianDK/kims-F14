@@ -2,6 +2,7 @@
 // Gezeichnet wird in weather.js. Neue Aktionswoche: Eintrag in SEASONS und Form in KINDS. Hintergrund je Jahreszeit: theme-init.js, wind.css
 import { $, settings } from "./dom.js";
 import { colors, fastForward, initWeather, run, setKind } from "./weather.js";
+import { tr } from "./lang.js";
 
 const day = (year, month, date) => Date.UTC(year, month - 1, date), DAY = 86400000;
 /** Dritter Advent: eine Woche vor dem letzten Sonntag vor dem 25. Dezember */
@@ -11,11 +12,11 @@ const autumn = (year) => day(year, 9, [2026, 2027, 2030, 2031, 2034, 2035, 2038,
 
 // Beginn je Jahr, Dauer immer DAYS Tage. year = passender Hintergrund für die Vorschau
 const DAYS = 7;
-const YEAR = { spring: "Frühling", summer: "Sommer", autumn: "Herbst", winter: "Winter" };
+const YEAR = { spring: tr("Frühling", "Spring"), summer: tr("Sommer", "Summer"), autumn: tr("Herbst", "Autumn"), winter: "Winter" };
 export const SEASONS = [
-  { id: "petals", label: "Blütenblätter", begin: (year) => day(year, 5, 1), year: "spring" },
-  { id: "leaves", label: "Herbstlaub", begin: autumn, year: "autumn" },
-  { id: "snow", label: "Schnee", begin: thirdAdvent, year: "winter" },
+  { id: "petals", label: tr("Blütenblätter", "Petals"), begin: (year) => day(year, 5, 1), year: "spring" },
+  { id: "leaves", label: tr("Herbstlaub", "Autumn leaves"), begin: autumn, year: "autumn" },
+  { id: "snow", label: tr("Schnee", "Snow"), begin: thirdAdvent, year: "winter" },
 ];
 
 /** Heutiges Datum in Deutschland als UTC-Mitternacht */
@@ -36,7 +37,7 @@ let season = null;
 
 /** Läuft nur, wenn eine Aktionswoche ist, Bewegung erlaubt ist und der Tab zu sehen ist */
 function update() {
-  const button = $("motion-toggle"), label = paused() ? "Bewegung im Hintergrund starten" : "Bewegung im Hintergrund anhalten";
+  const button = $("motion-toggle"), label = paused() ? tr("Bewegung im Hintergrund starten", "Start background motion") : tr("Bewegung im Hintergrund anhalten", "Pause background motion");
   document.documentElement.dataset.motion = paused() ? "off" : "on";
   $("season").hidden = $("cover").hidden = !season || still.matches;
   button.hidden = still.matches;                 // dann bewegt sich ohnehin nichts
@@ -64,12 +65,12 @@ export function initSeasons() {
 
 /** Vorschau in der Verwaltung, gilt bis zum Neuladen der Seite */
 export function initPreview() {
-  const format = (t) => new Date(t).toLocaleDateString("de-DE", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+  const format = (t) => new Date(t).toLocaleDateString(tr("de-DE", "en-GB"), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
   const now = document.documentElement.dataset.year, background = (year) => { document.documentElement.dataset.year = year; $("year-list").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.year === year)); };
   $("year-list").innerHTML = Object.entries(YEAR).map(([id, label]) => `<button type="button" class="ghost" data-year="${id}">${label}</button>`).join("");
   background(now);
   $("year-list").addEventListener("click", (e) => { const id = e.target.closest("[data-year]")?.dataset.year; if (id && e.target.tagName === "BUTTON") background(id); });
-  $("season-list").innerHTML = SEASONS.map((s) => { const [from, to] = span(s, today()); return `<li><strong>${s.label}</strong> ${format(from)} bis ${format(to)} <button type="button" class="ghost" data-season="${s.id}" aria-pressed="false">Vorschau<span class="visually-hidden">: ${s.label}</span></button></li>`; }).join("");
+  $("season-list").innerHTML = SEASONS.map((s) => { const [from, to] = span(s, today()); return `<li><strong>${s.label}</strong> ${tr(`${format(from)} bis ${format(to)}`, `${format(from)} to ${format(to)}`)} <button type="button" class="ghost" data-season="${s.id}" aria-pressed="false">${tr("Vorschau", "Preview")}<span class="visually-hidden">: ${s.label}</span></button></li>`; }).join("");
   $("season-list").addEventListener("click", (e) => {
     const button = e.target.closest("[data-season]");
     if (!button) return;
@@ -78,8 +79,8 @@ export function initPreview() {
     show(on ? button.dataset.season : "");
     background(on ? season.year : now);
     $("season-rush").hidden = !on || still.matches || paused();
-    $("season-msg").textContent = !on ? "Vorschau beendet." : still.matches ? "Dein System ist auf reduzierte Bewegung eingestellt, deshalb bleibt die Vorschau aus."
-      : paused() ? "Bewegung ist oben rechts angehalten. Bitte dort starten." : "Die Vorschau läuft auf allen Seiten, bis du sie beendest oder neu lädst.";
+    $("season-msg").textContent = !on ? tr("Vorschau beendet.", "Preview ended.") : still.matches ? tr("Dein System ist auf reduzierte Bewegung eingestellt, deshalb bleibt die Vorschau aus.", "Your system is set to reduced motion, so there is no preview.")
+      : paused() ? tr("Bewegung ist oben rechts angehalten. Bitte dort starten.", "Motion is paused at the top right. Please start it there.") : tr("Die Vorschau läuft auf allen Seiten, bis du sie beendest oder neu lädst.", "The preview runs on all pages until you end it or reload.");
   });
-  $("season-rush").addEventListener("click", () => { fastForward(); $("season-msg").textContent = "In etwa 15 Sekunden ist alles zugedeckt. Dann mit der Maus wegwischen."; });
+  $("season-rush").addEventListener("click", () => { fastForward(); $("season-msg").textContent = tr("In etwa 15 Sekunden ist alles zugedeckt. Dann mit der Maus wegwischen.", "In about 15 seconds everything will be covered. Then wipe it away with the mouse."); });
 }

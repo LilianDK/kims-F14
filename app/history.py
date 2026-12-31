@@ -14,6 +14,7 @@ import datasets
 import export
 import fields
 import inventory
+from lang import tr, word
 import measures
 import model
 import prompts
@@ -212,11 +213,11 @@ def _where(f: dict) -> tuple[str, list]:
         if value:
             tests.append(test)
             values.append(value)
-    for word in (f.get("q") or "").split()[:8]:
-        once = json.dumps(word, ensure_ascii=False)[1:-1]       # im Protokoll steht der Text in JSON, Angaben in data noch einmal darin
+    for part in (f.get("q") or "").split()[:8]:
+        once = json.dumps(part, ensure_ascii=False)[1:-1]       # im Protokoll steht der Text in JSON, Angaben in data noch einmal darin
         forms = {once, json.dumps(once, ensure_ascii=False)[1:-1]}
         tests.append(f"({' OR '.join(["payload LIKE ? ESCAPE '!'"] * len(forms))} OR key LIKE ? ESCAPE '!')")
-        values += [f"%{x.replace('!', '!!').replace('%', '!%').replace('_', '!_')}%" for x in (*forms, word)]
+        values += [f"%{x.replace('!', '!!').replace('%', '!%').replace('_', '!_')}%" for x in (*forms, part)]
     return " AND ".join(tests), values
 
 
@@ -252,6 +253,10 @@ def verify() -> dict:
 
 
 # ---------- Export ----------
+def _path(text: str) -> str:
+    return " › ".join(map(word, text.split(" › ")))
+
+
 def workbook(f: dict) -> bytes:
     """Eine Zeile je geänderter Angabe"""
     rows = [["Eintrag Nr.", "Zeitpunkt (UTC)", "Person", "Rolle", "Quelle", "Anfrage", "KI-Anwendung", "Bereich", "Eintrag", "Version", "Aktion", "Angabe", "Alter Wert", "Neuer Wert", "Prüfsumme"]]
@@ -260,12 +265,12 @@ def workbook(f: dict) -> bytes:
         names = _Names(db)
         for row in db.execute(f"SELECT * FROM log.trail WHERE {where} ORDER BY seq DESC LIMIT ?", (*values, MAX_EXPORT)).fetchall():
             e = _entry(db, names, row, 0)
-            head = [str(e["seq"]), e["at"], e["user"], e["role"], e["source"], e["request"], e["system"], e["object_label"], e["entry"], str(e["version"]), e["op"]]
-            rows += [[*head, c["field"], c["old"][:32000], c["new"][:32000], e["hash"]] for c in e["changes"] or [{"field": "", "old": "", "new": ""}]]
+            head = [str(e["seq"]), e["at"], e["user"], e["role"], e["source"], e["request"], e["system"], e["object_label"], _path(e["entry"]), str(e["version"]), tr("Lücke", "gap") if e["op"] == "Lücke" else e["op"]]
+            rows += [[*head, _path(c["field"]), c["old"][:32000], c["new"][:32000], e["hash"]] for c in e["changes"] or [{"field": "", "old": "", "new": ""}]]
             if len(rows) > 1_000_000:
                 raise store.Invalid("Zu viele Einträge für eine Excel-Datei. Bitte vorher filtern.")
     book = Workbook()
-    export._sheet(book.active, "Änderungsprotokoll", rows, {12, 13, 14})
+    export._sheet(book.active, "Änderungsprotokoll", rows, {12, 13, 14}, stored=(13, 14))
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()

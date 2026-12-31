@@ -103,6 +103,7 @@ TABLES = """
     CREATE TABLE IF NOT EXISTS people (name TEXT PRIMARY KEY, role_id TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS members (
         system_id TEXT NOT NULL REFERENCES systems (id) ON DELETE CASCADE, name TEXT NOT NULL, PRIMARY KEY (system_id, name));
+    CREATE INDEX IF NOT EXISTS members_name ON members (name);
     CREATE TABLE IF NOT EXISTS access_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, user TEXT NOT NULL, detail TEXT NOT NULL);
 """
 
@@ -271,6 +272,9 @@ def current_access(request: Request, user: Annotated[User, Depends(current_user)
 
 def remember(name: str) -> None:
     """Wer sich anmeldet, steht danach in der Verwaltung zur Auswahl."""
+    with store.reading() as db:         # läuft bei jedem Seitenaufruf, geschrieben wird nur beim ersten Mal
+        if db.execute("SELECT 1 FROM people WHERE name = ?", (name,)).fetchone():
+            return
     with store.writing() as db:
         db.execute("INSERT OR IGNORE INTO people VALUES (?, ?)", (name, DEFAULT_ROLE))
 

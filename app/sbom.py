@@ -133,10 +133,10 @@ def of_system(db, system_id: str) -> list[dict]:
     return [{**dict(r), "kinds": [k for k in KINDS if k in r["kinds"].split(",")]} for r in rows]
 
 
-def package_counts(db) -> dict[str, int]:
-    """Pakete je Anwendung, jedes nur einmal gezählt, auch wenn es in mehreren SBOMs steht."""
-    return dict(db.execute("""SELECT system_id, COUNT(*) FROM (SELECT DISTINCT s.system_id, c.kind, c.name FROM sboms s
-                              JOIN components c ON c.sbom_id = s.id) GROUP BY system_id""").fetchall())
+def package_counts(db, system_id: str = "") -> dict[str, int]:
+    """Pakete je Anwendung, jedes nur einmal gezählt, auch wenn es in mehreren SBOMs steht. Von allen Anwendungen oder nur von einer"""
+    return dict(db.execute(f"""SELECT system_id, COUNT(*) FROM (SELECT DISTINCT s.system_id, c.kind, c.name FROM sboms s
+                              JOIN components c ON c.sbom_id = s.id {'WHERE s.system_id = ?' if system_id else ''}) GROUP BY system_id""", (system_id,) if system_id else ()).fetchall())
 
 
 def packages(db) -> list[dict]:

@@ -9,7 +9,7 @@ import measures
 import risks
 import settings
 import vulns
-from lang import WORDS
+from lang import ENGLISH
 from models import Filter, Query
 
 _FLAW = re.compile(r"\b(cve-\d{4}-\d+|ghsa(?:-[a-z0-9]{4}){3})\b", re.I)
@@ -42,7 +42,7 @@ def _filters(g: graph.Graph, text: str) -> list[Filter]:
     result = []
     for f in g.fields:
         if f["options"] and f["type"] in ("choice", "multi") and f["key"] != "department":
-            words = [_word(x) for o in f["options"] for x in {o["label"], WORDS.get(o["label"], "")}]
+            words = [_word(x) for o in f["options"] for x in {o["label"], ENGLISH.get(o["label"], "")}]
             hits = [w for w in words if len(w) > 3 and re.search(rf"(?<!\w){re.escape(w)}(?:e|en|er|es)?(?!\w)", text)]
             if hits:
                 result.append(Filter(feld=f["key"], wert=max(hits, key=len)))
@@ -51,7 +51,7 @@ def _filters(g: graph.Graph, text: str) -> list[Filter]:
 
 def _level(text: str, known: dict[str, str]) -> str:
     """Stufe aus der Frage, auch gebeugt („hohe Risiken“). Die längste passt, damit „sehr hoch“ nicht als „hoch“ gilt."""
-    hits = [(len(label), i) for i, german in known.items() for label in {german, WORDS.get(german, german)} if re.search(rf"(?<!\w){re.escape(label.casefold())[:-1]}\w{{0,4}}(?!\w)", text.replace("hohe", "hoche"))]
+    hits = [(len(label), i) for i, german in known.items() for label in {german, ENGLISH.get(german, german)} if re.search(rf"(?<!\w){re.escape(label.casefold())[:-1]}\w{{0,4}}(?!\w)", text.replace("hohe", "hoche"))]
     return max(hits)[1] if hits else ""
 
 
@@ -70,7 +70,7 @@ def understand(g: graph.Graph, question: str) -> Query:
         unknown = re.search(r"(?:von|by) ([\w.@/-]{3,})", text)
         if hit and not node and unknown:
             return Query(art="auswirkung", thema=unknown[1])
-    names = {f["key"]: [x.casefold() for x in {f["label"], WORDS.get(f["label"], f["label"])}] for f in g.fields}
+    names = {f["key"]: [x.casefold() for x in {f["label"], ENGLISH.get(f["label"], f["label"])}] for f in g.fields}
     field = next((f for f in sorted(g.fields, key=lambda f: -len(f["label"])) if any(n in text for n in names[f["key"]])), None)
     counted = re.search(r"\b(?:je|pro|nach|jede[rsn]?|per|by|each|every)\s+(.+)", text)
     if counted and (group := next((f for f in g.fields if any(n in counted[1] for n in names[f["key"]])), None)):

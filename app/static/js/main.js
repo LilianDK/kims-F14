@@ -10,7 +10,7 @@ import { initList, renderList } from "./list.js";
 import { discard, hasUnsaved, initDetail, openDetail } from "./detail.js";
 import { discardAi, aiDirty, initAi } from "./ai.js";
 import { initKnowledge, openKnowledge } from "./knowledge.js";
-import { translatePage } from "./lang.js";
+import { switchLanguage, tr, translatePage } from "./lang.js";
 import { initPackages, openPackages } from "./packages.js";
 import { initSources, loadSources, openSources } from "./sources.js";
 import { initStandards, loadStandards, openStandards } from "./standards.js";
@@ -60,12 +60,12 @@ async function route() {
   $("page-msg").textContent = "";
   if (!id) { renderList(); announce(true); return; }
   try {
-    if (ALLOWED[id] && !ALLOWED[id]()) throw new Error(`Diese Ansicht darf die Rolle „${state.user.role}“ nicht sehen.`);
+    if (ALLOWED[id] && !ALLOWED[id]()) throw new Error(tr(`Diese Ansicht darf die Rolle „${state.user.role}“ nicht sehen.`, `The role “${state.user.role}” may not see this view.`));
     await (id === "daten" ? openSources() : id === "vorgaben" ? openStandards() : id === "pakete" ? openPackages() : id === "wissen" ? openKnowledge() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : Promise.all([loadSources(), loadStandards()]).then(() => openDetail(id)));
     scrollTo(0, 0);
     announce(true);
   } catch (err) {
-    $("page-msg").innerHTML = `<h1>Nicht verfügbar</h1>${errorHtml(err.message)} <a href="#">Zur Liste</a>`;
+    $("page-msg").innerHTML = `<h1>${tr("Nicht verfügbar", "Not available")}</h1>${errorHtml(err.message)} <a href="#">${tr("Zur Liste", "Back to the list")}</a>`;
   }
 }
 
@@ -106,6 +106,15 @@ function initLocalRole() {
   select.addEventListener("change", async () => { await api.localRole(select.value); location.reload(); });
 }
 
+/** Der Knopf nennt die andere Sprache, in dieser Sprache geschrieben */
+function initLanguage() {
+  const button = $("lang-toggle");
+  button.innerHTML = tr('<span lang="en">EN</span>', '<span lang="de">DE</span>');
+  button.setAttribute("aria-label", tr("EN, switch to English", "DE, auf Deutsch umschalten"));
+  button.lang = tr("en", "de");
+  button.addEventListener("click", switchLanguage);          // bei ungespeicherten Eingaben fragt der Browser nach
+}
+
 async function start() {
   const info = await api.info();
   $("prototype").hidden = !info.prototype;
@@ -114,7 +123,7 @@ async function start() {
   try {
     state.user = await api.me();
   } catch (err) {
-    $("page-msg").innerHTML = `${errorHtml(err.message)} <a href="${esc(info.portal_url)}">Zum Portal</a>`;
+    $("page-msg").innerHTML = `${errorHtml(err.message)} <a href="${esc(info.portal_url)}">${tr("Zum Portal", "Go to the portal")}</a>`;
     return;
   }
   [state.schema, state.systems] = await Promise.all([api.schema(), api.systems()]);
@@ -146,8 +155,9 @@ async function start() {
   announce(false);
 }
 
-translatePage();
+translatePage();        // vor allem anderen, die Module lesen und füllen danach die Seite
 initTheme();
+initLanguage();
 initSeasons();
 initNotes();
-start().catch((err) => { $("page-msg").innerHTML = errorHtml(`Die Anwendung ist nicht erreichbar: ${err.message}`); });
+start().catch((err) => { $("page-msg").innerHTML = errorHtml(tr(`Die Anwendung ist nicht erreichbar: ${err.message}`, `The application cannot be reached: ${err.message}`)); });

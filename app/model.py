@@ -269,7 +269,7 @@ def entities(own: list[dict]) -> dict:
             a["name"] = key
         return attributes
     return {"objects": [{"id": i, "title": title, "column": x, "row": y, "text": text, "airo": ontology.CLASSES.get(i, ""), "attributes": numbered(i, _attributes(*rows))} for i, title, x, y, text, rows in objects],
-            "relations": ontology.relations()}
+            "relations": [r | {"label_en": ontology.LABELS[r["label"]]} for r in ontology.relations()]}
 
 
 # Attribute, die nach ihrer Bedeutung Namen von Personen enthalten. Vorschlag für den Datenkatalog, nicht geprüft. In freien Texten können Namen trotzdem stehen.

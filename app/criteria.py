@@ -7,6 +7,8 @@ Zu jedem Merkmal ist gespeichert, von wem der heutige Text stammt: "ki" (KI-gene
 import hashlib
 import json
 
+from lang import word
+
 STATES = [("erfuellt", "Erfüllt"), ("nicht", "Nicht erfüllt")]
 # (Kennung, Bezeichnung, Wortlaut der Verordnung, Pflichtmerkmal, Erklärung in eigenen Worten)
 CRITERIA = [{"id": i, "title": title, "wording": wording, "required": required, "explain": explain} for i, title, wording, required, explain in [
@@ -179,6 +181,6 @@ def report(values: dict, origins: dict) -> str:
     labels, parts = dict(STATES), []
     for n, c in enumerate(CRITERIA, start=1):
         origin = {"ki": "KI-generiert", "mensch": "Human Control"}.get(origins.get(c["id"], {}).get("origin"), "")
-        parts.append(f"{n}. {c['title']}{'' if c['required'] else ' (kein Pflichtmerkmal)'}: {labels.get(values.get(c['id'], ''), 'Offen')}."
-                     f" {values.get(c['id'] + '_reason', '')}{f' [{origin}]' if origin else ''}")
-    return "\n".join(parts) + f"\n\nErgebnis: {conclusion(values)}"
+        parts.append(f"{n}. {word(c['title'])}{'' if c['required'] else ' (' + word('kein Pflichtmerkmal') + ')'}: {word(labels.get(values.get(c['id'], ''), 'Offen'))}."
+                     f" {values.get(c['id'] + '_reason', '')}{f' [{word(origin)}]' if origin else ''}")
+    return "\n".join(parts) + f"\n\n{word('Ergebnis')}: {word(conclusion(values))}"
