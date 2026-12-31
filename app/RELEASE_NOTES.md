@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.19.1
+
+- Export: Der Datenkatalog nennt zu allen Auswahlfeldern die gespeicherten Werte, beim Ergebnis der Merkmale nach Art. 3 Nr. 1 waren sie falsch. Leere Felder der Risiken stehen jetzt auch im Export
+- Mapping-Sheet auf den Stand des Exports gebracht
+
 ## 0.19.0
 
 - Datenkatalog als YAML: alle Attribute mit fester ID, Bedeutung, erlaubten Werten und Herkunft, dazu Beziehungen, Einträge und Datensätze. Jede Rolle bekommt nur, was sie lesen darf

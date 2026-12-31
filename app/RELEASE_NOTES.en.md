@@ -2,6 +2,11 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.19.1
+
+- Export: the data catalogue lists the stored values for all choices, those for the result of the elements of Article 3(1) were wrong. Empty risk fields are now part of the export
+- Mapping sheet updated to match the export
+
 ## 0.19.0
 
 - Data catalogue as YAML: all attributes with stable ID, meaning, allowed values and lineage, plus relations, entries and data sets. Each role gets only what it may read
