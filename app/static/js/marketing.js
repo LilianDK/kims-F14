@@ -75,8 +75,8 @@ function materialHtml(m, n) {
   const title = m.kind === "image" ? `<strong>${esc(m.title)}</strong>` : `<a href="${esc(m.kind === "link" ? m.url : api.materialUrl(current, m))}" ${m.kind === "link" ? 'target="_blank" rel="noopener noreferrer"' : "download"}>${esc(m.title)}</a>`;
   return `<li class="material">${m.kind === "image" ? `<button type="button" class="thumb" data-shot="${esc(m.id)}" aria-label="${esc(m.title)} groß ansehen"><img src="${esc(api.materialUrl(current, m))}" alt="" loading="lazy"></button>` : ""}
     <div><div>${title}${m.alt ? `<span class="sub">${esc(m.alt)}</span>` : ""}${about}</div>
-    ${may() ? `<div class="assist-bar">${m.kind === "image" && n ? `<button type="button" class="ghost" data-first="${esc(m.id)}" aria-label="${esc(m.title)} an den Anfang stellen">An den Anfang</button>` : ""}<button type="button" class="ghost" data-about="${esc(m.id)}" aria-label="${esc(m.title)} beschriften">Beschriften</button>
-      <button type="button" class="ghost" data-drop="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">Entfernen</button></div>` : ""}</div></li>`;
+    ${may() || m.kind !== "link" ? `<div class="assist-bar">${m.kind === "link" ? "" : `<a class="button" href="${esc(api.materialUrl(current, m))}" download="${esc(m.name)}" aria-label="${esc(m.title)} herunterladen">Herunterladen</a>`}${!may() ? "" : `${m.kind === "image" && n ? `<button type="button" class="ghost" data-first="${esc(m.id)}" aria-label="${esc(m.title)} an den Anfang stellen">An den Anfang</button>` : ""}<button type="button" class="ghost" data-about="${esc(m.id)}" aria-label="${esc(m.title)} beschriften">Beschriften</button>
+      <button type="button" class="ghost" data-drop="${esc(m.id)}" aria-label="${esc(m.title)} entfernen">Entfernen</button>`}</div>` : ""}</div></li>`;
 }
 
 function drawMaterials() {

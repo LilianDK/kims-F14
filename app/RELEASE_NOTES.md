@@ -3,6 +3,10 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.16.2
+
+- Marketing Material: Wer den Reiter sieht, kann Folie, Bilder und Dateien jetzt auch herunterladen. Das Recht „Exportieren“ ist dafür nicht mehr nötig, für Berichte und Listen gilt es weiter
+
 ## 0.16.1
 
 - Datenkatalog: Die Attribute von KIMS und den neun vorbelegten Anwendungen haben jetzt eine kurze Bedeutung

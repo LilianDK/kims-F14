@@ -111,7 +111,7 @@ def confirm_part(system_id: str, part: str, body: Revision, user: Editor):
 
 @api.get("/api/systems/{system_id}/slide.{kind}")
 def export_slide(system_id: str, kind: str, user: Reader):
-    user.need(access.EXPORT)
+    """Marketing Material ist zum Weitergeben da: Wer den Reiter sieht, darf es herunterladen, auch ohne das Exportrecht."""
     if kind not in EXPORTS:
         raise HTTPException(404, "Diese Art von Datei gibt es nicht.")
     system = access.view(user, inventory.get(system_id))

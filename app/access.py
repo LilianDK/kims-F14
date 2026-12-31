@@ -63,7 +63,7 @@ def _resources() -> list[dict]:
     add("Ansichten", "area.sbom", "SBOM und Paketgraph")
     add("Ansichten", "area.vulns", "Sicherheitslücken", hint="Setzt voraus, dass die Rolle SBOM und Paketgraph sehen darf. Bearbeiten erlaubt, Lücken von Hand zu erfassen und die Listen sofort zu laden.")
     add("Ansichten", "area.report", "Management-Report", "r", hint="Zeigt nur, was die Rolle auch sonst lesen darf.")
-    add("Ansichten", "area.marketing", "Marketing Material (Folie, Bilder, Dateien)", hint="Ein Teil der Folie fehlt, wenn die Rolle die Felder dahinter nicht lesen darf.")
+    add("Ansichten", "area.marketing", "Marketing Material (Folie, Bilder, Dateien)", hint="Lesen erlaubt auch das Herunterladen. Ein Teil der Folie fehlt, wenn die Rolle die Felder dahinter nicht lesen darf.")
     add("Ansichten", "area.history", "Verlauf und wer zuletzt geändert oder geprüft hat", "r")
     for c in schema.CHAPTERS:
         add("Dokumentation", f"chapter.{c['id']}", f"{c['id']} {c['title']}")
