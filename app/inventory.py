@@ -12,10 +12,12 @@ from pathlib import Path
 
 import assist
 import config
+import causes
 import criteria
 import datasets
 import fields
 import llm
+import measures
 import model
 import prompts
 import risks
@@ -24,6 +26,7 @@ import schema
 import sources
 import standards
 import store
+import textsearch
 import vcio
 import vulns
 
@@ -55,10 +58,11 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
+            measures.adopt(db)
             prompts.adopt(db, store.now())
         fields.load(db)
     _add_new_fields()
@@ -168,7 +172,7 @@ def get(system_id: str) -> dict:
         assessment, risk_check = _stand(db, "assessments", system_id), _stand(db, "risk_checks", system_id)
         return {**_view(row, [c for c, r in latest.items() if r["text"]], sum(d["role"] == "test" for d in linked),
                         sbom.package_counts(db).get(system_id, 0), assessment["entries"], risk_check["entries"], risks.catalog(db)),
-                "assessment": assessment, "risk_check": risk_check,
+                "assessment": assessment, "risk_check": {**risk_check, "causes": causes.labels(db, risk_check["entries"])}, "measures": measures.of_system(db, system_id),
                 "datasets": linked, "sboms": sbom.of_system(db, system_id), "history": history, "changed_at": history[0]["at"],
                 "documentation": {c: {k: r[k] for k in ("version", "text", "user", "at")} for c, r in latest.items()}}
 
@@ -565,7 +569,45 @@ def assess(system_id: str, revision: int, ratings: dict, user: str) -> dict:
     return _save_entries("assessments", lambda _db, _old, new: vcio.clean(new), lambda r: r.get("level") or "offen", "Bewertung geändert", system_id, revision, ratings, user)
 
 
-def check_risks(system_id: str, revision: int, checks: dict, user: str) -> dict:
-    def clean(db, old, new):        # Stillgelegte Risiken bleiben änderbar, wo sie schon eingetragen sind
-        return risks.clean(new, {r["id"] for c in risks.catalog(db) for r in c["risks"] if not r["retired"] or r["id"] in old})
+def check_risks(system_id: str, revision: int, checks: dict, user: str, visible=lambda _ref: True) -> dict:
+    """visible: welche Ursachen die Person lesen darf. Verborgene bleiben beim Speichern erhalten."""
+    def clean(db, old, new):        # Stillgelegte Risiken bleiben änderbar, wo sie schon eingetragen sind, ebenso frühere Ursachen
+        before = {k: c.get("causes", []) for k, c in old.items()}
+        new = {k: {**c, "causes": [*c["causes"], *[r for r in before.get(k, []) if not visible(r)]]} for k, c in new.items()}
+        possible = {o["ref"] for o in causes.options(db, system_id) if visible(o["ref"])}
+        return risks.clean(new, {r["id"] for c in risks.catalog(db) for r in c["risks"] if not r["retired"] or r["id"] in old}, possible.union(*before.values()))
     return _save_entries("risk_checks", clean, risks.describe, "Risiken geändert", system_id, revision, checks, user)
+
+
+def cause_options(system_id: str) -> list[dict]:
+    with store.reading() as db:
+        find(db, system_id)
+        return causes.options(db, system_id)
+
+
+# ---------- Maßnahmen ----------
+def save_measure(system_id: str, measure_id: str, revision: int, sent: dict, user: str) -> dict:
+    """Anlegen (ohne Kennung) oder ändern. Nicht mitgeschickte Angaben bleiben, wie sie sind."""
+    with store.writing() as db:
+        find(db, system_id)
+        before = measures.find(db, system_id, measure_id) if measure_id else {}
+        if before and before["revision"] != revision:
+            raise store.Conflict("Jemand hat diese Maßnahme inzwischen geändert. Bitte die Seite neu laden.")
+        old = {k: before[k] for k in measures.LABELS} if before else {}
+        with store.checked():
+            values = measures.clean(sent, old, {r["id"] for c in risks.catalog(db) for r in c["risks"]}, {r["id"] for r in standards.requirements(db)})
+        if not before:
+            made = measures.insert(db, system_id, values, user)
+            store.log(db, system_id, user, measures.SAVED[0], f"{made['number']} {made['title']}")
+        elif changed := [label for k, label in measures.LABELS.items() if old[k] != values[k]]:
+            db.execute("UPDATE measures SET revision = revision + 1, data = ?, user = ?, at = ? WHERE id = ?", (json.dumps(values, ensure_ascii=False), user, store.now(), measure_id))
+            store.log(db, system_id, user, measures.SAVED[1], f"{before['number']} {values['title']}: {', '.join(changed)}")
+    return get(system_id)
+
+
+def delete_measure(system_id: str, measure_id: str, user: str) -> dict:
+    with store.writing() as db:
+        before = measures.find(db, system_id, measure_id)
+        db.execute("DELETE FROM measures WHERE id = ?", (measure_id,))
+        store.log(db, system_id, user, measures.SAVED[2], f"{before['number']} {before['title']}")
+    return get(system_id)

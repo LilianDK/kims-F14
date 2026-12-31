@@ -3,6 +3,14 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.14.0
+
+- Chat zum Inventar: In der Liste eine Frage eintippen und die Eingabetaste drücken. Zahlen, Tabellen und Quellen kommen aus KIMS, das Sprachmodell versteht nur die Frage und formuliert den Text. Ist etwas darin nicht belegt, erscheint nur die Tabelle
+- Der Chat zeigt nur, was die eigene Rolle sehen darf, ändert nichts und speichert keine Gespräche. Neues Recht „Fragen an den Chat stellen“, zum Start für Admin und Risk Manager. Ohne Sprachmodell bleibt das Suchfeld, wie es war
+- Maßnahmen gegen Risiken sind eigene Einträge mit Verantwortlichen, Termin und Stand. Eine Maßnahme kann gegen mehrere Risiken wirken und Vorgaben erfüllen. Bisherige Texte wurden übernommen
+- Zu jedem Risiko lassen sich Ursachen angeben: KI-Modelle und Pakete aus der SBOM, Datensätze und Einträge im Datenkatalog
+- Im Datenmodell hat jede Beziehung einen Namen, wo es passt nach der AI Risk Ontology (AIRO)
+
 ## 0.13.5
 
 - Der Datenkatalog enthält alle Objekte und Attribute von KIMS selbst, mit ID, Art, erlaubten Werten und einem Vorschlag, wo Namen von Personen stehen. Sie kommen aus dem Datenmodell und ändern sich mit ihm

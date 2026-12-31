@@ -5,6 +5,7 @@ import { initPreview, initSeasons } from "./seasons.js";
 import { edits, reads, state } from "./state.js";
 import { initTheme } from "./theme.js";
 import { initNotes } from "./notes.js";
+import { initChat } from "./chat.js";
 import { initList, renderList } from "./list.js";
 import { discard, hasUnsaved, initDetail, openDetail } from "./detail.js";
 import { initPackages, openPackages } from "./packages.js";
@@ -120,6 +121,7 @@ async function start() {
   initLocalRole();
   $("notes-open").hidden = $("nav").hidden = false;
   initList();
+  initChat();
   initPackages();
   initSources();
   initStandards();

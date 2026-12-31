@@ -11,6 +11,7 @@ import { renderStandards } from "./standards.js";
 import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
+import { initMeasures } from "./measures.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
 import { bought, classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
 
@@ -174,6 +175,7 @@ export function initDetail(changed, removed) {
   initSboms(accept);
   initAssessment(accept);
   initRisks(accept);
+  initMeasures(accept);
   $("sheet").addEventListener("input", (e) => { if (!e.target.closest(".assist")) dirty.sheet = true; });      // Stichpunkte an die KI gehören nicht zum Factsheet
   $("sheet").addEventListener("submit", (e) => {
     e.preventDefault();

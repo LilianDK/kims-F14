@@ -2,7 +2,7 @@
 
 Aufbau:
   web.py        Gemeinsames der Schnittstellen, dazu je Bereich eine Datei:
-                api_systems.py, api_catalogs.py und api_admin.py
+                api_systems.py, api_catalogs.py, api_chat.py und api_admin.py
   schema.py     Datenmodell: Felder des Factsheets und Kapitel der Dokumentation
   model.py      Eigene Felder aus der Verwaltung und Beschreibung aller Objekte
   store.py      Zugang zu SQLite, Protokoll und Fehlermeldungen
@@ -25,6 +25,12 @@ Aufbau:
   llm.py        Aufruf des On-Prem-LLM
   prompts.py    Prompt dafür, von Admins änderbar
   risks.py      Risikokatalog mit den Gruppen Macro, MITRE und Additional Risks
+  measures.py   Maßnahmen gegen Risiken als eigene Einträge
+  causes.py     Ursachen eines Risikos: Modelle, Pakete und Daten
+  ontology.py   Namen der Beziehungen zwischen den Objekten
+  graph.py      Graph daraus und die Abfragen, die der Chat stellen darf
+  textsearch.py Textsuche für den Chat, auf Wunsch mit Embeddings
+  chat.py       Fragen in Abfragen übersetzen, Antworten formulieren und prüfen
   portal.py     Anmeldung aus app-portal
   access.py     Rollen und Rechte bis auf Feldebene
   export.py     Excel- und Markdown-Export
@@ -41,13 +47,16 @@ from fastapi.staticfiles import StaticFiles
 import access
 import api_admin
 import api_catalogs
+import api_chat
 import api_systems
 import catalogs
+import chat
 import config
 import criteria
 import datasets
 import inventory
 import llm
+import measures
 import risks
 import sbom
 import schema
@@ -154,14 +163,15 @@ def get_schema(user: LoggedIn):
     setup = catalogs.risk_setup() if may else {"catalog": [], "starts": {"revision": 0, "from": []}}
     return {"fields": allowed(schema.FIELDS, "field"), "groups": schema.GROUPS, "sections": schema.sections([f["key"] for f in schema.FIELDS if user.reads(f"field.{f['key']}")]), "test_states": schema.TEST_STATES, "max_result": schema.MAX_RESULT, "limits": {**sources.LIMITS, **schema.LIMITS}, "source_fields": allowed(sources.FIELDS, "source"), "source_groups": sources.GROUPS, "chapters": allowed(schema.CHAPTERS, "chapter", "id"),
             "countings": [c for c in schema.COUNTINGS if all(user.reads(f"field.{k}") for k in c["where"])], "not_supplied": schema.NOT_SUPPLIED,
-            "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL),
+            "criteria": criteria.CRITERIA, "criteria_fields": allowed(schema.CRITERIA_FIELDS, "field"), "ai": bool(config.LLM_BASE_URL), "chat": chat.examples(user) if config.LLM_BASE_URL and user.reads(access.CHAT) else [],
+            "measure_states": measures.STATES if user.reads("area.risks") else {},
             "package_kinds": sbom.KINDS, "severities": vulns.SEVERITIES, "dataset_fields": allowed(datasets.FIELDS, "dataset"), "dataset_limits": datasets.LIMITS,
             "vcio": {"model": vcio.MODEL if user.reads("area.vcio") else [], "source": vcio.SOURCE},
             "risks": {**setup, "states": risks.STATES, "groups": risks.GROUPS if may else [], "levels": [{"id": i, "label": label} for i, label in risks.LEVELS],
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}
 
 
-PARTS = (api_systems, api_catalogs, api_admin)
+PARTS = (api_systems, api_catalogs, api_chat, api_admin)
 for part in PARTS:
     app.include_router(part.api)
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

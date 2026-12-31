@@ -11,6 +11,7 @@ from openpyxl.utils import get_column_letter
 
 import assist
 import criteria
+import measures
 import model
 import risks
 import sbom
@@ -60,6 +61,15 @@ def _rating(check: dict, pair: tuple[str, str], starts: list[int]) -> list[str]:
     value = risks.score(check, pair)
     words = [f"{check[k]} {scale[check[k] - 1]}" if check.get(k) else OPEN for k, scale in zip(pair, (risks.LIKELIHOOD, risks.IMPACT))]
     return [*words, str(value or OPEN), dict(risks.LEVELS)[risks.level(value, starts)] if value else "nicht bewertet"]
+
+
+def against(system: dict, risk_id: str) -> str:
+    """Maßnahmen gegen ein Risiko in einer Zeile"""
+    return "; ".join(measures.short(m) for m in measures.open_for(system["measures"], risk_id))
+
+
+def causes(system: dict, risk_id: str) -> str:
+    return ", ".join(system["risk_check"]["causes"][r] for r in system["risk_check"]["entries"][risk_id].get("causes", []))
 
 
 def _readable(user) -> tuple[list[dict], dict[str, str]]:
@@ -114,12 +124,17 @@ def workbook(systems: list[dict], user, setup: dict) -> bytes:
         rows += [[r["id"], r["title"], c["title"], r["text"], *[_check(s["risk_check"]["entries"].get(r["id"])) for s in systems]]
                  for c in setup["catalog"] for r in c["risks"]]
         _sheet(wb.create_sheet(), "Risiken", rows, {4})
-        rows = [["Nr.", "KI-Anwendung", "Risiko", "Titel", "Wahrscheinlichkeit", "Auswirkung", "Wert", "Stufe", "Begründung", "Maßnahme",
+        rows = [["Nr.", "KI-Anwendung", "Risiko", "Titel", "Wahrscheinlichkeit", "Auswirkung", "Wert", "Stufe", "Begründung", "Ursachen", "Maßnahmen",
                  "Wahrscheinlichkeit danach", "Auswirkung danach", "Wert danach", "Stufe danach"]]
         titles = {r["id"]: r["title"] for c in setup["catalog"] for r in c["risks"]}
-        rows += [[s["number"], s["values"]["name"], i, titles[i], *_rating(check, risks.BEFORE, setup["starts"]["from"]), check["note"] or OPEN, check.get("measure") or OPEN,
+        rows += [[s["number"], s["values"]["name"], i, titles[i], *_rating(check, risks.BEFORE, setup["starts"]["from"]), check["note"] or OPEN, causes(s, i) or OPEN, against(s, i) or OPEN,
                   *_rating(check, risks.AFTER, setup["starts"]["from"])] for s in systems for i in s["risks"]["applies"] for check in [s["risk_check"]["entries"][i]]]
-        _sheet(wb.create_sheet(), "Risikomatrix", rows, {4, 9, 10})
+        _sheet(wb.create_sheet(), "Risikomatrix", rows, {4, 9, 10, 11})
+        requirements = user.reads("area.standards")
+        rows = [["Nr.", "Maßnahme", "Beschreibung", "KI-Anwendung", "Risiken", *["Vorgaben"] * requirements, "Verantwortlich", "Fällig am", "Stand", "Überfällig"]]
+        rows += [[m["number"], m["title"], m["description"], f"{s['number']} {s['values']['name']}", ", ".join(m["risks"]), *[", ".join(m["requirements"])] * requirements, m["responsible"] or OPEN,
+                  schema.german(m["due"]) if m["due"] else OPEN, measures.STATES[m["state"]], "ja" if measures.overdue(m) else "nein"] for s in systems for m in s["measures"]]
+        _sheet(wb.create_sheet(), "Maßnahmen", rows, {2, 3, 5})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -205,6 +220,16 @@ def impact(packages: list[dict], systems: list[dict], apps: list[str] | None) ->
     return buf.getvalue()
 
 
+def table(result) -> bytes:
+    """Antwort des Chats (graph.Result) mit ihren Grenzen"""
+    wb = Workbook()
+    _sheet(wb.active, "Antwort", [result.columns or ["Ergebnis"], *[r["cells"] for r in result.rows]], set(range(2, 20)))
+    _sheet(wb.create_sheet(), "Grundlage", [["Angabe", "Inhalt"], ["Verstanden als", result.understood], ["Ergebnis", result.summary], *[["Hinweis", n] for n in result.notes]], {2})
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def markdown(system: dict, user, setup: dict) -> str:
     values = system["values"]
     fields, labels = _readable(user)
@@ -225,7 +250,7 @@ def markdown(system: dict, user, setup: dict) -> str:
         for i in system["risks"]["applies"]:
             check = system["risk_check"]["entries"][i]
             before, after = (_rating(check, pair, setup["starts"]["from"]) for pair in (risks.BEFORE, risks.AFTER))
-            parts.append(f"### Bewertung {i}\n\n- Wahrscheinlichkeit: {before[0]}\n- Auswirkung: {before[1]}\n- Stufe: {before[3]}\n- Maßnahme: {check.get('measure') or OPEN}\n- Stufe nach der Maßnahme: {after[3]}")
+            parts.append(f"### Bewertung {i}\n\n- Wahrscheinlichkeit: {before[0]}\n- Auswirkung: {before[1]}\n- Stufe: {before[3]}\n- Ursachen: {causes(system, i) or OPEN}\n- Maßnahmen: {against(system, i) or OPEN}\n- Stufe nach den Maßnahmen: {after[3]}")
     if user.reads("area.vcio"):
         parts.append(f"## Bewertung nach {vcio.SOURCE['title']}")
         for v in vcio.MODEL:

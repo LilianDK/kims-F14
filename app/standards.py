@@ -96,7 +96,7 @@ def feed(db) -> dict:
 
 def store(db, version: str, found: list[dict], links: dict, at: str) -> None:
     """Neuer Stand des Katalogs. Was das BSI entfernt, bleibt als zurückgezogen erhalten, wenn es dazu schon einen Eintrag gibt."""
-    used = {r["requirement_id"] for r in db.execute("SELECT DISTINCT requirement_id FROM requirement_checks")}
+    used = {r["requirement_id"] for r in db.execute("SELECT DISTINCT requirement_id FROM requirement_checks")} | {i for r in db.execute("SELECT data FROM measures") for i in json.loads(r["data"])["requirements"]}
     gone = [r for r in db.execute("SELECT * FROM requirements").fetchall() if r["id"] in used - {f["id"] for f in found}]
     db.execute("DELETE FROM requirements")
     db.executemany("INSERT INTO requirements VALUES (?, ?, ?, ?)", [(f["id"], n, json.dumps({k: v for k, v in f.items() if k not in ("id", "guidance")}, ensure_ascii=False), f["guidance"]) for n, f in enumerate(found)])

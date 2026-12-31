@@ -22,6 +22,9 @@ function summary(id, which) {
 }
 const figures = (s) => (s.total ? `${s.done} von ${s.total} bearbeitet<span class="sub">${s.met} erfüllt, ${s.part} teilweise, ${s.failed} nicht, ${s.none} nicht anwendbar</span>` : '<span class="open">noch nicht geladen</span>');
 
+/** Alle Vorgaben zur Auswahl bei einer Maßnahme */
+export const requirementOptions = () => (data?.requirements ?? []).filter((r) => !r.withdrawn).map((r) => ({ ref: r.id, label: `${r.label} ${r.title}` }));
+
 export async function loadStandards() {
   clearTimeout(timer);
   if (!reads("area.standards")) return;

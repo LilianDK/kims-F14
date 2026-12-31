@@ -17,13 +17,15 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 
 import catalogs
+import causes
 import config
 import assist
 import criteria
 import datasets
 import inventory
-import store
+import measures
 import model
+import store
 import schema
 import sources
 from portal import User, current_user
@@ -63,7 +65,7 @@ def _resources() -> list[dict]:
     for c in schema.CHAPTERS:
         add("Dokumentation", f"chapter.{c['id']}", f"{c['id']} {c['title']}")
     for key, label in [("create", "Neue KI-Anwendung anlegen"), ("delete", "KI-Anwendung löschen"), ("review", "Als geprüft kennzeichnen"),
-                       ("generate", "Texte von der KI erzeugen lassen"), ("confirm", "KI-Texte bestätigen"), ("export", "Exportieren (Excel, Markdown, Druck)")]:
+                       ("generate", "Texte von der KI erzeugen lassen"), ("confirm", "KI-Texte bestätigen"), ("export", "Exportieren (Excel, Markdown, Druck)"), ("chat", "Fragen an den Chat stellen")]:
         add("Aktionen", f"action.{key}", label, "yes")
     add("Schnittstellen", "interface.data", "Datenmanagement", "yes", hint="Noch nicht gebaut, das Recht gilt ab dann.")
     add("Schnittstellen", "interface.evaluation", "Evaluation: Testergebnisse übergeben", "yes", hint="Für Personen. Ein Programm wie MLflow meldet sich mit einem eigenen Schlüssel an, siehe README.")
@@ -84,7 +86,7 @@ def refresh() -> None:
 
 
 refresh()
-EXPORT = "action.export"
+EXPORT, CHAT = "action.export", "action.chat"
 
 TABLES = """
     CREATE TABLE IF NOT EXISTS roles (
@@ -145,6 +147,8 @@ def init() -> None:
                 grant(db, f"source.{key}", _source_start(key, _roles(db)), "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.standards')").rowcount:      # Startrechte wie bei den Risiken
             grant(db, "area.standards", {r["id"]: r["rights"].get("area.risks", "") for r in _roles(db)}, "Start")
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{CHAT}",)).rowcount:      # erst einmal klein anfangen
+            grant(db, CHAT, {"risk-manager": "yes"}, "Start")
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('right:area.vulns')").rowcount:      # neue Ansicht: wer Pakete sieht, sieht auch ihre Lücken
             grant(db, "area.vulns", {r["id"]: "edit" if r["id"] == "risk-manager" else r["rights"].get("area.sbom", "") for r in _roles(db)}, "Start")
 
@@ -158,7 +162,7 @@ def _source_start(key: str, roles: list[dict]) -> dict[str, str]:
 def grant(db, key: str, levels: dict[str, str], user: str) -> None:
     """Ein neues Recht je Rolle, zum Beispiel field.status. Rollen ohne Angabe bekommen keinen Zugriff."""
     db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"right:{key.removeprefix('field.')}",))
-    if any(v not in LEVELS["rw"] for v in levels.values()):
+    if any(v not in (LEVELS["yes"] if key.startswith("action.") else LEVELS["rw"]) for v in levels.values()):
         raise store.Invalid("Unbekanntes Recht.")
     words = []
     for role in _roles(db):
@@ -167,7 +171,7 @@ def grant(db, key: str, levels: dict[str, str], user: str) -> None:
             rights = {**role["rights"], key: level}
             db.execute("UPDATE roles SET rights = ?, revision = revision + 1 WHERE id = ?", (json.dumps({k: v for k, v in rights.items() if v}), role["id"]))
             words.append(f"{role['name']} {WORDS[level]}")
-    _log(db, user, f"{'Neues Feld' if key.startswith(('field.', 'source.')) else 'Neue Ansicht'} „{BY_ID[key]['label'] if key in BY_ID else key.removeprefix('field.')}“: {', '.join(words)}")
+    _log(db, user, f"{'Neues Feld' if key.startswith(('field.', 'source.')) else 'Neue Aktion' if key.startswith('action.') else 'Neue Ansicht'} „{BY_ID[key]['label'] if key in BY_ID else key.removeprefix('field.')}“: {', '.join(words)}")
 
 
 def revoke(db, key: str) -> None:
@@ -272,6 +276,8 @@ def _history(a: Access, entry: dict) -> dict | None:
         needed = [f"field.{k}" for k in (*_CRITERIA, "risk")]
     elif action == "Dokumentation geändert":
         needed = [f"chapter.{detail.split(',')[0]}"]
+    elif action in measures.SAVED:
+        needed = ["area.risks"]
     elif action.startswith("Datensatz "):
         needed = ["dataset.dataset_name"]
     elif action.startswith("SBOM "):
@@ -289,6 +295,12 @@ def _dataset(a: Access, d: dict) -> dict:
             "filled": sum(bool(values.get(f["key"])) for f in datasets.PROFILE)}
 
 
+def _risk_check(a: Access, found: dict) -> dict:
+    """Ursachen nur, soweit die Rolle Pakete, Datensätze oder den Datenkatalog sehen darf"""
+    labels = {r: label for r, label in found["causes"].items() if a.reads(causes.right(r))}
+    return {**found, "causes": labels, "entries": {k: {**c, "causes": [r for r in c["causes"] if r in labels]} if "causes" in c else c for k, c in found["entries"].items()}}
+
+
 def view(a: Access, s: dict) -> dict:
     """Eine KI-Anwendung so, wie die Rolle sie sehen darf. Baut die Antwort neu auf: Unbekanntes kommt nie mit."""
     keys = a.fields()
@@ -304,9 +316,12 @@ def view(a: Access, s: dict) -> dict:
         out["test_datasets"] = s["test_datasets"]
     if a.reads("area.history"):
         out |= {k: s[k] for k in ("reviewed_by", "reviewed_at", "updated_by", "updated_at")}
-    for area, parts in {"area.sbom": ("packages", "sboms"), "area.vcio": ("vcio", "assessment"), "area.risks": ("risks", "risk_check")}.items():
+    for area, parts in {"area.sbom": ("packages", "sboms"), "area.vcio": ("vcio", "assessment"), "area.risks": ("risks", "risk_check", "measures")}.items():
         if a.reads(area):
             out |= {k: s[k] for k in parts if k in s}
+    if "measures" in out:
+        out["risk_check"] = _risk_check(a, s["risk_check"])
+        out["measures"] = [{**m, "requirements": m["requirements"] if a.reads("area.standards") else [], "user": m["user"] if a.reads("area.history") else ""} for m in s["measures"]]
     if "history" in s:      # Einzelansicht
         out["history"] = [h for h in (_history(a, e) for e in s["history"]) if h] if a.reads("area.history") else []
         out["datasets"] = [_dataset(a, d) for d in s["datasets"]] if a.dataset_fields() else []

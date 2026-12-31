@@ -15,14 +15,16 @@ Inventar und Dokumentation der KI-Anwendungen für die KI-Governance.
   Per Knopfdruck entwirft ein On-Prem-LLM Ergebnis und Begründung, Eingabe sind nur die drei Zweckfelder. Unter jedem Feld steht „KI-generiert“ oder nach einer Änderung oder Bestätigung „Human Control“. Den Prompt sehen und ändern Admins unter „Verwaltung“.
 - **KI-Hilfe beim Ausfüllen (`app/assist.py`):** Texte für die Zweckfelder aus Stichpunkten, Vorschläge für Risikostufe und Fehlanwendungen. Ein Vorschlag wird erst nach „Übernehmen“ und „Speichern“ Teil des Factsheets. Ob er unverändert ist, stellt der Server fest.
 - **Risiken:** Katalog in drei Gruppen. „Macro Risks“ sind 21 Risiken in 6 Kategorien nach der Risikoliste im OSF-Projekt jrxyn (`app/risks.py`), die deutschen Texte sind ein eigener, ungeprüfter Vorschlag. „MITRE Risks“ ist noch leer. „Additional Risks“ pflegt man in der Verwaltung. Schon eingetragene lassen sich nur stilllegen.
-- **Risikomatrix:** Je Anwendung wird eingetragen, welche Risiken zutreffen, dazu Wahrscheinlichkeit und Auswirkung (1 bis 5), Begründung, Maßnahme und beide Werte danach. Der Wert ist Wahrscheinlichkeit mal Auswirkung. Die Schwellen 5, 10 und 15 für Mittel, Hoch und Sehr hoch sind ein Vorschlag und in der Verwaltung änderbar. Der Management-Report zeigt alle Anwendungen in einer Matrix. Die Stufe ist unabhängig von der Risikostufe nach KI-Verordnung.
+- **Risikomatrix:** Je Anwendung wird eingetragen, welche Risiken zutreffen, dazu Wahrscheinlichkeit und Auswirkung (1 bis 5), Begründung, Ursachen und beide Werte nach den Maßnahmen. Der Wert ist Wahrscheinlichkeit mal Auswirkung. Die Schwellen 5, 10 und 15 für Mittel, Hoch und Sehr hoch sind ein Vorschlag und in der Verwaltung änderbar. Der Management-Report zeigt alle Anwendungen in einer Matrix. Die Stufe ist unabhängig von der Risikostufe nach KI-Verordnung.
+- **Maßnahmen:** Eigene Einträge je Anwendung mit Verantwortlichen, Termin und Stand (`app/measures.py`). Eine Maßnahme kann gegen mehrere Risiken wirken und Vorgaben erfüllen.
+- **Chat:** Fragen zum Inventar in normaler Sprache, Antworten mit Belegen, siehe unten.
 - **Management-Report:** Bewertung der Vertrauenswürdigkeit nach [VDE SPEC 90012 V1.0](https://vde.com/resource/blob/2337818/a24b13db01773747e6b7bba4ce20ea60/vcio-based-description-of-systems-for-ai-trustworthiness-characterisationvde-spec-90012-v1-0--en--data.pdf) (VCIO-Modell: 5 Werte, 15 Kriterien, 53 Indikatoren), dazu Einstufung und Handlungsbedarf. Er wird immer live aus der Liste berechnet. Bewertet wird auf der Seite der Anwendung, solange Indikatoren fehlen, steht im Report „nicht bewertet“. Die Kurztexte sind eigene Formulierungen, was die Stufen verlangen, steht in der Spezifikation.
 - **Dokumentation:** 13 Kapitel je Anwendung, jedes Speichern ergibt eine neue Version. Export als Markdown.
 - **PDF-Auszug:** Factsheet, Tests, Tatbestände, Datensätze, Risikomatrix und Sicherheitslücken einer Anwendung in einer Datei (`app/pdf.py`), nur mit dem Exportrecht. Schrift: DejaVu Sans, Lizenz in `app/fonts/LICENSE.txt`.
 - **Datenmodell:** Alle Objekte und Beziehungen stehen in der Verwaltung als Bild und Tabelle. Dort legen Admins neue Felder an und pflegen Auswahlwerte wie Abteilungskürzel. Felder und Werte in Gebrauch lassen sich nur stilllegen, nicht löschen. Jedes Feld hat eine eindeutige ID wie F-001. Die mitgelieferten stehen in `app/seed/field_ids.json`, eigene Felder zählen ab F-500 weiter.
 - **Entwurf und geprüft:** Ein Factsheet ist Entwurf, bis es jemand als geprüft kennzeichnet. Jede Änderung macht es wieder zum Entwurf. Der Verlauf zeigt, wer was geändert hat.
 
-Die KI entwirft nur die Begründungen zu Art. 3 Nr. 1. Alles andere folgt festen Regeln. Risikostufen sind eine Orientierung und keine Rechtsberatung.
+Die KI entwirft die Begründungen zu Art. 3 Nr. 1 und formuliert die Antworten im Chat. Alles andere folgt festen Regeln. Risikostufen sind eine Orientierung und keine Rechtsberatung.
 
 ## Vorbelegte Anwendungen
 
@@ -59,7 +61,7 @@ Das Portal kennt nur „admin“ und „user“. Alles Weitere legt ein Admin in
 | Business Owner | nur zugeordnete Anwendungen, ohne SBOM | Zweck, Einordnung, Risiken und Bewertung bearbeiten, neue Anwendung anlegen |
 | Architect | alle Anwendungen | Version, docsi, SBOM und Lösungsdesign bearbeiten, exportieren |
 | Developer | nur zugeordnete Anwendungen | Technik, Datensätze, SBOM und Evaluation bearbeiten, exportieren, als einzige Rolle die späteren Schnittstellen nutzen |
-| Risk Manager | alle Anwendungen | Einordnung und Risiken bearbeiten, exportieren, Risikokatalog |
+| Risk Manager | alle Anwendungen | Einordnung und Risiken bearbeiten, exportieren, Risikokatalog, Chat |
 | Auditor | Metadaten aller Anwendungen, ohne Ablageorte, SBOM und technische Kapitel | als geprüft kennzeichnen |
 | just another dude | Name, Herkunft, Version, Anwendungsbereich, Ziel | nur lesen |
 
@@ -99,7 +101,7 @@ Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB,
 
 | Variable | Helm-Wert | Bedeutung |
 |---|---|---|
-| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt |
+| `LLM_BASE_URL` | `llm.baseUrl` | OpenAI-kompatibler Server, mit `/v1` am Ende. Leer: Die Knöpfe zum Erzeugen sind gesperrt, und es gibt keinen Chat |
 | `LLM_MODEL` | `llm.model` | Modellname, Vorgabe `gemma4` |
 | `LLM_API_KEY` | Secret `kims-f14-secrets` | nur, wenn der Server einen Schlüssel verlangt |
 | `EVALUATION_TOKEN` | Secret `kims-f14-secrets` | Schlüssel für die Testergebnisse der Evaluation, siehe unten |
@@ -110,6 +112,18 @@ Das erste Laden dauert einige Minuten und überträgt je nach SBOMs bis zu 2 GB,
 Hinweis auf den Prototyp oben auf jeder Seite: `PROTOTYPE_BANNER`, im Chart `prototypeBanner`. `false` schaltet ihn ab.
 
 Secret anlegen: `kubectl create secret generic kims-f14-secrets -n kims-f14 --from-literal=LLM_API_KEY=…`
+
+## Chat
+
+In der Liste der KI-Anwendungen stellt die Eingabetaste im Suchfeld eine Frage. So entsteht die Antwort:
+
+1. Das Sprachmodell übersetzt die Frage in eine Abfrage aus einem festen Katalog (`app/graph.py`). Es sieht dafür die Frage und die Namen der Felder, die die Person lesen darf. SQL schreibt es nie.
+2. KIMS führt die Abfrage mit den Rechten der Person aus. Tabelle, Zahlen und Quellen stehen damit fest.
+3. Das Sprachmodell formuliert daraus einen Text. Fehlt zu einem Satz der Beleg oder steht eine Zahl darin, die im Beleg nicht vorkommt, zeigt KIMS nur die Tabelle. Ob ein Satz den Beleg richtig wiedergibt, prüft KIMS nicht.
+
+Gespräche werden nicht gespeichert, im Log stehen nur Art der Abfrage und Dauer. Das Recht „Fragen an den Chat stellen“ haben am Anfang Admin und Risk Manager. Der Katalog kennt: Auswirkung, Zählen und Filtern (auch eigene Felder), Steckbrief, Risiken, Maßnahmen, Sicherheitslücken, gemeinsame Ursachen, fehlende Angaben und Textsuche.
+
+Die Textsuche sucht nach Wörtern. Mit `EMBED_BASE_URL` (OpenAI-kompatibel, `/embeddings`) sucht sie auch nach der Bedeutung, mit `RERANK_BASE_URL` (`/rerank` wie bei vLLM) sortiert ein weiteres Modell die Treffer. Im Cluster stehen beide unter `search` in den Values, Schlüssel als `EMBED_API_KEY` und `RERANK_API_KEY` im Secret.
 
 ## In den Cluster bringen
 

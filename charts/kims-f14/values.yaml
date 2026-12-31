@@ -20,6 +20,12 @@ llm:
   timeout: "300"
   jsonMode: "true"
   caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
+# Optional für den Chat: Suche nach der Bedeutung (Embeddings) und Reranker, Adressen mit /v1 am Ende. Leer = Suche nach Wörtern
+search:
+  embedUrl: ""
+  embedModel: bge-m3
+  rerankUrl: ""
+  rerankModel: bge-reranker-v2-m3
 # Vorgabenkatalog Grundschutz++ vom BSI, einmal in der Woche. Ohne Internet: update false oder Adressen eines internen Spiegels
 standards:
   update: true
@@ -32,7 +38,7 @@ vulnerabilities:
   nvdUrl: https://nvd.nist.gov/feeds/json/cve/2.0
   kevUrl: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
   certUrl: https://wid.cert-bund.de/.well-known/csaf/provider-metadata.json
-# Optionales Secret mit LLM_API_KEY und EVALUATION_TOKEN, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
+# Optionales Secret mit LLM_API_KEY, EMBED_API_KEY, RERANK_API_KEY und EVALUATION_TOKEN, wird von Hand angelegt (README). Fehlt es, läuft die App ohne Key.
 existingSecret: kims-f14-secrets
 # Factsheets, Dokumentation und Verlauf werden dauerhaft gespeichert (nur Text, braucht wenig Platz).
 # Beim ersten Laden der Liste für Ubuntu liegt dort kurz eine Datei mit 1 GB.
