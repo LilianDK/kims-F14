@@ -4,6 +4,8 @@ import io
 import pytest
 from openpyxl import load_workbook
 
+import datasets
+
 ENTRY = {"name": "Kundenanfragen", "dk_usage": "w1,w2", "dk_pii": "ja", "dk_security": "w3", "dk_location": "s3://intern/anfragen", "dk_owner": "Alex Muster"}
 
 
@@ -16,6 +18,10 @@ def add(client, systems, **values):
     r = client.post("/api/sources", json={"values": {**ENTRY, **values}, "systems": systems})
     assert r.status_code == 201, r.text
     return next(s for s in r.json()["sources"] if s["id"] == r.json()["id"])
+
+
+def kims(client):
+    return next(m for m in client.get("/api/sources/attributes").json() if m["name"] == "KIMS-F14")["objects"]
 
 
 def act(client, role, systems=()):
@@ -97,17 +103,42 @@ def test_excel(client, ids):
     rows = list(book["Datenkatalog"].iter_rows(values_only=True))
     assert rows[1][0] == "DK-001" and rows[1][1] == "=1+1" and book["Datenkatalog"]["B2"].data_type == "s"
     assert "Betriebsdaten, Testdaten" in rows[1] and rows[1][-1].count("KI-") >= 2
-    assert ("Eintrag im Datenkatalog", "PII enthalten") in [(r[0], r[2]) for r in book["Attribute von KIMS"].iter_rows(values_only=True)]
+    assert ("Eintrag im Datenkatalog", "PII enthalten") in [(r[1], r[3]) for r in book["Alle Attribute"].iter_rows(values_only=True)]
+    assert book["Alle Attribute"].max_row > 1900 and ("Microsoft Copilot Chat", "offen") in [r[:2] for r in book["Alle Attribute"].iter_rows(values_only=True)]
 
 
 def test_attributes_of_kims_come_from_the_model(client):
-    objects = {o["id"]: o for o in client.get("/api/sources").json()["objects"]}
+    objects = {o["id"]: o for o in kims(client)}
     model = {o["id"]: o for o in client.get("/api/model").json()["objects"]}
     assert {i: [a["id"] for a in o["attributes"]] for i, o in objects.items()} == {i: [a["id"] for a in o["attributes"]] for i, o in model.items()}
     names = {(i, a["label"]) for i, o in objects.items() for a in o["attributes"] if a["pii"]}
     assert {("person", "Name"), ("audit", "Von"), ("source", "Verantwortliche Person"), ("system", "Geprüft von und am")} <= names and ("system", "Version") not in names
     client.post("/api/model/fields", json={"label": "Kostenstelle", "type": "text", "group": "Allgemein"})
-    assert "Kostenstelle" in [a["label"] for o in client.get("/api/sources").json()["objects"] if o["id"] == "system" for a in o["attributes"]]
+    assert "Kostenstelle" in [a["label"] for o in kims(client) if o["id"] == "system" for a in o["attributes"]]
     act(client, "auditor")
-    labels = [a["label"] for o in client.get("/api/sources").json()["objects"] if o["id"] == "system" for a in o["attributes"]]
+    labels = [a["label"] for o in kims(client) if o["id"] == "system" for a in o["attributes"]]
     assert "Zweck: Ziel" in labels and "Grundlage der Angaben" not in labels and "Kostenstelle" not in labels
+
+
+def test_every_attribute_of_the_data_profile_is_in_the_catalogue(client):
+    """Jedes Attribut des Datenprofils ist ein Feld im Datenkatalog. Sechs heißen dort anders."""
+    other = {"dataset_name": "name", "dataset_description.summary": "dk_description", "dataset_structure.fields": "dk_attributes", "dataset_collection.source": "dk_origin",
+             "further_information.licensing_information": "dk_rights"}
+    fields = client.get("/api/schema").json()["source_fields"]
+    keys, by_label = {f["key"] for f in fields}, {f["label"]: f for f in fields}
+    for f in datasets.PROFILE:
+        assert other[f["key"]] in keys if f["key"] in other else f"Nr. {f['number']} im Datenprofil" in by_label[f["label"]]["hint"], f["label"]
+
+
+def test_attributes_of_the_other_systems(client, ids):
+    found = {m["name"]: m for m in client.get("/api/sources/attributes").json()}
+    assert set(found) == {s["values"]["name"] for s in client.get("/api/systems").json()}
+    assert found["Microsoft Copilot Chat"]["objects"] == []          # die Lücke bleibt sichtbar
+    release = next(o for o in found["docsi-F14"]["objects"] if o["title"] == "releases")
+    assert "translations" in [a["label"] for a in release["attributes"]]      # erst später ergänzte Spalte
+    every = [a["id"] for m in found.values() for o in m["objects"] for a in o["attributes"]]
+    assert len(set(every)) == len(every) > 1900
+    act(client, "developer", ids[:1])
+    assert [m["system"] for m in client.get("/api/sources/attributes").json() if m["system"]] == ids[:1]
+    act(client, "guest")
+    assert client.get("/api/sources/attributes").status_code == 403

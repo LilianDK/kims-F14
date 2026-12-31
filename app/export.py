@@ -148,7 +148,7 @@ def _about(s: dict) -> list[str]:
 ABOUT = ["Nr.", "KI-Anwendung", "Version der Anwendung", "Anwendungsgruppe", "Abteilungen"]
 
 
-def sources(found: dict, systems: list[dict], user) -> bytes:
+def sources(found: dict, models: list[dict], systems: list[dict], user) -> bytes:
     """Datenkatalog: Einträge und die Datensätze der einzelnen Anwendungen"""
     wb, names = Workbook(), {s["id"]: f"{s['number']} {s['values']['name']}" for s in systems}
     fields, labels = [f for f in catalog.FIELDS if user.reads(f"source.{f['key']}")], _readable(user)[1]
@@ -158,8 +158,9 @@ def sources(found: dict, systems: list[dict], user) -> bytes:
     if labels:
         rows = [[d["number"], names.get(d["system"], ""), ROLES[d["role"]], *[d["values"][k] or OPEN for k in labels]] for d in found["datasets"]]
         _sheet(wb.create_sheet(), "Datensätze der Anwendungen", [["Nr.", "KI-Anwendung", "Art", *labels.values()], *rows], {2})
-    rows = [[o["title"], a["id"], a["label"], a["type"], a["meaning"], a["note"], "ja (Vorschlag)" if a["pii"] else ""] for o in found["objects"] for a in o["attributes"]]
-    _sheet(wb.create_sheet(), "Attribute von KIMS", [["Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "PII"], *rows], {5, 6})
+    rows = [[m["name"], o["title"], a["id"], a["label"], a["type"], a["meaning"] or OPEN, a["note"], "ja (Vorschlag)" if a["pii"] else ""] for m in models for o in m["objects"] for a in o["attributes"]]
+    rows += [[m["name"], OPEN, *[""] * 6] for m in models if not m["objects"]]
+    _sheet(wb.create_sheet(), "Alle Attribute", [["KI-Anwendung", "Objekt", "ID", "Attribut", "Art", "Bedeutung", "Angaben", "PII"], *rows], {6, 7})
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

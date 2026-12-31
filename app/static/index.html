@@ -286,20 +286,22 @@
   </div>
   <div class="panel">
     <div class="results-head">
-      <div class="count" role="status"><strong id="dk-count">0</strong> Einträge</div><span class="spacer"></span>
+      <div class="count" role="status"><strong id="dk-count">0</strong> <span id="dk-what">Einträge</span></div><span class="spacer"></span>
+      <div id="dk-view" class="switch" role="group" aria-label="Darstellung"><button class="ghost" type="button" data-view="entries">Einträge</button><button class="ghost" type="button" data-view="attributes">Alle Attribute</button></div>
       <a class="button" href="api/sources/export" data-can="action.export" download>Excel exportieren</a>
       <button id="dk-add" class="primary" type="button">+ Neuer Eintrag</button>
     </div>
     <div class="filters">
       <input id="dk-search" class="input" type="search" placeholder="In allen Feldern suchen …" aria-label="Datenkatalog durchsuchen">
       <select id="dk-app" class="input" aria-label="Nach KI-Anwendung filtern"></select>
-      <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Alles</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option><option value="ob">Nur Attribute von KIMS</option></select>
+      <select id="dk-origin" class="input" aria-label="Nach Ort der Pflege filtern"><option value="">Alles</option><option value="dk">Nur Katalog</option><option value="ds">Nur Datensätze der Anwendungen</option><option value="dm">Nur Datenmodelle</option></select>
       <span id="dk-filters"></span>
     </div>
     <div id="dk-msg" class="msg" role="status"></div>
+    <div id="dk-gaps" class="notice warn" hidden></div>
     <div id="dk-table" class="table-wrap" tabindex="0" role="region" aria-label="Datenkatalog"><table class="source-table"><thead id="dk-head"></thead><tbody id="dk-rows"></tbody></table></div>
     <p id="dk-empty" class="hint"></p>
-    <p class="hint">DK sind Einträge des Katalogs. DS sind Test-, Validierungs- und Trainingsdatensätze, sie werden bei der jeweiligen KI-Anwendung gepflegt. KIMS sind die Objekte dieser Anwendung mit ihren Attributen, sie kommen aus dem Datenmodell und ändern sich mit ihm.</p>
+    <p class="hint">DK sind Einträge des Katalogs. DS sind Test-, Validierungs- und Trainingsdatensätze, sie werden bei der jeweiligen KI-Anwendung gepflegt. Die Modelle stammen bei KIMS aus dem Datenmodell und sind immer aktuell, bei den anderen Anwendungen aus deren Quellcode zum genannten Stand. PII ist dort ein Vorschlag nach dem Namen und nicht geprüft.</p>
   </div>
 </div>
 

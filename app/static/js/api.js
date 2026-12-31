@@ -43,6 +43,7 @@ export const api = {
   updateDataset: (s, d, values) => request(`${system(s.id)}/datasets/${d.id}`, "PUT", { revision: d.revision, values }),
   removeDataset: (s, d) => request(`${system(s.id)}/datasets/${d.id}`, "DELETE"),
   sources: () => request("api/sources"),
+  sourceAttributes: () => request("api/sources/attributes"),
   saveSource: (s, values, systems) => request(s ? `api/sources/${encodeURIComponent(s.id)}` : "api/sources", s ? "PUT" : "POST", { values, systems, ...(s ? { revision: s.revision } : {}) }),
   removeSource: (s) => request(`api/sources/${encodeURIComponent(s.id)}`, "DELETE"),
   standards: () => request("api/standards"),

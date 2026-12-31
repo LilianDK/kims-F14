@@ -5,7 +5,7 @@ import { control, fitTextareas, plain, readFields } from "./fields.js";
 import { edits, empty, fieldOf, nameOf, reads, shown, state } from "./state.js";
 
 const ROLES = { test: "Testdaten", validation: "Validierungsdaten", training: "Trainingsdaten" };
-let data = { sources: [], datasets: [], objects: [] }, target = null;
+let data = { sources: [], datasets: [] }, models = [], view = "entries", target = null;     // models: Attribute je Anwendung aus dem Datenmodell
 
 const fields = () => state.schema.source_fields, field = (key) => fields().find((f) => f.key === key);
 const mayLink = () => edits("source.systems"), mayCreate = () => edits("source.name"), mayEdit = () => mayLink() || fields().some((f) => f.editable);
@@ -26,23 +26,29 @@ const columns = () => COLUMNS.filter((c) => field(c.key));
 const apps = (ids) => ids.map((id) => `<a href="#${esc(id)}">${esc(nameOf(id))}</a>`).join(", ");
 const open = '<span class="open">offen</span>';
 
-/** Objekte von KIMS selbst: Attribute aus dem Datenmodell */
-const own = () => state.systems.find((s) => s.values.name === "KIMS-F14");
-const hasNames = (o) => o.attributes.some((a) => a.pii);
 const proposed = '<span class="flagged"><span aria-hidden="true">⚑</span> Ja</span> <span class="sub">Vorschlag</span>';
+const filled = (list, values) => `${list.filter((f) => values[f.key]).length} von ${list.length} Angaben ausgefüllt`;
+const lines = (value) => (value ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+const count = (m) => m.objects.reduce((sum, o) => sum + o.attributes.length, 0);
 
-function objectRow(o, words) {
-  const hits = words ? o.attributes.filter((a) => `${a.id} ${a.label} ${a.meaning} ${a.note}`.toLowerCase().includes(words)).map((a) => a.label) : [];
-  const cells = { dk_usage: esc(field("dk_usage")?.options[0]?.label), dk_pii: hasNames(o) ? proposed : "" };
-  return `<tr><td class="mono nowrap">KIMS</td><th scope="row"><button type="button" class="link" data-object="${esc(o.id)}">${esc(o.title)}</button><span class="sub">${o.attributes.length} Attribute${hits.length ? `, Treffer: ${esc(hits.slice(0, 5).join(", "))}${hits.length > 5 ? " …" : ""}` : ""}</span></th>
-    ${columns().map((c) => `<td>${cells[c.key] || (c.key in cells ? "" : open)}</td>`).join("")}<td>${own() ? apps([own().id]) : "KIMS"}</td></tr>`;
+/** Alle Attribute als flache Liste: aus den Datenmodellen, dazu was in Einträgen und Datensätzen als Attribute eingetragen ist */
+const flat = () => [...models.flatMap((m) => m.objects.flatMap((o) => o.attributes.map((x) => ({ ...x, systems: m.system ? [m.system] : [], object: o.title })))),
+  ...data.sources.flatMap((s) => lines(s.values.dk_attributes).map((label) => ({ id: s.number, label, type: "", meaning: "", note: "im Datenkatalog eingetragen", pii: false, systems: s.systems, object: s.values.name }))),
+  ...data.datasets.flatMap((d) => lines(d.values["dataset_structure.fields"]).map((label) => ({ id: d.number, label, type: "", meaning: "", note: "im Datenprofil unter „Felder“ eingetragen", pii: false, systems: [d.system], object: d.values.dataset_name })))];
+
+function modelRow(m) {
+  const cells = { dk_usage: esc(field("dk_usage")?.options[0]?.label), dk_pii: m.objects.some((o) => o.attributes.some((x) => x.pii)) ? proposed : "" };
+  return `<tr><td>Modell</td><th scope="row">${m.objects.length ? `<button type="button" class="link" data-model="${esc(m.system)}">Datenmodell von ${esc(m.name)}</button><span class="sub">${m.objects.length} Objekte, ${count(m)} Attribute${m.stand ? `, Stand ${esc(m.stand)}` : ""}</span>`
+    : `Datenmodell von ${esc(m.name)}<span class="sub"><span class="open">Attribute offen</span>, es ist kein Datenmodell bekannt</span>`}</th>
+    ${columns().map((c) => `<td>${(m.objects.length && cells[c.key]) || (c.key in cells && m.objects.length ? "" : open)}</td>`).join("")}<td>${m.system ? apps([m.system]) : "KIMS"}</td></tr>`;
 }
 
-function openObject(o) {
-  $("ob-title").textContent = `${o.title}, ${o.attributes.length} Attribute`;
-  $("ob-body").innerHTML = `<p>${esc(o.text)}</p><p class="hint">Kommt aus dem Datenmodell von KIMS. Neue Felder legt ein Admin in der Verwaltung unter „Datenmodell“ an. PII ist ein Vorschlag und nicht geprüft, in freien Texten können auch Namen stehen.</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Attribute von ${esc(o.title)}"><table class="model-table"><thead><tr><th scope="col">ID</th><th scope="col">Attribut</th><th scope="col">Art</th><th scope="col">Bedeutung und Angaben</th><th scope="col">PII</th></tr></thead><tbody>
-    ${o.attributes.map((a) => `<tr><td class="mono nowrap">${esc(a.id)}</td><th scope="row">${esc(a.label)}</th><td>${esc(a.type)}</td><td>${a.meaning ? `${esc(a.meaning)}<br>` : ""}<span class="sub">${esc(a.note)}</span></td><td>${a.pii ? proposed : ""}</td></tr>`).join("")}</tbody></table></div>`;
+/** Datenprofil eines Datensatzes vollständig, auch was noch offen ist */
+function openSet(d) {
+  const list = state.schema.dataset_fields;
+  $("ob-title").textContent = `${d.number} ${d.values.dataset_name}`;
+  $("ob-body").innerHTML = `<p class="hint">${ROLES[d.role]} von ${apps([d.system])}, ${filled(list, d.values)}. Ändern geht bei der KI-Anwendung im Abschnitt „Datensätze“.</p>
+    <dl class="profile">${list.map((f) => `<div><dt>${f.number ? `${f.number} ` : ""}${esc(f.label)}</dt><dd class="${d.values[f.key] ? "" : "open"}">${esc(d.values[f.key]) || "offen"}</dd></div>`).join("")}</dl>`;
   $("ob-dialog").showModal();
 }
 
@@ -50,33 +56,53 @@ function rows() {
   const words = $("dk-search").value.trim().toLowerCase(), app = $("dk-app").value, origin = $("dk-origin").value;
   const wanted = [...$("dk-filters").querySelectorAll("select")].filter((x) => x.value).map((x) => [x.dataset.field, x.value]);
   const inText = (parts) => !words || parts.join(" ").toLowerCase().includes(words);
-  const sources = ["ds", "ob"].includes(origin) ? [] : data.sources.filter((s) => (!app || s.systems.includes(app)) && wanted.every(([k, v]) => (s.values[k] || "(offen)").split(",").includes(v))
+  const sources = ["ds", "dm"].includes(origin) ? [] : data.sources.filter((s) => (!app || s.systems.includes(app)) && wanted.every(([k, v]) => (s.values[k] || "(offen)").split(",").includes(v))
     && inText([s.number, ...fields().map((f) => shown(f, s.values[f.key])), ...s.systems.map(nameOf)]));
   // Datensätze der Anwendungen kennen von den Filtern nur die Verwendung
   const usage = (d) => field("dk_usage")?.options.find((o) => o.label === ROLES[d.role])?.id;
-  const sets = ["dk", "ob"].includes(origin) ? [] : data.datasets.filter((d) => (!app || d.system === app) && wanted.every(([k, v]) => k === "dk_usage" && usage(d) === v) && inText([d.number, nameOf(d.system), ROLES[d.role], ...Object.values(d.values)]));
-  const live = field("dk_usage")?.options[0]?.id, self = own();
-  const objects = ["dk", "ds"].includes(origin) || (app && app !== self?.id) ? [] : data.objects.filter((o) => wanted.every(([k, v]) => (k === "dk_usage" && v === live) || (k === "dk_pii" && v === (hasNames(o) ? "ja" : "(offen)")))
-    && inText([o.title, o.text, ...o.attributes.map((a) => `${a.id} ${a.label} ${a.meaning} ${a.note}`)]));
-  return { sources, sets, objects, words };
+  const sets = ["dk", "dm"].includes(origin) ? [] : data.datasets.filter((d) => (!app || d.system === app) && wanted.every(([k, v]) => k === "dk_usage" && usage(d) === v) && inText([d.number, nameOf(d.system), ROLES[d.role], ...Object.values(d.values)]));
+  const live = field("dk_usage")?.options[0]?.id, personal = (m) => m.objects.some((o) => o.attributes.some((x) => x.pii));
+  const known = ["dk", "ds"].includes(origin) ? [] : models.filter((m) => (!app || m.system === app) && wanted.every(([k, v]) => (k === "dk_usage" && v === live) || (k === "dk_pii" && v === (personal(m) ? "ja" : "(offen)"))) && inText(["Datenmodell von", m.name]));
+  return { sources, sets, known };
+}
+
+function drawEntries() {
+  const { sources, sets, known } = rows(), total = data.sources.length + data.datasets.length + models.length;
+  $("dk-head").innerHTML = `<tr><th scope="col">Nr.</th><th scope="col">Name</th>${columns().map((c) => `<th scope="col">${c.label}</th>`).join("")}<th scope="col">KI-Anwendungen</th></tr>`;
+  $("dk-rows").innerHTML = sources.map((s) => `<tr><td class="mono nowrap">${esc(s.number)}</td><th scope="row"><button type="button" class="link" data-source="${esc(s.id)}">${esc(s.values.name)}</button>${text(s, "dk_description") ? `<span class="sub clip">${esc(text(s, "dk_description"))}</span>` : ""}<span class="sub">${filled(fields(), s.values)}</span></th>
+    ${columns().map((c) => `<td>${c.cell?.(s) || esc(text(s, c.key)) || open}</td>`).join("")}<td>${apps(s.systems) || (reads("source.systems") ? '<span class="open">keine</span>' : "")}</td></tr>`).join("")
+    + sets.map((d) => `<tr><td class="mono nowrap">${esc(d.number)}</td><th scope="row"><button type="button" class="link" data-set="${esc(d.id)}">${esc(d.values.dataset_name)}</button><span class="sub clip">Datensatz der Anwendung${d.values["dataset_description.summary"] ? `. ${esc(d.values["dataset_description.summary"])}` : ""}</span><span class="sub">${filled(state.schema.dataset_fields, d.values)}</span></th>
+    ${columns().map((c) => `<td>${c.dataset ? `<span class="clip">${c.dataset(d)}</span>` || open : ""}</td>`).join("")}<td>${apps([d.system])}</td></tr>`).join("")
+    + known.map(modelRow).join("");
+  return [sources.length + sets.length + known.length, total, "Einträge"];
+}
+
+function drawAttributes() {
+  const words = $("dk-search").value.trim().toLowerCase(), app = $("dk-app").value, all = flat();
+  const found = all.filter((x) => (!app || x.systems.includes(app)) && (!words || [x.id, x.label, x.object, x.type, x.meaning, x.note, ...x.systems.map(nameOf)].join(" ").toLowerCase().includes(words)));
+  const gaps = models.filter((m) => !m.objects.length && (!app || m.system === app) && !all.some((x) => x.systems.includes(m.system)));
+  $("dk-gaps").textContent = gaps.length ? `Noch ohne Attribute: ${gaps.map((m) => m.name).join(", ")}. Mit einem Eintrag im Datenkatalog lassen sie sich ergänzen.` : "";
+  $("dk-head").innerHTML = ["Attribut", "Objekt", "Art", "Bedeutung", "PII", "KI-Anwendungen"].map((h) => `<th scope="col">${h}</th>`).join("");
+  $("dk-rows").innerHTML = found.map((x) => `<tr><th scope="row">${esc(x.label)}<span class="sub mono">${esc(x.id)}</span></th><td>${esc(x.object)}</td><td>${esc(x.type) || open}</td>
+    <td>${esc(x.meaning) || (x.note ? "" : open)}${x.note ? `<span class="sub">${esc(x.note)}</span>` : ""}</td><td>${x.pii ? proposed : ""}</td><td>${apps(x.systems) || "KIMS"}</td></tr>`).join("");
+  return [found.length, all.length, "Attribute"];
 }
 
 function render() {
-  const { sources, sets, objects, words } = rows(), total = data.sources.length + data.datasets.length + data.objects.length, count = sources.length + sets.length + objects.length;
-  $("dk-count").textContent = count === total ? total : `${count} von ${total}`;
-  $("dk-head").innerHTML = `<tr><th scope="col">Nr.</th><th scope="col">Name</th>${columns().map((c) => `<th scope="col">${c.label}</th>`).join("")}<th scope="col">KI-Anwendungen</th></tr>`;
-  $("dk-rows").innerHTML = sources.map((s) => `<tr><td class="mono nowrap">${esc(s.number)}</td><th scope="row"><button type="button" class="link" data-source="${esc(s.id)}">${esc(s.values.name)}</button>${text(s, "dk_description") ? `<span class="sub clip">${esc(text(s, "dk_description"))}</span>` : ""}</th>
-    ${columns().map((c) => `<td>${c.cell?.(s) || esc(text(s, c.key)) || open}</td>`).join("")}<td>${apps(s.systems) || (reads("source.systems") ? '<span class="open">keine</span>' : "")}</td></tr>`).join("")
-    + sets.map((d) => `<tr><td class="mono nowrap">${esc(d.number)}</td><th scope="row">${esc(d.values.dataset_name)}<span class="sub clip">Datensatz der Anwendung${d.values["dataset_description.summary"] ? `. ${esc(d.values["dataset_description.summary"])}` : ""}</span></th>
-    ${columns().map((c) => `<td>${c.dataset ? `<span class="clip">${c.dataset(d)}</span>` || open : ""}</td>`).join("")}<td>${apps([d.system])}</td></tr>`).join("")
-    + objects.map((o) => objectRow(o, words)).join("");
-  $("dk-table").hidden = !count;
-  $("dk-empty").hidden = !!count;
-  $("dk-empty").textContent = total ? "Kein Eintrag passt zu Suche und Filter." : `Noch keine Daten erfasst.${mayCreate() ? " Mit „+ Neuer Eintrag“ geht es los." : ""}`;
+  const attributes = view === "attributes", [found, total, what] = attributes ? drawAttributes() : drawEntries();
+  $("dk-view").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+  $("dk-origin").hidden = $("dk-filters").hidden = attributes;
+  $("dk-gaps").hidden = !attributes || !$("dk-gaps").textContent;
+  $("dk-count").textContent = found === total ? total : `${found} von ${total}`;
+  $("dk-what").textContent = what;
+  $("dk-table").classList.toggle("attributes", attributes);
+  $("dk-table").hidden = !found;
+  $("dk-empty").hidden = !!found;
+  $("dk-empty").textContent = total ? `${attributes ? "Kein Attribut" : "Kein Eintrag"} passt zu Suche und Filter.` : `Noch keine Daten erfasst.${mayCreate() ? " Mit „+ Neuer Eintrag“ geht es los." : ""}`;
 }
 
 export async function openSources() {
-  await loadSources();
+  [models] = await Promise.all([api.sourceAttributes(), loadSources()]);
   $("dk-filters").innerHTML = fields().filter((f) => f.filter && f.options?.length).map((f) => `<select class="input" data-field="${esc(f.key)}" aria-label="Nach ${esc(f.label)} filtern"><option value="">${esc(f.label)}: alle</option>
     ${f.options.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}<option value="(offen)">offen</option></select>`).join("");
   $("dk-app").innerHTML = `<option value="">Alle KI-Anwendungen</option>${state.systems.map((s) => `<option value="${esc(s.id)}">${esc(s.values.name)}</option>`).join("")}`;
@@ -145,7 +171,16 @@ export function renderUsed(system) {
 export function initSources() {
   for (const id of ["dk-search", "dk-app", "dk-origin", "dk-filters"]) $(id).addEventListener("input", render);
   $("dk-add").addEventListener("click", () => openEntry(null));
-  $("dk-rows").addEventListener("click", (e) => { const object = e.target.closest("[data-object]")?.dataset.object; if (object) openObject(data.objects.find((o) => o.id === object)); });
+  $("dk-view").addEventListener("click", (e) => { const wanted = e.target.closest("[data-view]")?.dataset.view; if (wanted) { view = wanted; render(); } });
+  $("dk-rows").addEventListener("click", (e) => {
+    const { model, set } = e.target.closest("button")?.dataset ?? {};
+    if (set) openSet(data.datasets.find((d) => d.id === set));
+    if (model === undefined) return;
+    view = "attributes"; $("dk-app").value = model; $("dk-search").value = "";
+    render();
+    $("dk-search").focus();
+  });
+  $("ob-body").addEventListener("click", (e) => { if (e.target.closest("a[href^='#']")) $("ob-dialog").close(); });
   $("ob-dialog").querySelector("[data-close]").addEventListener("click", () => $("ob-dialog").close());
   $("dk-rows").addEventListener("click", (e) => { const id = e.target.closest("[data-source]")?.dataset.source; if (id) openEntry(data.sources.find((s) => s.id === id)); });
   $("dk-dialog").querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => $("dk-dialog").close()));

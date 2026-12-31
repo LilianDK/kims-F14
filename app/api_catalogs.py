@@ -13,6 +13,7 @@ import schema
 import sources
 import standardfeed
 import standards
+import structure
 import vulnfeeds
 from access import Access
 from models import ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
@@ -26,7 +27,7 @@ def _sources(user: Access) -> dict:
     user.need_read("source.name")
     keys = user.dataset_fields()
     datasets_ = [{"system": s["id"], **d} for s in inventory.list_all() if user.covers(s["id"]) for d in access.view(user, inventory.get(s["id"]))["datasets"]] if "dataset_name" in keys else []
-    return {"sources": access.source_list(user, catalogs.all_sources()), "datasets": datasets_, "objects": _objects(user)}
+    return {"sources": access.source_list(user, catalogs.all_sources()), "datasets": datasets_}
 
 
 def _objects(user: Access) -> list[dict]:
@@ -34,6 +35,14 @@ def _objects(user: Access) -> list[dict]:
     hidden = {name: {f["label"] for f in found if not user.reads(f"{right}.{f['key']}")}
               for name, right, found in [("system", "field", schema.FIELDS), ("dataset", "dataset", datasets.FIELDS), ("source", "source", sources.FIELDS)]}
     return model.catalogue([f for f in schema.FIELDS if "id" in f], hidden)
+
+
+def _attributes(user: Access) -> list[dict]:
+    """Datenmodell je sichtbarer Anwendung. Ohne bekanntes Datenmodell bleibt die Liste leer, damit die Lücke zu sehen ist."""
+    user.need_read("source.name")
+    names = {s["id"]: s["values"]["name"] for s in inventory.list_all() if user.covers(s["id"])}
+    found = [{"system": i, "name": name, **({"stand": "", "objects": _objects(user)} if name == structure.OWN else structure.of(name) or {"stand": "", "objects": []})} for i, name in names.items()]
+    return found if structure.OWN in names.values() else [{"system": "", "name": "KIMS", "stand": "", "objects": _objects(user)}, *found]
 
 
 def _linked(user: Access, sent: list[str] | None, source_id: str = "") -> list[str] | None:
@@ -58,6 +67,11 @@ def _enter_source(user: Access, source_id: str) -> None:
 @api.get("/api/sources")
 def list_sources(user: LoggedIn):
     return _sources(user)
+
+
+@api.get("/api/sources/attributes")
+def list_attributes(user: LoggedIn):
+    return _attributes(user)
 
 
 @api.post("/api/sources", status_code=201)
@@ -93,7 +107,7 @@ def export_sources(user: LoggedIn):
     user.need(access.EXPORT)
     found = _sources(user)
     systems = visible(user)
-    return excel(export.sources(found, systems, user), "datenkatalog")
+    return excel(export.sources(found, _attributes(user), systems, user), "datenkatalog")
 
 
 # ---------- Vorgaben ----------

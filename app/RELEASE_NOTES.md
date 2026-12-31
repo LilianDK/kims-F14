@@ -3,6 +3,13 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.15.0
+
+- Datenkatalog vollständig: Jeder Eintrag hat jetzt alle 18 Attribute des Datenprofils. Die Übersicht zeigt, wie viele Angaben ausgefüllt sind
+- Neue Ansicht „Alle Attribute“: eine Zeile je Attribut, über KIMS, alle KI-Anwendungen, Einträge und Datensätze hinweg. Suche und Excel-Export enthalten sie auch
+- Die Attribute der vorbelegten Anwendungen kommen aus deren Quellcode. Fehlt eine Erklärung oder ein ganzes Datenmodell, steht dort „offen“
+- Datensätze der Anwendungen lassen sich im Katalog mit ihrem ganzen Datenprofil öffnen
+
 ## 0.14.1
 
 - Paketliste von bloodhound auf dem Stand der Version 0.2.2, ohne bekannte Lücken, für die es eine Korrektur gibt

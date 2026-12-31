@@ -171,5 +171,18 @@
   "measure.Vorgaben": 170,
   "measure.Von": 171,
   "measure.Am": 172,
-  "source.dk_attributes": 173
+  "source.dk_attributes": 173,
+  "source.dk_languages": 174,
+  "source.dk_instances": 175,
+  "source.dk_splits": 176,
+  "source.dk_modality": 177,
+  "source.dk_decision": 178,
+  "source.dk_annotation": 179,
+  "source.dk_crawling": 180,
+  "source.dk_synthetic": 181,
+  "source.dk_gpai": 182,
+  "source.dk_pii_handling": 183,
+  "source.dk_social_impact": 184,
+  "source.dk_bias": 185,
+  "source.dk_limitations": 186
 }
