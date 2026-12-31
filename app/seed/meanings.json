@@ -127,5 +127,13 @@
  "material.Größe": "Größe der Datei.",
  "material.Adresse": "Internetadresse, auf die der Link führt.",
  "material.Von": "Wer das Material zuletzt geändert hat.",
- "material.Am": "Wann es zuletzt geändert wurde."
+ "material.Am": "Wann es zuletzt geändert wurde.",
+ "system.status": "Wie weit die Freigabe der Anwendung ist.",
+ "system.security_class": "Wie vertraulich die Informationen sind, die die Anwendung verarbeitet.",
+ "system.hosting": "Wo die Anwendung betrieben wird.",
+ "source.dk_usage": "Wofür die Daten genutzt werden: Betrieb, Test, Validierung oder Training.",
+ "source.dk_version": "Fassung oder Datum des Datenbestands.",
+ "source.dk_department": "Abteilung, die für die Daten zuständig ist.",
+ "source.dk_owner": "Person, die für die Daten zuständig ist.",
+ "source.dk_security": "Wie vertraulich die Daten sind."
 }

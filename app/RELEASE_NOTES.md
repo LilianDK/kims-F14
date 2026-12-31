@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.16.1
+
+- Datenkatalog: Die Attribute von KIMS und den neun vorbelegten Anwendungen haben jetzt eine kurze Bedeutung
+- Die Einordnung als fachlich oder technisch ist genauer, sie wurde je Anwendung durchgesehen. Von Hand geänderte Einordnungen bleiben
+
 ## 0.16.0
 
 - Neuer Reiter „Marketing Material“: eine Folie mit Situation, Complication und Solution, die sich aus dem Factsheet füllt. Download als ODP (offenes Format, zum Beispiel für LibreOffice Impress) und als PDF

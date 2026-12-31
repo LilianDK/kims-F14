@@ -166,7 +166,7 @@ def test_catalogue_shows_lineage_and_kind(client):
     assert goal["kind"] == "fachlich" and "Factsheet" in goal["filled"] and "Folie: Solution" in goal["used"]
     assert (find("F-001")["kind"], find("docsi-F14.accounts.id")["kind"], find("docsi-F14.accounts.id")["filled"]) == ("technisch", "technisch", "")
     own = [a for m in client.get("/api/sources/attributes").json() if m["name"] == "KIMS-F14" for o in m["objects"] for a in o["attributes"]]
-    assert all(a["filled"] and a["kind"] for a in own)
+    assert all(a["filled"] and a["kind"] and a["meaning"] for a in own)
     r = client.put("/api/sources/attributes/kind", json={"id": "docsi-F14.accounts.id", "kind": "fachlich"}).json()
     assert r["kind"] == "fachlich" and r["chosen"]
     assert not client.put("/api/sources/attributes/kind", json={"id": "docsi-F14.accounts.id", "kind": ""}).json()["chosen"]
