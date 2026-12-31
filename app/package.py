@@ -14,16 +14,20 @@ from pathlib import Path
 
 import yaml
 
+import access
 import criteria
 import datasets
+import materials
 import measures
 import ontology
 import risks
 import schema
+import slide
 import sources
 import standards
 import store
 import trail
+import vulns
 
 FORMAT, FORMAT_VERSION, ODCS_VERSION = "kims-export", 1, "v3.1.0"
 VERSION = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip()
@@ -51,7 +55,14 @@ KEYS = {
     "slide": {"Teil": "part", "Text": "text", "Herkunft": "origin", "Modell": "model", **_WHO}, "material": {"Art": "kind", "Titel": "title", "Beschreibung": "alt", "Datei": "file", "Größe": "size", "Adresse": "url", **_WHO},
     "component": {"Art": "kind", "Name": "name", "Version": "version", "Lizenz": "license"}, "vulnerability": {"Kennung": "cve", "Schwere": "severity", "CVSS": "cvss", "Wird ausgenutzt": "exploited", "Betroffen ab": "since", "Behoben ab": "fixed", "Beschreibung": "summary", "Quelle": "source"},
     "risk": {"ID": "id", "Gruppe": "group", "Kategorie": "category", "Titel": "title", "Beschreibung": "text", "Quelle": "source", "Stillgelegt": "retired"}}
-_OPTIONS = {("measure", "Stand"): measures.STATES, ("check", "Trifft zu"): risks.STATES, ("requirement_check", "Stand"): standards.STATES, ("dataset", "Art"): datasets.ROLES, ("criterion", "Ergebnis"): dict(schema.YES_NO)}
+
+
+def _fixed() -> dict:
+    """Auswahlwerte außerhalb des Datenmodells. Als Funktion, weil access erst nach diesem Modul fertig geladen ist."""
+    return {("measure", "Stand"): measures.STATES, ("check", "Trifft zu"): risks.STATES, ("requirement_check", "Stand"): standards.STATES, ("dataset", "Art"): datasets.ROLES, ("criterion", "Ergebnis"): dict(criteria.STATES),
+            ("criterion", "Herkunft"): {"ki": slide.WORDS["ki"], "mensch": slide.WORDS["mensch"]}, ("slide", "Herkunft"): slide.WORDS, ("material", "Art"): materials.KINDS, ("role", "Geltungsbereich"): access.SCOPES,
+            ("vulnerability", "Schwere"): vulns.SEVERITIES, ("requirement", "Sicherheitsniveau"): {True: "erhöht", False: "normal"},
+            ("trail", "Quelle"): {s: s for s in trail.SOURCES}, ("trail", "Aktion"): {o: o for o in ("angelegt", "geändert", "gelöscht")}}
 
 
 # ---------- YAML ----------
@@ -80,7 +91,7 @@ def _options(object_id: str, a: dict) -> list[dict]:
     found = {"system": schema.ALL_FIELDS, "source": sources.FIELDS}.get(object_id, [])
     if f := next((f for f in found if f["label"] == a["label"] and f["options"]), None):
         return [{"value": o["id"], "label": o["label"], "retired": bool(o.get("retired"))} for o in f["options"]]
-    return [{"value": k, "label": label, "retired": False} for k, label in _OPTIONS.get((object_id, a["label"]), {}).items()]
+    return [{"value": k, "label": label, "retired": False} for k, label in _fixed().get((object_id, a["label"]), {}).items()]
 
 
 def _attribute(own: bool, object_id: str, a: dict) -> dict:
@@ -152,7 +163,8 @@ def _records(db, table: str, scope: set[str] | None) -> list[dict]:
         records = [r for r in records if (r.get("id") if table == "systems" else r.get("system_id")) in scope]
     if table in SPLIT:
         fixed = ("system_id", "revision", "user", "at")
-        return [{**{k: r[k] for k in fixed if k in r}, SPLIT[table]: key, **(value if isinstance(value, dict) else {"value": value})} for r in records for key, value in r.items() if key not in fixed]
+        blank = dict.fromkeys(risks.RATING, "") | {"causes": []} if table == "risk_checks" else {}         # leere Felder stehen auch im Export
+        return [{**{k: r[k] for k in fixed if k in r}, SPLIT[table]: key, **blank, **(value if isinstance(value, dict) else {"value": value})} for r in records for key, value in r.items() if key not in fixed]
     return records
 
 

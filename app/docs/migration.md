@@ -186,7 +186,7 @@ For each row, enter target object and target field, then choose a rule and a sta
 
 The states are offen (open), in Klärung (in clarification), zugeordnet (mapped), geprüft (verified) and entfällt (not applicable). The first sheet counts them. A target field turns red if a row is marked as mapped or verified but has no target.
 
-The template contains the fields delivered with KIMS 0.16.2. Compare it with your own export: add fields with IDs from `F-500`, and your own choices such as departments, in the empty rows at the end of each sheet.
+The template contains the fields delivered with KIMS 0.19.0. Compare it with your own export: add fields with IDs from `F-500`, and your own choices such as departments, in the empty rows at the end of each sheet.
 
 ## 5. Worked example
 

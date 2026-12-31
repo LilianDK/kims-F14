@@ -186,7 +186,7 @@ Trag je Zeile Zielobjekt und Zielfeld ein und wähle dann Regel und Status:
 
 Der Status ist offen, in Klärung, zugeordnet, geprüft oder entfällt. Das erste Blatt zählt mit. Ein Zielfeld wird rot, wenn die Zeile als zugeordnet oder geprüft gilt, aber kein Ziel hat.
 
-Die Vorlage enthält die Felder, die mit KIMS 0.16.2 ausgeliefert werden. Vergleiche sie mit Deinem eigenen Export: Felder mit IDs ab `F-500` und eigene Auswahlwerte, zum Beispiel Abteilungen, trägst Du in die leeren Zeilen am Ende jedes Blatts ein.
+Die Vorlage enthält die Felder, die mit KIMS 0.19.0 ausgeliefert werden. Vergleiche sie mit Deinem eigenen Export: Felder mit IDs ab `F-500` und eigene Auswahlwerte, zum Beispiel Abteilungen, trägst Du in die leeren Zeilen am Ende jedes Blatts ein.
 
 ## 5. Durchgerechnetes Beispiel
 

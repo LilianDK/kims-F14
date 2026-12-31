@@ -45,9 +45,13 @@ def test_catalogue_names_the_fields_of_the_records(client, ids):
     upload(client, ids[0])
     client.post(f"/api/systems/{ids[0]}/datasets", json={"role": "test", "values": {"dataset_name": "Prüffälle"}})
     client.post(f"/api/systems/{ids[0]}/measures", json={"title": "Prüfen"})
-    client.put(f"/api/systems/{ids[0]}/risks", json={"revision": 0, "checks": {"MR-01": {"state": "ja", "note": "x", "likelihood": 3, "impact": 4}}})
+    client.put(f"/api/systems/{ids[0]}/risks", json={"revision": 0, "checks": {"MR-01": {"state": "ja", "note": "x"}}})
     z, _, records = pack(client)
     objects = next(a for a in yaml.safe_load(z.read("catalog.yaml"))["applications"] if a["name"] == "KIMS-F14")["objects"]
+    for o in objects:
+        for a in (a for a in o["attributes"] if a["options"] and f"data/{o['id']}.yaml" in z.namelist()):
+            found = {str(v) for r in records(o["id"]) for v in (r[a["key"]] if isinstance(r[a["key"]], list) else [r[a["key"]]]) if v != "" and not isinstance(v, dict)}
+            assert found <= {str(x["value"]) for x in a["options"]}, (o["id"], a["key"], found)
     checked = 0
     for o in objects:
         if f"data/{o['id']}.yaml" not in z.namelist() or not records(o["id"]):
