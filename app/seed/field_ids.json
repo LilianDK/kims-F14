@@ -223,5 +223,15 @@
   "trail.Version": 227,
   "trail.Aktion": 228,
   "trail.Stand": 229,
-  "trail.Prüfsumme": 230
+  "trail.Prüfsumme": 230,
+  "translation.Stelle": 231,
+  "translation.Quelle": 232,
+  "translation.Deutsch": 233,
+  "translation.Englisch": 234,
+  "translation.Stand": 235,
+  "translation.Prüfsumme": 236,
+  "translation.Modell": 237,
+  "translation.Fassung der Anweisung": 238,
+  "translation.Von": 239,
+  "translation.Am": 240
 }

@@ -317,6 +317,9 @@ fieldset.field legend + * { clear: both; }
 .flag-ai { background: var(--ai); } .flag-human { background: var(--human); }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
 .plain summary, .folded summary { cursor: pointer; }
+.twolang { margin-top: var(--space-1); font-size: var(--text-sm); }
+.twolang summary { color: var(--muted); }
+.twolang .read { font-size: var(--text-sm); }
 .plain pre, .folded pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-md); }
 
 .risk-catalog { width: 100%; }

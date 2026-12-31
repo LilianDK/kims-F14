@@ -11,6 +11,7 @@ import materials
 import schema
 import slide
 import slidefile
+import texts
 from access import Access
 from lang import tr
 from models import MaterialUpdate, NewLink, Revision, SlideUpdate, Suggest
@@ -120,7 +121,7 @@ def export_slide(system_id: str, kind: str, user: Reader):
     """Marketing Material ist zum Weitergeben da: Wer den Reiter sieht, darf es herunterladen, auch ohne das Exportrecht."""
     if kind not in EXPORTS:
         raise HTTPException(404, "Diese Art von Datei gibt es nicht.")
-    system = access.view(user, inventory.get(system_id))
+    system = texts.show(access.view(user, inventory.get(system_id)))
     make, type_ = EXPORTS[kind]
     name = system["values"]["name"]
     return download(make(name, _foot(system), system["marketing"]["slide"]["parts"]), type_, f"{system['number']}_{_plain(name)}_{tr('Folie', 'slide')}.{kind}")

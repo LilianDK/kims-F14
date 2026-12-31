@@ -34,6 +34,7 @@ import standards
 import store
 import trail
 import textsearch
+import texts
 import vcio
 import vulns
 
@@ -66,7 +67,7 @@ def init() -> None:
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
             CREATE INDEX IF NOT EXISTS audit_system ON audit (system_id);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + texts.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE + trail.SETTINGS + package.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)

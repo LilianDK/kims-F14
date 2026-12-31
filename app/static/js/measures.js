@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { initPickers, picked, pickerHtml, setOptions } from "./picker.js";
 import { requirementOptions } from "./standards.js";
 import { edits, reads, state } from "./state.js";
+import { aboutHtml } from "./twolang.js";
 import { tr, word } from "./lang.js";
 
 let system = null, current = null, accept = () => {};
@@ -30,6 +31,7 @@ export function openMeasure(id, riskIds = []) {
   const m = current ?? { title: "", description: "", responsible: "", due: "", state: "offen", risks: riskIds, requirements: [] }, may = edits("area.risks"), form = $("me-form");
   $("me-title").textContent = current ? tr(`Maßnahme ${m.number}`, `Measure ${m.number}`) : tr("Neue Maßnahme", "New measure");
   for (const key of ["title", "description", "responsible", "due"]) form.elements[key].value = m[key];
+  $("me-about").innerHTML = aboutHtml(m.title, may) + aboutHtml(m.description, may);
   form.elements.state.innerHTML = Object.entries(state.schema.measure_states).map(([k, label]) => option(k, label, m.state)).join("");
   const titles = new Map(state.schema.risks.catalog.flatMap((c) => c.risks).map((r) => [r.id, r.title]));
   const offered = [...new Set([...system.risks.applies, ...m.risks])];

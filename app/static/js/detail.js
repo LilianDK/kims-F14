@@ -17,6 +17,7 @@ import { discardMarketing, initMarketing, marketingDirty, renderMarketing } from
 import { initShots, renderShots } from "./shots.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
 import { bought, classified, edits, reads, resultLabel, resultOf, state } from "./state.js";
+import { aboutHtml } from "./twolang.js";
 import { tr, word } from "./lang.js";
 
 let current = null, chapter = "A1", editing = "", onChange = () => {};
@@ -84,6 +85,7 @@ function renderChapter() {
   $("chapter-title").textContent = `${c.id} ${c.title}`;
   $("chapter-text").value = doc?.text ?? "";
   $("chapter-state").textContent = doc ? `Version ${doc.version}, ${doc.user}, ${moment(doc.at)}` : tr("Noch nichts eingetragen.", "Nothing entered yet.");
+  $("chapter-about").innerHTML = aboutHtml(doc?.text, c.editable);
   $("chapter-versions").hidden = !doc || doc.version < 2;
   $("chapter-old").innerHTML = "";
   $("chapter-msg").textContent = "";

@@ -9,6 +9,7 @@ import assist
 import chatprompts
 import settings
 import criteria
+import lang
 import slide
 
 MAX_PROMPT = 20_000
@@ -58,7 +59,7 @@ def save(db, key: str, version: int, text: str, user: str, at: str) -> None:
 
 
 def assemble(common: str, own: str, fixed: str) -> str:
-    return f"{common}\n\n{own}\n\n{fixed}"
+    return f"{common}\n\n{own}\n\n{fixed}" + lang.tr("", "\n\nSchreibe alle freien Texte auf Englisch. Schlüssel und vorgegebene Werte bleiben genau so, wie sie oben stehen.")
 
 
 def view(db) -> dict:

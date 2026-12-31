@@ -24,7 +24,8 @@ Aufbau:
   vcio.py       Bewertung nach VDE SPEC 90012, Grundlage des Management-Reports
   criteria.py   Prüfung der Merkmale nach Art. 3 Nr. 1 KI-Verordnung
   assist.py     KI-Hilfe beim Ausfüllen: Texte, Risikostufe, Fehlanwendungen
-  lang.py       Texte auf Deutsch und Englisch
+  lang.py       Feste Texte auf Deutsch und Englisch
+  texts.py      Eingaben in beiden Sprachen: Übersetzung mit Herkunft, bilingual.py die Regeln dafür, in allen Anwendungen gleich
   llm.py        Aufruf des On-Prem-LLM
   prompts.py    Prompt dafür, von Admins änderbar
   risks.py      Risikokatalog mit den Gruppen Macro, MITRE und Additional Risks
@@ -79,6 +80,7 @@ import slide
 import sources
 import standardfeed
 import store
+import texts
 import trail
 import vcio
 import vulnfeeds
@@ -97,21 +99,26 @@ async def lifespan(_app: FastAPI):
         access.refresh()
         access.init()
         marketing.seed()
+        texts.adopt()
         trail.start(store.reading, trail.UPDATE)       # was beim Einrichten an store.writing() vorbeiging
+    if config.TRANSLATE:
+        texts.worker.start()
     if config.VULN_UPDATE:
         vulnfeeds.loop.start()
     if config.STANDARDS_UPDATE:
         standardfeed.loop.start()
     yield
+    texts.worker.stop()
     await portal.close()
     standardfeed.loop.stop()
     vulnfeeds.loop.stop()
 
 
 # Ohne /docs und /openapi.json: Die Schnittstellen sind nur für die eigene Oberfläche gedacht
-app = FastAPI(title="KIMS-F14", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="KIMS-F14", version=VERSION, lifespan=lifespan, default_response_class=texts.Reply, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+app.add_middleware(texts.Incoming)
 app.add_middleware(GZipMiddleware, minimum_size=2000)   # die Paketliste hat mehrere Tausend Einträge
 
 

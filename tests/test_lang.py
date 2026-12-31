@@ -99,10 +99,13 @@ def test_word(client):
 
 
 def test_api_stays_german(client):
-    """Übersetzt wird erst beim Anzeigen, sonst könnte ein englischer Text einen gespeicherten überschreiben"""
-    assert client.get("/api/schema", headers=EN).json()["fields"] == client.get("/api/schema").json()["fields"]
+    """Feste Texte übersetzt erst die Oberfläche, sonst könnte ein englischer Text einen gespeicherten überschreiben"""
+    english, german = ([{k: v for k, v in f.items() if k != "hint"} for f in client.get("/api/schema", headers=h).json()["fields"]] for h in (EN, {}))       # Erklärungen eigener Felder schreiben Menschen
+    assert english == german
     system = client.get("/api/systems").json()[0]
-    assert client.get(f"/api/systems/{system['id']}", headers=EN).json()["values"] == client.get(f"/api/systems/{system['id']}").json()["values"]
+    fixed = [f["key"] for f in german if f["options"] or f["type"] in ("date", "number", "flag")]
+    english, german = (client.get(f"/api/systems/{system['id']}", headers=h).json()["values"] for h in (EN, {}))
+    assert [english[k] for k in fixed] == [german[k] for k in fixed] and english["goal"] != german["goal"]
 
 
 def test_files_follow_the_language(client):

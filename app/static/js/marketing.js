@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { fitTextareas } from "./fields.js";
 import { renderShots } from "./shots.js";
 import { edits, state } from "./state.js";
+import { aboutHtml } from "./twolang.js";
 import { tr, word } from "./lang.js";
 
 let current = null, editing = "", changed = false, draft = null, busy = "", done = () => {};
@@ -37,7 +38,7 @@ function lineageHtml(p) {
   const from = used.length ? fieldList(used) : p.origin === "mensch" ? tr("von Hand geschrieben", "written by hand") : tr("Dafür gibt es im Factsheet kein eigenes Feld.", "There is no separate field for this in the factsheet.");
   const buttons = !may() || editing ? "" : `<div class="assist-bar">${p.origin === "ki" && edits("action.confirm") ? `<button type="button" class="ghost" data-part-confirm="${p.key}" aria-label="${tr(`${esc(word(p.title))}: KI-Text bestätigen`, `${esc(word(p.title))}: confirm AI text`)}">${tr("Bestätigen", "Confirm")}</button>` : ""}
     <button type="button" class="secondary" data-part-edit="${p.key}" aria-label="${tr(`${esc(word(p.title))} bearbeiten`, `Edit ${esc(word(p.title))}`)}">${tr("Bearbeiten", "Edit")}</button></div>`;
-  return `<tr><th scope="row">${esc(word(p.title))}</th><td>${from}</td><td>${originHtml(p)}${buttons}</td></tr>`;
+  return `<tr><th scope="row">${esc(word(p.title))}</th><td>${from}</td><td>${originHtml(p)}${aboutHtml(p.text)}${buttons}</td></tr>`;
 }
 
 function editorHtml(p) {
@@ -47,7 +48,7 @@ function editorHtml(p) {
     <p class="hint">${tr("Die KI bekommt:", "The AI receives:")} ${p.sources.map((f) => `${esc(f.id)} ${esc(word(f.label))}`).join(", ")}.</p>
     <div role="status">${busy ? tr("Die KI schreibt. Das kann einige Minuten dauern …", "The AI is writing. This can take a few minutes …") : draft?.questions?.length ? tr(`Rückfragen der KI: ${draft.questions.map(esc).join(" ")}`, `Questions from the AI: ${draft.questions.map(esc).join(" ")}`) : ""}</div></div>`;
   return `<form id="mk-form" class="mk-editor"><label for="mk-text">${esc(word(p.title))}</label>
-    <textarea id="mk-text" class="input" rows="4" maxlength="800">${esc(draft?.text ?? p.text)}</textarea><p id="mk-words" class="sub"></p>${help}
+    <textarea id="mk-text" class="input" rows="4" maxlength="800">${esc(draft?.text ?? p.text)}</textarea><p id="mk-words" class="sub"></p>${draft ? "" : aboutHtml(p.text, true)}${help}
     <div class="panel-foot">${p.automatic && p.origin !== "factsheet" ? tr('<button type="button" class="ghost" id="mk-auto">Wieder aus dem Factsheet übernehmen</button>', '<button type="button" class="ghost" id="mk-auto">Take from the factsheet again</button>') : ""}<span class="spacer"></span>
       <button type="button" class="ghost" id="mk-cancel">${tr("Abbrechen", "Cancel")}</button><button type="submit" class="primary">${tr("Speichern", "Save")}</button></div><p class="hint">${tr(`Höchstens ${most} Wörter, sonst passt der Text nicht auf die Folie.`, `At most ${most} words, otherwise the text does not fit on the slide.`)}</p></form>`;
 }

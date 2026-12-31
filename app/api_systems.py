@@ -17,6 +17,7 @@ import inventory
 import pdf
 import sbom
 import schema
+import texts
 import trail
 import vulnfeeds
 from access import Access, current_access
@@ -268,7 +269,7 @@ def export_list(user: LoggedIn):
 def _export_view(system_id: str, user: Access) -> tuple[dict, str]:
     user.enter(system_id)
     user.need(access.EXPORT)
-    system = access.view(user, inventory.get(system_id))
+    system = texts.show(access.view(user, inventory.get(system_id)))
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", system["values"]["name"]).strip("-.") or "anwendung"
     return system, f"{system['number']}_{name}"
 

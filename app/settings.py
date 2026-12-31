@@ -17,7 +17,7 @@ import store
 from lang import tr
 
 TABLE = "\n    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, user TEXT NOT NULL, at TEXT NOT NULL, revision INTEGER NOT NULL);\n"
-GROUPS = [("llm", "Sprachmodell", "Versteht die Fragen, formuliert Antworten und hilft beim Ausfüllen. Was KIMS dafür schickt, sind Inhalte aus dem Inventar. Trage deshalb nur einen Server ein, dem ihr diese Daten anvertraut."),
+GROUPS = [("llm", "Sprachmodell", "Versteht die Fragen, formuliert Antworten, hilft beim Ausfüllen und übersetzt Eingaben zwischen Deutsch und Englisch. Was KIMS dafür schickt, sind Inhalte aus dem Inventar. Trage deshalb nur einen Server ein, dem ihr diese Daten anvertraut."),
           ("search", "Textsuche", "Sucht in Kapiteln, Begründungen und Notizen, wenn sich eine Frage nicht zählen lässt. Wörter findet KIMS immer selbst, die beiden Modelle sind freiwillig."),
           ("graph", "Graph", "Was der Graph zu einem Treffer an Zusammenhang mitgibt und wie er Namen auflöst."),
           ("chat", "Antworten", "Wie viel das Sprachmodell zu lesen bekommt und wie lang es antworten darf. Fest bleibt: Jeder Satz braucht einen Beleg, und jede Zahl muss darin vorkommen."),

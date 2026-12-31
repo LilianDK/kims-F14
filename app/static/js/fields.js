@@ -2,9 +2,10 @@
 import { esc } from "./dom.js";
 import { empty, shown, state, testsOf } from "./state.js";
 import { tr, word } from "./lang.js";
+import { aboutHtml } from "./twolang.js";
 
 /** Nur lesen: Text statt Eingabefeld */
-export const plain = (f, value) => `<div class="read ${value ? "" : "open"}">${esc(shown(f, value ?? "")) || empty(f)}</div>`;
+export const plain = (f, value) => `<div class="read ${value ? "" : "open"}">${esc(shown(f, value ?? "")) || empty(f)}</div>${aboutHtml(value)}`;
 
 /** Je Testart Stand, Datum und Ergebnis. Stillgelegte nur, wo sie eingetragen sind. */
 function testRows(f, value) {
@@ -30,7 +31,7 @@ export function control(f, value, id = "f") {
     return `<select class="input" name="${esc(f.key)}" id="${id}-${esc(f.key)}"><option value="">${empty(f)}</option>
       ${f.options.filter((o) => !o.retired || o.id === value).map((o) => `<option value="${esc(o.id)}" ${o.id === value ? "selected" : ""}>${esc(word(o.label))}${f.own && o.name ? ` (${esc(o.name)})` : ""}</option>`).join("")}</select>`;
   }
-  if (f.long) return `<textarea ${common} rows="3" placeholder="${tr("offen", "open")}">${esc(value)}</textarea>`;
+  if (f.long) return `<textarea ${common} rows="3" placeholder="${tr("offen", "open")}">${esc(value)}</textarea>${aboutHtml(value, true)}`;
   if (f.type === "date") return `<input type="date" class="input auto" name="${esc(f.key)}" id="${id}-${esc(f.key)}" value="${esc(value)}" max="9999-12-31">`;
   return `<input ${common} ${f.type === "number" ? 'inputmode="decimal"' : ""} value="${esc(f.type === "number" ? shown(f, value) : value)}" placeholder="${tr("offen", "open")}" ${f.required ? "required" : ""}>`;
 }

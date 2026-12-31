@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Response
 
 import access
 import inventory
+import texts
 from access import Access, current_access
 from lang import tr
 
@@ -36,12 +37,12 @@ def editable(user: Access, prefix: str, values: dict, but: tuple = ()) -> None:
 
 def visible(user: Access) -> list[dict]:
     """Alle Anwendungen, die die Person sieht, je mit den Feldern, die sie lesen darf"""
-    return [access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])]
+    return texts.show([access.view(user, s) for s in inventory.list_all() if user.covers(s["id"])])
 
 
 def detailed(user: Access) -> list[dict]:
     """Wie visible(), dazu Dokumentation, Datensätze, Risikoprüfung, Maßnahmen und Verlauf"""
-    return [access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])]
+    return texts.show([access.view(user, inventory.get(s["id"])) for s in inventory.list_all() if user.covers(s["id"])])
 
 
 def download(content: bytes, media_type: str, filename: str) -> Response:

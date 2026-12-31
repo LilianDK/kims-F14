@@ -18,7 +18,7 @@ How to get all data out of KIMS, how the transfer format is built, and how to ma
 
 ### Downloads in the interface
 
-The interface is in German, so the button labels are quoted as shown. All downloads except the marketing material need the right "Exportieren". Every role gets only the fields it may read, so **use an admin account that also has this right for a complete export**.
+The interface is in German and English, the button labels are quoted in German. All downloads except the marketing material need the right "Exportieren". Every role gets only the fields it may read, so **use an admin account that also has this right for a complete export**.
 
 | Content | Where | Format |
 |---|---|---|
@@ -145,6 +145,8 @@ records:
 ```
 
 The field names are the values of `key` in the catalogue. Technical fields such as `id`, `system_id` and `revision` come in addition. Objects without an entry in the catalogue, such as `members`, are internal tables and keep their internal name. IDs are shortened in these examples.
+
+Freely written texts are stored in the language in which a person wrote them. Their other version is in `data/translation.yaml`, with `source` (`de` or `en`), `de`, `en`, `model`, `prompt_version`, `user` and `at`. To find the translation of a text, look for the record whose `de` or `en` has the same wording as the field.
 
 ### odcs/&lt;application&gt;.odcs.yaml
 

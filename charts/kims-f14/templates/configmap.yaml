@@ -22,6 +22,7 @@ data:
   LLM_MODEL: {{ .Values.llm.model | quote }}
   PROTOTYPE_BANNER: {{ .Values.prototypeBanner | quote }}
   LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}
+  TRANSLATE_INPUTS: {{ .Values.llm.translate | quote }}
   LLM_JSON_MODE: {{ .Values.llm.jsonMode | quote }}
   EMBED_BASE_URL: {{ .Values.search.embedUrl | quote }}
   EMBED_MODEL: {{ .Values.search.embedModel | quote }}

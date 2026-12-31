@@ -2,6 +2,15 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.24.0
+
+- Write in German or English: KIMS translates every freely written text into the other language with your own language model. Whoever changes a text makes their version the one that applies, and the other one is created again from it
+- Below a translated text you see the original and where the translation comes from: who wrote it, when it was translated, by which model and with which version of the instruction. The change log records the text and its translation as two entries
+- If you restore an earlier text, its translation comes back with it. If you only read a translation and save the form, nothing changes
+- Without a language model the original appears with the note "Translation pending" and is translated later. The number of waiting texts is in the administration under "AI and search"
+- All supplied AI applications and the descriptions of their attributes in the data catalogue are now available in English
+- Exports and the marketing slide use the version in the chosen language. In English, AI suggestions are also written in English
+
 ## 0.23.0
 
 - KIMS in English: the button "EN" in the header switches everything, that is menus, fields, options, hints, messages and catalogues. "DE" switches back. Everyone chooses for themselves, the browser remembers it

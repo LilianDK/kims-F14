@@ -24,6 +24,7 @@ import sources
 import standardfeed
 import standards
 import structure
+import texts
 import vulnfeeds
 from access import Access
 from models import AttributeKind, ClearFindings, FindingChoice, NewSource, NewVulnerability, PackageChoice, SourceUpdate, StandardChecks
@@ -86,7 +87,7 @@ def list_sources(user: LoggedIn):
 
 @api.get("/api/sources/attributes")
 def list_attributes(user: LoggedIn):
-    return _attributes(user)
+    return texts.supplied(_attributes(user))
 
 
 @api.put("/api/sources/attributes/kind")
@@ -96,7 +97,7 @@ def put_attribute_kind(body: AttributeKind, user: LoggedIn):
     if not any(a["id"] == body.id for m in _attributes(user) for o in m["objects"] for a in o["attributes"]):
         raise HTTPException(404, "Dieses Attribut gibt es nicht.")
     catalogs.save_attribute_kind(body.id, body.kind, user.name)
-    return next(a for m in _attributes(user) for o in m["objects"] for a in o["attributes"] if a["id"] == body.id)
+    return next(a for m in texts.supplied(_attributes(user)) for o in m["objects"] for a in o["attributes"] if a["id"] == body.id)
 
 
 @api.post("/api/sources", status_code=201)
@@ -132,7 +133,7 @@ def export_sources(user: LoggedIn):
     user.need(access.EXPORT)
     found = _sources(user)
     systems = visible(user)
-    return excel(export.sources(found, _attributes(user), systems, user), "datenkatalog")
+    return excel(export.sources(texts.show(found), texts.supplied(_attributes(user)), systems, user), "datenkatalog")
 
 
 def _yaml_catalog(user: Access) -> dict:
@@ -232,7 +233,7 @@ def export_standards(user: LoggedIn, system: str = standards.ORG):
     user.need_read("area.standards")
     _enter_scope(user, system)
     systems = visible(user)
-    return excel(export.standards(catalogs.standards_view(), system, systems), "vorgaben")
+    return excel(export.standards(texts.show(catalogs.standards_view()), system, systems), "vorgaben")
 
 
 # ---------- Pakete ----------
@@ -317,4 +318,4 @@ def export_vulnerabilities(body: FindingChoice, user: LoggedIn):
     _vulns(user)
     view, wanted = _vuln_view(user), set(body.ids)
     systems = visible(user)
-    return excel(export.vulnerabilities({**view, "findings": [f for f in view["findings"] if f["id"] in wanted]}, systems), "sicherheitsluecken")
+    return excel(export.vulnerabilities(texts.show({**view, "findings": [f for f in view["findings"] if f["id"] in wanted]}), systems), "sicherheitsluecken")

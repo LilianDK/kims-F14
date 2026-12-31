@@ -11,6 +11,7 @@ import assist
 import llm
 import model
 import schema
+import texts
 
 MAX_WORDS, MAX_CHARS = 80, 800
 PARTS = [
@@ -66,7 +67,7 @@ def _short(text: str, most: int) -> str:
 
 
 def automatic(part: dict, values: dict) -> str:
-    """Text aus dem Factsheet, wörtlich, bei langen Feldern nur die ersten Sätze"""
+    """Text aus dem Factsheet, wörtlich, bei langen Feldern nur die ersten Sätze. values in der Sprache, in der er gebraucht wird"""
     filled = [values[k] for k in part["auto"] if values.get(k)]
     return "\n".join(_short(text, MAX_WORDS // len(filled)) for text in filled)
 
@@ -83,25 +84,25 @@ def store_parts(db, system_id: str, revision: int, data: dict) -> None:
 def view(db, system_id: str, values: dict) -> dict:
     """Alle Teile mit Text, Herkunft und den Feldern, aus denen sie kommen. used: Der Text beruht auf diesem Feld."""
     revision, own = stored(db, system_id)
-    names, parts = _fields(), []
+    names, parts, shown = _fields(), [], texts.show(values)
     for p in PARTS:
-        entry, text = own.get(p["key"]), automatic(p, values)
+        entry, text = own.get(p["key"]), automatic(p, shown)
         about = {k: entry[k] for k in ("text", "origin", "model", "user", "at")} if entry else {"text": text, "origin": "factsheet" if text else "offen", "model": "", "user": "", "at": ""}
         drafted = bool(entry) and (entry["origin"] == "ki" or entry.get("drafted", False))
         from_ = p["basis"] if drafted else p["auto"] if not entry else []
-        parts.append({"key": p["key"], "title": p["title"], **about, "drafted": drafted, "automatic": text, "shortened": not entry and any(values.get(k, "") not in text for k in p["auto"]), "stale": bool(entry) and entry["basis"] != basis(p, values),
+        parts.append({"key": p["key"], "title": p["title"], **about, "drafted": drafted, "automatic": text, "shortened": not entry and any(shown.get(k, "") not in text for k in p["auto"]), "stale": bool(entry) and entry["basis"] != basis(p, values),
                       "sources": [{"key": k, "id": model.field_id(model.FIXED_IDS[f"system.{k}"]), "label": names[k]["label"], "used": k in from_, "open": not values.get(k)} for k in p["basis"] if k in names]})
     return {"revision": revision, "parts": parts}
 
 
-def changed(own: dict, values: dict, texts: dict[str, str], found: dict, user: str, at: str) -> dict:
+def changed(own: dict, values: dict, sent: dict[str, str], found: dict, user: str, at: str) -> dict:
     """Neuer Stand. Leer oder gleich dem Factsheet heißt: Der Teil folgt wieder dem Factsheet. found: übernommene Vorschläge der KI"""
     result = dict(own)
-    for key, text in texts.items():
+    for key, text in sent.items():
         part, text = BY_KEY.get(key), text.strip()
         if not part:
             raise ValueError("Diesen Teil gibt es auf der Folie nicht.")
-        if text in ("", automatic(part, values)):
+        if text in ("", automatic(part, values), automatic(part, texts.show(values))):
             result.pop(key, None)
         elif text != own.get(key, {}).get("text"):
             if schema.words(text) > MAX_WORDS or len(text) > MAX_CHARS:

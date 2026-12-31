@@ -4,6 +4,7 @@ import { assistHtml, originHtml } from "./assist.js";
 import { resultHtml } from "./criteria.js";
 import { control, fitTextareas, plain } from "./fields.js";
 import { fieldOf, shown, state } from "./state.js";
+import { aboutHtml } from "./twolang.js";
 import { tr, word } from "./lang.js";
 
 const isReason = (key) => key.endsWith("_reason");
@@ -19,7 +20,7 @@ function factHtml(keys, system) {
     const reason = !isReason(key) && keys.includes(`${key}_reason`) ? `${key}_reason` : "";
     const lines = f.type === "tests" && text ? `<ul class="plain-lines">${shown(f, text).split("; ").map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : plain(f, text);
     return `<dt>${esc(word(f.label))}</dt><dd>${lines}
-      ${reason ? (values[reason] ? `<details class="folded"><summary>${tr("Begründung", "Reason")}</summary><p class="read">${esc(values[reason])}</p></details>` : tr('<span class="sub">Begründung offen</span>', '<span class="sub">Reason open</span>')) : ""}
+      ${reason ? (values[reason] ? `<details class="folded"><summary>${tr("Begründung", "Reason")}</summary><p class="read">${esc(values[reason])}</p>${aboutHtml(values[reason])}</details>` : tr('<span class="sub">Begründung offen</span>', '<span class="sub">Reason open</span>')) : ""}
       ${f.words && wordsOf(text) > f.words ? `<span class="sub warn-text">${wordText(wordsOf(text), f.words)}</span>` : ""}${originHtml(key, system)}</dd>`;
   };
   return keys.filter((k) => !(isReason(k) && keys.includes(k.replace("_reason", "")))).map((k, i) => `<div class="fact ${i ? "" : "first"}">${part(k)}</div>`).join("");       // first: hier beginnt eine neue Angabe

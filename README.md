@@ -71,6 +71,21 @@ Whoever signs in for the first time is "just another dude". The server checks ev
 
 The current state can be downloaded as a PDF under "Rollen und Rechte": overview, matrix, date and version. Names of people are included only on request.
 
+## Working in two languages
+
+German and English have equal rank. Everyone writes in the language chosen in the header, and KIMS translates every freely written text in the background into the other one with your own language model. Nothing is sent to an external service.
+
+- **The last person who writes decides.** Whoever changes a text makes their language the source. The other version is then created again from it. A translation never starts another translation.
+- **The field keeps what a person wrote.** Its translation is stored in the table `translations`, one row per text. Reviews, revisions and AI labels therefore do not change through a translation, and saving a form in which you only read a translation changes nothing.
+- **Lineage:** below a translated text you see the original, who wrote it, when it was translated, the model and the version of the instruction. The change log records both steps, the text a person wrote and its translation (source "Übersetzung").
+- **Restoring:** restore the earlier text in the change log, its translation comes back with it.
+- **Without a language model** the text appears in its original language with the note "Übersetzung ausstehend". As soon as a model is set up, KIMS catches up. Administration, "KI und Suche" shows how many texts are waiting. The model is asked again every 5 minutes if it does not answer.
+- **An answer is discarded** if a number from the original is missing or its length cannot be right.
+- **Not translated:** names, versions, addresses, prompts, entries with fewer than three words, and the change log, which always shows what was stored.
+- The entries delivered with KIMS and the descriptions of their attributes come with their English version (`app/seed/texts.en.json`).
+
+The rules are in `app/bilingual.py`, which is the same file in all applications, and `app/texts.py` connects them to KIMS. Nobody has checked the machine translations, so read a text again before you use it as evidence. `TRANSLATE_INPUTS=false` switches the function off.
+
 ## Change log and versions
 
 Every change to every record becomes a new version: who, when, role, source (human, AI, import, interface, automatic sync, update), old and new value. This covers all tables of the application, including files, SBOMs, roles, prompts, the data model and deletions. New tables are covered automatically, the few exceptions and their reasons are listed in `EXEMPT` in `app/trail.py`.
@@ -138,6 +153,7 @@ API keys are never in the database and never in a response of the server. Keys e
 | `LLM_API_KEY` | secret `kims-f14-secrets` | only if the server requires a key |
 | `EVALUATION_TOKEN` | secret `kims-f14-secrets` | key for test results from the evaluation, see above |
 | `LLM_TIMEOUT` | `llm.timeout` | time limit in seconds. Gateways in front must wait just as long |
+| `TRANSLATE_INPUTS` | `llm.translate` | `false` translates no entries, see [Working in two languages](#working-in-two-languages) |
 | `LLM_JSON_MODE` | `llm.jsonMode` | `false` if the server does not support `response_format` |
 | `LLM_CA_FILE` | `llm.caConfigMap` | certificate of the internal certificate authority, in the cluster a ConfigMap with `ca.crt`. Verification cannot be switched off |
 

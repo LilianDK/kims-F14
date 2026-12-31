@@ -160,5 +160,15 @@
  "trail.Version": "Der wievielte Stand dieses Eintrags es ist.",
  "trail.Aktion": "Ob etwas angelegt, geändert oder gelöscht wurde.",
  "trail.Stand": "Alle Werte des Eintrags nach der Änderung. Der Stand davor steht in der vorigen Version.",
- "trail.Prüfsumme": "SHA-256 über den Eintrag und die Prüfsumme des vorigen. So fällt jede nachträgliche Änderung auf."
+ "trail.Prüfsumme": "SHA-256 über den Eintrag und die Prüfsumme des vorigen. So fällt jede nachträgliche Änderung auf.",
+ "translation.Stelle": "Feld, in dem der Text zuerst stand.",
+ "translation.Quelle": "Sprache, in der ein Mensch den Text geschrieben hat.",
+ "translation.Deutsch": "Deutsche Fassung des Textes.",
+ "translation.Englisch": "Englische Fassung des Textes.",
+ "translation.Stand": "Ob die Übersetzung fertig ist oder noch aussteht.",
+ "translation.Prüfsumme": "Prüfsumme des Originals. Daran erkennt KIMS, ob eine Übersetzung noch zu ihrem Text gehört.",
+ "translation.Modell": "Sprachmodell, das übersetzt hat.",
+ "translation.Fassung der Anweisung": "Fassung der Anweisung, mit der das Sprachmodell übersetzt hat.",
+ "translation.Von": "Wer das Original geschrieben hat.",
+ "translation.Am": "Wann der Text geschrieben oder zuletzt übersetzt wurde."
 }

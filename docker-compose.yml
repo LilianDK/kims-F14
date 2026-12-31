@@ -27,6 +27,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       PROTOTYPE_BANNER: ${PROTOTYPE_BANNER:-true}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+      TRANSLATE_INPUTS: ${TRANSLATE_INPUTS:-true}   # Eingaben auf Deutsch und Englisch
       LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
       EMBED_BASE_URL: ${EMBED_BASE_URL:-}
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}

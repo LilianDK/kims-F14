@@ -19,6 +19,7 @@ import schema
 import slide
 import sources
 import standards
+import texts
 import trail
 import vulns
 
@@ -252,6 +253,9 @@ def entities(own: list[dict]) -> dict:
          [("Teil", "fest"), ("Text", "langer Text"), ("Herkunft", "Auswahl", ", ".join(slide.WORDS.values())), ("Modell", "Text"), *_WHO]),
         ("material", "Material", 1, 6, "Bild, Datei oder Link im Marketing Material. Bilder stehen auch neben dem Factsheet.",
          [("Art", "Auswahl", ", ".join(materials.KINDS.values())), ("Titel", "Text", "Pflicht"), ("Beschreibung", "Text", "bei Bildern für Vorleseprogramme"), ("Datei", "Datei"), ("Größe", "Zahl"), ("Adresse", "Text", "nur bei Links"), *_WHO]),
+        ("translation", "Übersetzung", 0, 6, "Fassung eines frei geschriebenen Textes in der anderen Sprache, Deutsch und Englisch sind gleichberechtigt. Der Text selbst bleibt in seinem Feld, wie ihn ein Mensch geschrieben hat.",
+         [("Stelle", "Text", "Feld, in dem der Text zuerst stand"), ("Quelle", "Auswahl", "Deutsch, Englisch"), ("Deutsch", "langer Text"), ("Englisch", "langer Text"), ("Stand", "Auswahl", ", ".join(texts.STATES.values())),
+          ("Prüfsumme", "Text"), ("Modell", "Text"), ("Fassung der Anweisung", "Text"), *_WHO]),
         ("component", "Paket", 4, 2, "Bestandteil aus einer SBOM. Gleiche Pakete verbinden Anwendungen im Paketgraph.", [("Art", "fest", "zum Beispiel Python, KI-Modell, Debian"), ("Name", "Text"), ("Version", "Text"), ("Lizenz", "Text")]),
         ("vulnerability", "Sicherheitslücke", 5, 2, "Bekannte Lücke in einem Paket, aus OSV.dev, NVD und CISA oder von Hand erfasst. Der Abgleich läuft nur in KIMS.",
          [("Kennung", "Text", "meist CVE-Nummer"), ("Schwere", "Auswahl", ", ".join(vulns.SEVERITIES.values())), ("CVSS", "Zahl"), ("Wird ausgenutzt", "Ja oder Nein", "nach der Liste der CISA"), ("Betroffen ab", "Text"),

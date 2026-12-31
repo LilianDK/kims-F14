@@ -159,7 +159,7 @@
   </div>
   <form id="me-form" class="dialog-form">
     <div class="field"><label for="me-name">Maßnahme (Pflicht)</label><input class="input" id="me-name" name="title" maxlength="200" required></div>
-    <div class="field"><label for="me-text">Beschreibung</label><textarea class="input" id="me-text" name="description" rows="3" maxlength="2000" placeholder="offen"></textarea></div>
+    <div class="field"><label for="me-text">Beschreibung</label><textarea class="input" id="me-text" name="description" rows="3" maxlength="2000" placeholder="offen"></textarea><div id="me-about"></div></div>
     <div class="field"><label for="me-who">Verantwortlich</label><input class="input" id="me-who" name="responsible" maxlength="200" placeholder="offen"></div>
     <div class="field"><label for="me-due">Fällig am</label><input class="input" id="me-due" name="due" type="date"></div>
     <div class="field"><label for="me-state">Stand</label><select class="input" id="me-state" name="state"></select></div>
@@ -666,6 +666,7 @@
           <button id="chapter-template" class="secondary" type="button">Vorlage einfügen</button>
           <textarea id="chapter-text" class="input" rows="14" maxlength="100000" aria-labelledby="chapter-title" placeholder="offen"></textarea>
           <p id="chapter-state" class="hint"></p>
+          <div id="chapter-about"></div>
           <div id="chapter-msg" class="msg" role="status"></div>
           <div class="panel-foot"><button id="chapter-versions" class="ghost" type="button">Frühere Versionen</button><span class="spacer"></span>
             <button id="chapter-reset" class="ghost" type="button">Verwerfen</button>

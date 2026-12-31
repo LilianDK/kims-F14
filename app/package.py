@@ -34,7 +34,7 @@ VERSION = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip(
 TABLE = "CREATE TABLE IF NOT EXISTS exports (id TEXT PRIMARY KEY, at TEXT NOT NULL, user TEXT NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, records INTEGER NOT NULL, files INTEGER NOT NULL, hash TEXT NOT NULL);"
 # Tabelle: Objekt im Datenkatalog. Andere Tabellen heißen im Paket wie in der Datenbank
 OBJECTS = {"systems": "system", "chapters": "chapter", "datasets": "dataset", "sboms": "sbom", "components": "component", "risk_checks": "check", "measures": "measure", "assessments": "assessment", "requirement_checks": "requirement_check", "requirements": "requirement",
-           "slides": "slide", "materials": "material", "sources": "source", "people": "person", "roles": "role", "prompt_texts": "prompt", "additional_risks": "risk", "audit": "audit", "exports": "export", "settings": "setting"}
+           "slides": "slide", "materials": "material", "translations": "translation", "sources": "source", "people": "person", "roles": "role", "prompt_texts": "prompt", "additional_risks": "risk", "audit": "audit", "exports": "export", "settings": "setting"}
 LEFT_OUT = {"seeded": "internal marker", "trail_head": "belongs to the change log", "embeddings": "can be recomputed", "vuln_records": "public lists of OSV.dev, NVD and CISA, not data of this application", "sbom_files": "stored as files", "prompts": "no longer used, contained in prompt",
             "chat_log": "personal data with its own retention period"}
 SPLIT = {"risk_checks": "risk", "assessments": "indicator", "slides": "part"}         # eine Zeile enthält mehrere Einträge
@@ -53,6 +53,7 @@ KEYS = {
     "assessment": {"Indikator": "indicator", "Stufe": "level", "Notiz": "note", **_WHO}, "requirement_check": {"Stand": "state", "Nachweis": "note", **_WHO},
     "requirement": {"Nr.": "label", "Standard": "standard", "Thema": "group", "Titel": "title", "Anforderung": "text", "Hinweise": "guidance", "Sicherheitsniveau": "raised", "Zielobjekte": "objects", "Entspricht": "links"},
     "slide": {"Teil": "part", "Text": "text", "Herkunft": "origin", "Modell": "model", **_WHO}, "material": {"Art": "kind", "Titel": "title", "Beschreibung": "alt", "Datei": "file", "Größe": "size", "Adresse": "url", **_WHO},
+    "translation": {"Stelle": "place", "Quelle": "source", "Deutsch": "de", "Englisch": "en", "Stand": "state", "Prüfsumme": "hash", "Modell": "model", "Fassung der Anweisung": "prompt_version", **_WHO},
     "component": {"Art": "kind", "Name": "name", "Version": "version", "Lizenz": "license"}, "vulnerability": {"Kennung": "cve", "Schwere": "severity", "CVSS": "cvss", "Wird ausgenutzt": "exploited", "Betroffen ab": "since", "Behoben ab": "fixed", "Beschreibung": "summary", "Quelle": "source"},
     "risk": {"ID": "id", "Gruppe": "group", "Kategorie": "category", "Titel": "title", "Beschreibung": "text", "Quelle": "source", "Stillgelegt": "retired"}}
 

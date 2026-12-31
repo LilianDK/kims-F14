@@ -2,7 +2,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 import access
 import history
@@ -10,7 +10,7 @@ from access import Access
 from models import KeepUpdate
 from web import Admin, LoggedIn, excel
 
-api = APIRouter()
+api = APIRouter(default_response_class=JSONResponse)        # das Protokoll zeigt immer, was gespeichert ist, nie eine Übersetzung
 
 
 def _filters(system: str = "", object: str = "", key: str = "", source: str = "", op: str = "", user: str = "", since: str = "", until: str = "", batch: str = "", q: Annotated[str, Query(max_length=200)] = "", before: int = 0) -> dict:

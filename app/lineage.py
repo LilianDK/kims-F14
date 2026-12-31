@@ -20,11 +20,11 @@ _OBJECTS = {
     "role": "Verwaltung, Rollen und Rechte", "dataset": "Eingabe im Datenprofil", "source": "Eingabe im Datenkatalog", "sbom": "Hochgeladene SBOM-Datei", "component": "Hochgeladene SBOM-Datei", "check": "Eingabe bei den Risiken",
     "measure": "Eingabe bei den Maßnahmen", "assessment": "Eingabe in der Bewertung", "requirement_check": "Eingabe bei den Vorgaben", "requirement": "Grundschutz++ vom BSI, Anhang A der ISO 27001 mitgeliefert",
     "vulnerability": "OSV.dev, NVD und CISA, oder von Hand erfasst", "risk": "Mitgeliefert, Additional Risks aus der Verwaltung", "criterion": "KI-Vorschlag oder Eingabe in Kapitel A1", "slide": "Factsheet, KI-Vorschlag oder Eingabe",
-    "material": "Eingabe im Marketing Material"}
+    "material": "Eingabe im Marketing Material", "translation": "Eigenes Sprachmodell, sobald jemand einen Text speichert"}
 _FILLED = {
     ("system", "eu_ai"): "Berechnet aus den Merkmalen nach Art. 3 Nr. 1", ("system", "tests"): "Eingabe im Factsheet oder Schnittstelle zur Evaluation", ("criterion", "Herkunft"): _SAVED, ("criterion", "Merkmal"): "Mitgeliefert (KI-Verordnung)",
     ("person", "Rolle"): "Verwaltung, Personen", ("person", "Zugeordnete Anwendungen"): "Verwaltung, Personen", ("vulnerability", "Wird ausgenutzt"): "Liste der CISA", ("material", "Datei"): "Hochgeladene Datei", ("material", "Größe"): _SAVED,
-    ("slide", "Herkunft"): _SAVED, ("chapter", "Kapitel"): "Mitgeliefert (OSF-Vorlage)", ("dataset", "Gehört zu Testdatensatz"): _NUMBERED, ("assessment", "Indikator"): "Mitgeliefert (VDE SPEC 90012)"}
+    ("slide", "Herkunft"): _SAVED, ("translation", "Stelle"): _SAVED, ("translation", "Quelle"): _SAVED, ("translation", "Stand"): _SAVED, ("translation", "Prüfsumme"): _SAVED, ("chapter", "Kapitel"): "Mitgeliefert (OSF-Vorlage)", ("dataset", "Gehört zu Testdatensatz"): _NUMBERED, ("assessment", "Indikator"): "Mitgeliefert (VDE SPEC 90012)"}
 # ---------- Wohin ----------
 _USED = {
     ("system", "eu_ai"): ["Kennzahlen", "Risikostufe"], ("system", "exclusion"): ["Kennzahlen"], ("system", "risk"): ["Kennzahlen", "Management-Report"], ("system", "stakeholder"): ["KI-Vorschlag Fehlanwendung"],
@@ -55,7 +55,7 @@ def used(object_id: str, key: str) -> list[str]:
 
 
 # ---------- Fachlich oder technisch ----------
-_OWN_TECHNICAL = {"audit", "trail", "prompt", "setting", "question", "role", "sbom", "component"}
+_OWN_TECHNICAL = {"audit", "trail", "prompt", "setting", "question", "role", "sbom", "component", "translation"}
 _TECH = re.compile(r"(^|_)(id|ids|_id|uuid|rev|revision|hash|sha|token|tokens|tls|url|key|ref|chunks?|position|created|updated|uploaded|at|by|path|file|filename|ext|error|host|port|dir|index|width|height|scale|size|sort|slot|prefix|regex|anchor|failed|password|configured|reachable|available|prompt|provider|base64|mode|as|y)$")
 _TECH_NAMES = {"active", "admin", "stored_as", "in_table", "whisper_model", "llm", "llm_model", "model", "llm_context", "rerank", "embed", "embedding_weight", "top", "bottom", "left", "right", "gap", "columns", "column", "layout", "tint", "accent", "align",
                "landscape", "overlap", "progress", "lanes", "options", "settings", "custom", "preset", "format", "hops", "rerank_model", "min_certainty", "min_share", "history_turns", "commits", "branch", "n", "count", "data", "tree", "parent", "lang", "rows", "tables", "field", "old", "before", "after", "show", "search", "unread", "part_filter", "docsi", "seen", "reranked", "review_failed", "slug"}

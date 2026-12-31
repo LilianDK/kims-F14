@@ -12,6 +12,7 @@ from threading import Lock
 import config
 import trail
 
+extras: list[tuple] = []        # (vor dem Protokoll, nach dem Speichern) für Tabellen, die sich aus anderen ergeben, siehe texts.py
 lock = Lock()  # Lesen, Ändern und Schreiben gehören zusammen (die App läuft mit genau einem Prozess)
 
 
@@ -73,8 +74,11 @@ def writing(after=None):
         with db:
             yield db
             if watched:
+                results = [(saved, collect(db)) for collect, saved in extras]
                 with _needs_log():
                     trail.seal(db)
+        for saved, result in results if watched else ():
+            saved(db, result)
         if after:
             after(db)
 

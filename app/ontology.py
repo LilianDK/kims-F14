@@ -25,6 +25,7 @@ RELATIONS = [
     ("system", "measure", "1", "n", "setzt um", "hasRiskControl"),
     ("system", "slide", "1", "1", "wird vorgestellt durch", ""),
     ("system", "material", "1", "n", "ist gezeigt in", ""),
+    ("translation", "system", "n", "1", "übersetzt Texte von", ""),
     ("system", "requirement_check", "1", "n", "wird geprüft gegen", ""),
     ("system", "assessment", "1", "1", "ist bewertet durch", ""),
     ("sbom", "component", "1", "n", "enthält", "hasComponent"),
@@ -46,7 +47,7 @@ def relations() -> list[dict]:
 # Englische Bezeichnungen: Beziehungen, dann je Objekt Titel und Beschreibung
 LABELS = {"ordnet ein": "classifies", "prüft": "checks", "dokumentiert": "documents", "ist zugeordnet zu": "is assigned to", "protokolliert": "records", "gibt die Anweisung für": "gives the instruction for", "gibt Rechte an": "grants rights to",
           "hält jede Änderung fest an": "records every change to", "steuert": "controls", "stellt": "asks", "wird getestet oder trainiert mit": "is tested or trained with", "nutzt": "uses", "ist beschrieben durch": "is described by", "hat Risiko": "has risk", "setzt um": "implements",
-          "wird vorgestellt durch": "is presented by", "ist gezeigt in": "is shown in", "wird geprüft gegen": "is checked against", "ist bewertet durch": "is rated by", "enthält": "contains", "hat Sicherheitslücke": "has vulnerability",
+          "wird vorgestellt durch": "is presented by", "ist gezeigt in": "is shown in", "übersetzt Texte von": "translates texts of", "wird geprüft gegen": "is checked against", "ist bewertet durch": "is rated by", "enthält": "contains", "hat Sicherheitslücke": "has vulnerability",
           "bewertet": "rates", "mindert": "mitigates", "erfüllt": "fulfils", "belegt": "gives evidence for", "ist Ursache von": "is a source of"}
 ENGLISH = {
     "system": ("AI application", "Factsheet of an AI application or a purchased system. New fields are added here."),
@@ -70,6 +71,7 @@ ENGLISH = {
     "requirement": ("Requirement", "Requirement from Grundschutz++ (loaded from the BSI) or ISO/IEC 27001. Fixed."),
     "slide": ("Slide", "A part of the slide in the marketing material. Without its own text it follows the factsheet."),
     "material": ("Material", "Image, file or link in the marketing material."),
+    "translation": ("Translation", "Version of a freely written text in the other language, German and English have equal rank. The text itself stays in its field as a person wrote it."),
     "component": ("Package", "Component from an SBOM. Equal packages connect applications in the package graph."),
     "vulnerability": ("Vulnerability", "Known vulnerability in a package, from OSV.dev, NVD and CISA or entered manually. The matching runs only inside KIMS."),
     "risk": ("Risk in the catalogue", "Macro risks are fixed, additional risks are maintained in the administration.")}

@@ -19,6 +19,7 @@ llm:
   model: gemma4
   timeout: "300"
   jsonMode: "true"
+  translate: true      # Eingaben in die andere Sprache übersetzen (Deutsch und Englisch)
   caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
 # Optional für den Chat: Suche nach der Bedeutung (Embeddings) und Reranker, Adressen mit /v1 am Ende. Leer = Suche nach Wörtern
 search:

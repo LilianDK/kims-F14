@@ -2,6 +2,7 @@
 import { $, errorHtml, esc, moment } from "./dom.js";
 import { api } from "./api.js";
 import { edits, shown, state } from "./state.js";
+import { aboutHtml } from "./twolang.js";
 import { tr, word } from "./lang.js";
 
 const LABELS = { ja: tr("Ja", "Yes"), nein: tr("Nein", "No") };
@@ -29,8 +30,8 @@ function row(c, n, values, system) {
     <td><div class="cell-head">${!result ? "" : result.editable ? `<select class="input auto" name="${id}" aria-label="${tr(`Ergebnis ${esc(word(c.title))}`, `Result ${esc(word(c.title))}`)}"><option value="">${tr("offen", "open")}</option>
       ${result.options.map((o) => `<option value="${o.id}" ${o.id === values[id] ? "selected" : ""}>${esc(word(o.label))}</option>`).join("")}</select>` : `<strong>${esc(shown(result, values[id]) || tr("offen", "open"))}</strong>`}
       ${editable(id) && edits("action.generate") ? `<button type="button" class="secondary" data-generate="${id}" ${why ? `disabled title="${esc(why)}"` : ""} aria-label="${esc(word(c.title))}: ${text ? tr("neu mit KI generieren", "generate again with AI") : tr("mit KI generieren", "generate with AI")}">${text ? tr("Neu mit KI", "Again with AI") : tr("Mit KI generieren", "Generate with AI")}</button>` : ""}</div>
-      ${!reason ? "" : reason.editable ? `<textarea class="input" name="${id}_reason" rows="3" maxlength="${state.schema.limits[`${id}_reason`]}" placeholder="offen" aria-label="${tr(`Begründung ${esc(word(c.title))}`, `Reason ${esc(word(c.title))}`)}">${esc(text)}</textarea>`
-    : `<p class="read">${esc(text) || tr("offen", "open")}</p>`}
+      ${!reason ? "" : reason.editable ? `<textarea class="input" name="${id}_reason" rows="3" maxlength="${state.schema.limits[`${id}_reason`]}" placeholder="offen" aria-label="${tr(`Begründung ${esc(word(c.title))}`, `Reason ${esc(word(c.title))}`)}">${esc(text)}</textarea>${aboutHtml(text, true)}`
+    : `<p class="read">${esc(text) || tr("offen", "open")}</p>${aboutHtml(text)}`}
       <div class="cell-foot">${flag(origin)}${origin?.origin === "ki" && editable(id) && edits("action.confirm") ? `<button type="button" class="ghost" data-confirm="${id}" aria-label="${tr(`${esc(word(c.title))}: bestätigen`, `${esc(word(c.title))}: confirm`)}">${tr("Bestätigen", "Confirm")}</button>` : ""}</div></td></tr>`;
 }
 

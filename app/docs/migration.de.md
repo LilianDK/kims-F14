@@ -146,6 +146,8 @@ records:
 
 Die Feldnamen sind die Werte von `key` im Katalog. Dazu kommen technische Felder wie `id`, `system_id` und `revision`. Objekte ohne Eintrag im Katalog, etwa `members`, sind interne Tabellen und behalten ihren internen Namen. Die ids sind in den Beispielen gekürzt.
 
+Frei geschriebene Texte stehen in der Sprache da, in der sie ein Mensch geschrieben hat. Ihre andere Fassung steht in `data/translation.yaml`, mit `source` (`de` oder `en`), `de`, `en`, `model`, `prompt_version`, `user` und `at`. Die Übersetzung zu einem Text ist der Datensatz, dessen `de` oder `en` denselben Wortlaut hat wie das Feld.
+
 ### odcs/&lt;Anwendung&gt;.odcs.yaml
 
 Ein Datenvertrag je Anwendung nach dem [Open Data Contract Standard](https://bitol-io.github.io/open-data-contract-standard/) 3.1.0. Angaben, für die der Standard keinen Platz hat, zum Beispiel Attribut-ID und Lineage, stehen in `customProperties`.

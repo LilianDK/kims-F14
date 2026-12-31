@@ -15,6 +15,7 @@ import package
 import pdf_roles
 import settings
 import store
+import texts
 from access import Access
 from lang import tr
 from models import ChapterText, FieldUpdate, NewField, NewRisk, NewRole, Person, RiskLevels, RiskUpdate, RoleUpdate, Settings
@@ -47,13 +48,15 @@ AiEditor = Annotated[Access, Depends(_ai_editor)]
 
 @api.get("/api/settings")
 def get_settings(_user: AiEditor):
-    return settings.view()
+    return {**settings.view(), "texts": texts.state()}
 
 
 @api.put("/api/settings")
 def put_settings(body: Settings, user: AiEditor):
     settings.save(body.revision, body.values, user.name)
-    return settings.view()
+    texts.worker.refused.clear()        # ein anderes Modell darf es noch einmal versuchen
+    texts.worker.wake()
+    return {**settings.view(), "texts": texts.state()}
 
 
 @api.post("/api/settings/test/{service}")

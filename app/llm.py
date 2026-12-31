@@ -48,13 +48,14 @@ async def post(base: str, path: str, payload: dict, key: str = "") -> dict:
         raise LLMError(unreadable()) from None
 
 
-async def complete(system: str, user: str, limit: int = 0) -> str:
+async def complete(system: str, user: str, limit: int = 0, plain: bool = False) -> str:
+    """plain: Die Antwort ist Text und kein JSON"""
     if not settings.get("llm_url"):
         raise LLMError(tr("Es ist kein Sprachmodell eingerichtet. Die Adresse steht in der Verwaltung unter „KI und Suche“.", "No language model is set up. The address is set in the administration under “AI and search”."))
     payload = {"model": settings.get("llm_model"), "temperature": settings.get("llm_temperature"), "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     if limit:
         payload["max_tokens"] = limit
-    if settings.get("llm_json"):
+    if settings.get("llm_json") and not plain:
         payload["response_format"] = {"type": "json_object"}
     answer = await post(settings.get("llm_url"), "/chat/completions", payload, settings.get("llm_api_key"))
     try:

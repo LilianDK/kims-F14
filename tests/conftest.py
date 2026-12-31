@@ -19,6 +19,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(config, "VULN_UPDATE", False)       # Tests laden nichts aus dem Netz
     monkeypatch.setattr(config, "STANDARDS_UPDATE", False)
+    monkeypatch.setattr(config, "TRANSLATE", False)         # kein Aufruf des Modells nebenbei, test_texts.py stößt es selbst an
     with TestClient(main.app) as c:
         c.role, c.person = "admin", "Test"
         access.save_role("admin", 1, "Admin", "all", {access.EXPORT: "yes"}, "Test")

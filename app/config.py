@@ -43,6 +43,9 @@ _BSI = "https://raw.githubusercontent.com/BSI-Bund/Stand-der-Technik-Bibliothek/
 STANDARDS_GSPP_URL = os.getenv("STANDARDS_GSPP_URL", f"{_BSI}/Grundschutz%2B%2B/Grundschutz%2B%2B-resolved_catalog.json").strip()
 STANDARDS_LINKS_URL = os.getenv("STANDARDS_LINKS_URL", f"{_BSI}/Mappings/ISO-27001-zu-GSpp/ISO27001-AnnexA-to-GS%2B%2B-mapping_collection.json").strip()
 
+# Eingaben im Hintergrund mit dem eigenen Sprachmodell in die andere Sprache übersetzen
+TRANSLATE = os.getenv("TRANSLATE_INPUTS", "true").strip().lower() != "false"
+
 # Schwachstellenlisten, einmal am Tag. Ohne Internet: VULN_UPDATE=false oder Adressen eines internen Spiegels eintragen.
 VULN_UPDATE = os.getenv("VULN_UPDATE", "true").strip().lower() != "false"
 VULN_OSV_URL = os.getenv("VULN_OSV_URL", "https://storage.googleapis.com/osv-vulnerabilities").strip().rstrip("/")

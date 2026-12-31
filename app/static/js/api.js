@@ -1,5 +1,6 @@
 // Alle Aufrufe an das Backend an einer Stelle
 import { tr } from "./lang.js";
+import { remember } from "./twolang.js";
 
 async function request(path, method = "GET", data) {
   const options = data === undefined ? { method }
@@ -12,6 +13,7 @@ async function answer(r) {
   // FastAPI liefert Fehler als Text oder als Liste von Prüffehlern
   const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
   if (!r.ok) throw Object.assign(new Error(detail || tr(`Fehler ${r.status}`, `Error ${r.status}`)), { status: r.status });
+  if (body.texts) remember(body.texts);
   return body;
 }
 

@@ -1,6 +1,6 @@
 """Englische Texte zu den Einstellungen in settings.py. Ein Test prüft, dass keiner fehlt."""
 GROUPS = {
-    "llm": ("Language model", "Understands the questions, writes answers and helps with filling in. What KIMS sends to it is content from the inventory, so only enter a server you trust with this data."),
+    "llm": ("Language model", "Understands the questions, writes answers, helps with filling in and translates entries between German and English. What KIMS sends to it is content from the inventory, so only enter a server you trust with this data."),
     "search": ("Text search", "Searches chapters, reasons and notes when a question cannot be answered by counting. KIMS always finds words by itself, the two models are optional."),
     "graph": ("Graph", "How much context the graph adds to a match and how it resolves names."),
     "chat": ("Answers", "How much the language model gets to read and how long its answers may be. This stays fixed: every sentence needs evidence, and every number must appear in it."),

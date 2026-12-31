@@ -3,6 +3,15 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.24.0
+
+- Schreiben auf Deutsch oder Englisch: KIMS übersetzt jeden frei geschriebenen Text mit eurem eigenen Sprachmodell in die andere Sprache. Wer einen Text ändert, dessen Fassung gilt, und die andere entsteht daraus neu
+- Unter einem übersetzten Text stehen das Original und die Herkunft: wer ihn geschrieben hat, wann er übersetzt wurde, von welchem Modell und mit welcher Fassung der Anweisung. Das Änderungsprotokoll hält Text und Übersetzung als zwei Einträge fest
+- Wird ein früherer Text wiederhergestellt, kommt seine Übersetzung mit. Wer eine Übersetzung nur liest und das Formular speichert, ändert nichts
+- Ohne Sprachmodell steht das Original da, mit dem Hinweis „Übersetzung ausstehend“, und wird später nachgeholt. Wie viele Texte warten, steht in der Verwaltung unter „KI und Suche“
+- Alle mitgelieferten KI-Anwendungen und die Beschreibungen ihrer Attribute im Datenkatalog gibt es jetzt auch auf Englisch
+- Exporte und die Folie nehmen die Fassung in der gewählten Sprache. Auf Englisch schreibt auch die KI ihre Vorschläge auf Englisch
+
 ## 0.23.0
 
 - KIMS auf Englisch: Der Knopf „EN“ in der Kopfzeile stellt alles um, also Menüs, Felder, Auswahlwerte, Hinweise, Meldungen und Kataloge. „DE“ stellt zurück. Jede Person wählt für sich, der Browser merkt es sich

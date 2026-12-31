@@ -43,6 +43,10 @@ function row(s) {
     <p id="${id}-hint" class="hint">${esc(s.hint + standard + range)}${secret ? ` ${tr("Er gilt nur für die Adresse darüber und verfällt, wenn sie sich ändert.", "It only applies to the address above and expires when that changes.")}` : ""}</p></div></div>`;
 }
 
+/** Stand der Übersetzung aller Eingaben */
+const textsLine = (t) => tr(`Eingaben auf Deutsch und Englisch: ${t.translated} übersetzt, ${t.pending} ${t.pending === 1 ? "wartet" : "warten"} auf ihre Übersetzung.`, `Entries in German and English: ${t.translated} translated, ${t.pending} waiting for translation.`)
+  + (t.refused ? tr(` Bei ${t.refused} passte die Antwort des Modells nicht zum Original.`, ` For ${t.refused}, the answer of the model did not match the original.`) : "") + (t.pending && !t.ready ? tr(" Übersetzt wird, sobald hier ein Sprachmodell eingetragen ist.", " Translation starts as soon as a language model is entered here.") : "");
+
 function render() {
   const open = new Set([...$("ai-groups").querySelectorAll("details[open]")].map((d) => d.dataset.group));
   $("ai-groups").innerHTML = data.groups.map((g) => {
@@ -50,6 +54,7 @@ function render() {
     return `<details class="section" data-group="${g.id}" ${open.has(g.id) ? "open" : ""}><summary><span class="section-title">${esc(word(g.title))}</span><span class="sub">${own ? tr(`${own} eigene Werte`, `${own} own values`) : tr("alles Standard", "all default")}</span></summary>
       <div class="section-body"><p class="hint">${esc(g.text)}</p>${g.items.map(row).join("")}
       ${SERVICES[g.id] ? `<div class="chat-buttons">${SERVICES[g.id].map(([k, label]) => `<button type="button" class="secondary" data-test="${k}">${label}</button>`).join("")}</div><p class="msg" role="status" data-result="${g.id}"></p>` : ""}
+      ${g.id === "llm" ? `<p class="hint" id="ai-texts">${textsLine(data.texts)}</p>` : ""}
       ${g.id === "log" && state.user.admin ? `<button type="button" class="secondary" data-log>${tr("Protokoll anzeigen", "Show log")}</button><div id="ai-chat-log"></div>` : ""}</div></details>`;
   }).join("");
   $("ai-log").innerHTML = data.log.map((l) => `<li>${esc(word(l.detail))}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || `<li>${tr("Noch keine Änderungen.", "No changes yet.")}</li>`;

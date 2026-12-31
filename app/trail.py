@@ -29,8 +29,8 @@ IGNORED = {"vuln_feeds": {"tried_at", "checked_at", "error"}, "standards_feed": 
 ONCE = {"ai_drafts"}         # Vorschläge der KI löscht KIMS nach einigen Tagen, im Protokoll bleiben sie
 SECRET = re.compile(r"api_?key|password|passwort|secret|token$", re.I)
 MASKED = "(nicht protokolliert)"
-HUMAN, AI, IMPORT, INTERFACE, AUTO, UPDATE, BASELINE, OUTSIDE, RESTORED = ("Mensch", "KI, von einem Menschen ausgelöst", "Import einer Datei", "Schnittstelle", "automatischer Abgleich", "Vorbelegung oder Update", "Bestand vor dem Protokoll", "an KIMS vorbei geändert", "Wiederherstellung")
-SOURCES = [HUMAN, AI, IMPORT, RESTORED, INTERFACE, AUTO, UPDATE, BASELINE, OUTSIDE]
+HUMAN, AI, IMPORT, INTERFACE, AUTO, UPDATE, BASELINE, OUTSIDE, RESTORED, TRANSLATION = ("Mensch", "KI, von einem Menschen ausgelöst", "Import einer Datei", "Schnittstelle", "automatischer Abgleich", "Vorbelegung oder Update", "Bestand vor dem Protokoll", "an KIMS vorbei geändert", "Wiederherstellung", "Übersetzung")
+SOURCES = [HUMAN, AI, TRANSLATION, IMPORT, RESTORED, INTERFACE, AUTO, UPDATE, BASELINE, OUTSIDE]
 START = "0" * 64
 MAIN = "CREATE TABLE IF NOT EXISTS trail_head (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, hash TEXT NOT NULL);"
 SETTINGS = "CREATE TABLE IF NOT EXISTS trail_settings (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, keep INTEGER NOT NULL);"      # wie viele Stände sich wiederherstellen lassen
@@ -165,7 +165,8 @@ def _append(db, batch: str, source: str, changes: list[tuple]) -> None:
     logging.getLogger("uvicorn.error").info("Änderungsprotokoll: Eintrag %s, Prüfsumme %s", seq, prev)
 
 
-def _system(table: str, state: dict) -> str:
+def system_of(table: str, state: dict) -> str:
+    """Kennung der KI-Anwendung, zu der die Zeile gehört, sonst leer"""
     return state.get("id", "") if table == "systems" else state.get("system_id") or ""
 
 
@@ -179,7 +180,7 @@ def _compare(db, table: str, keys: list[str], touched) -> list[tuple]:
         state = _state(db, table, row) if row else None
         if state == before or (state is None and table in ONCE):
             continue
-        changes.append((table, key, last["version"] + 1 if last else 1, "gelöscht" if state is None else "geändert" if before else "angelegt", state, _system(table, state or before)))
+        changes.append((table, key, last["version"] + 1 if last else 1, "gelöscht" if state is None else "geändert" if before else "angelegt", state, system_of(table, state or before)))
     return changes
 
 
@@ -227,7 +228,7 @@ def sync(db, source: str) -> int:
             for r in db.execute("SELECT DISTINCT key FROM log.trail WHERE object = ?", (table,)).fetchall():
                 last = _last(db, table, r["key"])
                 if (before := json.loads(last["payload"])["state"]) is not None and table not in ONCE:
-                    changes.append((table, r["key"], last["version"] + 1, "gelöscht", None, _system(table, before)))
+                    changes.append((table, r["key"], last["version"] + 1, "gelöscht", None, system_of(table, before)))
     _append(db, secrets.token_hex(8), source, changes)
     return len(changes)
 
