@@ -42,7 +42,7 @@ cp .env.example .env       # to try it without the portal: set LOCAL_USER=lokal
 docker compose up -d --build
 ```
 
-Then open http://localhost:8780. On Windows without Docker, double-click `start-windows.bat` (needs Python 3.12 or newer, installs only into this folder). Otherwise with Python 3.12:
+Then open http://localhost:8780. On Windows without Docker, double-click `start-windows.bat` (needs Python 3.12 or newer, installs only into this folder). Settings for this computer, such as `DATASETS_TOKEN`, go into `data/local.env`, one `NAME=value` per line; Git ignores that file. Otherwise with Python 3.12:
 
 ```bash
 cd app && pip install -r requirements.txt
