@@ -211,6 +211,12 @@ class Answered(Strict):
     query: Query
 
 
+class Settings(Strict):
+    """Nur geänderte Werte. null setzt auf den Standard zurück. Geprüft wird in settings.py."""
+    revision: int
+    values: dict[str, bool | int | float | str | list[str] | None] = Field(max_length=100)
+
+
 class NewRisk(Strict):
     title: str
     category: str

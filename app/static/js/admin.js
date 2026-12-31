@@ -2,6 +2,7 @@
 import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { api } from "./api.js";
 import { openAccess } from "./access.js";
+import { openAi } from "./ai.js";
 import { initModel, openModel } from "./model.js";
 import { initCatalog, openCatalog } from "./risks.js";
 import { reads, state } from "./state.js";
@@ -36,7 +37,7 @@ function render() {
   renderChoice();
   $("prompt-text").value = textOf(p);
   $("prompt-note").textContent = common ? "Gilt für alles in dieser Gruppe und steht immer am Anfang." : "Steht hinter dem gemeinsamen Teil.";
-  $("prompt-model").textContent = prompts.address ? `${prompts.model} unter ${prompts.address}` : "noch nicht eingerichtet (LLM_BASE_URL)";
+  $("prompt-model").textContent = prompts.address ? `${prompts.model} unter ${prompts.address}` : "noch nicht eingerichtet, die Adresse steht oben unter „KI und Suche“";
   $("prompt-state").textContent = p.version ? `Version ${p.version}, ${p.user}, ${moment(p.at)}${p.text === p.default ? ", entspricht dem Standard" : ""}` : "Standard, noch nie geändert.";
   $("prompt-versions").innerHTML = p.versions.filter((v) => v.version !== p.version)
     .map((v) => `<details><summary>Version ${v.version}, ${esc(v.user)}, ${moment(v.at)}</summary><pre>${esc(v.text)}</pre></details>`).join("") || "Noch keine.";
@@ -66,6 +67,7 @@ function renderNav() {
 export async function openAdmin() {
   if (reads("admin.prompt")) prompts = await api.prompt();
   if (state.user.admin) { await openModel(); await openAccess(); }
+  if (reads("admin.ai")) await openAi();
   $("prompt-msg").textContent = "";
   $("admin").hidden = false;
   if (prompts) render();

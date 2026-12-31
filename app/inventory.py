@@ -13,6 +13,7 @@ from pathlib import Path
 import assist
 import config
 import causes
+import chatlog
 import criteria
 import datasets
 import fields
@@ -25,6 +26,7 @@ import prompts
 import risks
 import sbom
 import schema
+import settings
 import slide
 import sources
 import standards
@@ -61,13 +63,14 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + settings.TABLE + chatlog.TABLE)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
             measures.adopt(db)
             prompts.adopt(db, store.now())
         fields.load(db)
+        settings.load(db)
     _add_new_fields()
     _renew_sboms()
     _seed()
@@ -333,7 +336,7 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
             task.cancel()
     values = {**before, **generated}
     detail = (", ".join(f"{_titles([i])} (Prompt Version {own[i]['version']})" for i in criteria.IDS if i in ids)
-              + f", Modell {config.LLM_MODEL}, gemeinsamer Teil Version {common['version']}")
+              + f", Modell {settings.get('llm_model')}, gemeinsamer Teil Version {common['version']}")
     values["eu_ai"] = criteria.result(values)
     if values["risk"] and not schema.has_risk(values):
         detail += f". Risikostufe „{values['risk']}“ entfällt, weil es danach kein KI-System ist"
@@ -342,7 +345,7 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
     with store.writing() as db:
         _current(db, system_id, revision)       # inzwischen geändert? Dann nichts überschreiben
         kept = {k: o for k, o in origins.items() if k not in ids}
-        _store(db, system_id, values, _origins(before, values, kept, user, "ki", config.LLM_MODEL), user, "Von KI erzeugt", detail)
+        _store(db, system_id, values, _origins(before, values, kept, user, "ki", settings.get("llm_model")), user, "Von KI erzeugt", detail)
     return get(system_id)
 
 
@@ -385,7 +388,7 @@ async def assist_field(system_id: str, key: str, body, readable: list[str], user
         return found
     with store.writing() as db:
         find(db, system_id)         # inzwischen gelöscht?
-        return {"id": assist.keep(db, system_id, key, found, criteria.basis(values), user), "model": config.LLM_MODEL, **found}
+        return {"id": assist.keep(db, system_id, key, found, criteria.basis(values), user), "model": settings.get("llm_model"), **found}
 
 
 def confirm_field(system_id: str, revision: int, key: str, user: str) -> dict:

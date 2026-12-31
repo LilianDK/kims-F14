@@ -8,7 +8,7 @@ Grundlage der Texte ist die KI-Verordnung (EU) 2024/1689 mit den Änderungen dur
 import json
 import uuid
 
-import config
+import settings
 import criteria
 import llm
 import schema
@@ -192,7 +192,7 @@ async def ask(key: str, mode: str, common: str, own: str, content: str) -> dict:
 def keep(db, system_id: str, key: str, data: dict, basis: str, user: str) -> str:
     db.execute("DELETE FROM ai_drafts WHERE at < strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)", (f"-{KEEP_DAYS} days",))
     draft = uuid.uuid4().hex
-    db.execute("INSERT INTO ai_drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (draft, system_id, key, json.dumps(data, ensure_ascii=False), config.LLM_MODEL, basis, user, store.now()))
+    db.execute("INSERT INTO ai_drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (draft, system_id, key, json.dumps(data, ensure_ascii=False), settings.get("llm_model"), basis, user, store.now()))
     return draft
 
 

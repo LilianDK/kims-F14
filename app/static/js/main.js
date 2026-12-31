@@ -8,6 +8,9 @@ import { initNotes } from "./notes.js";
 import { initChat } from "./chat.js";
 import { initList, renderList } from "./list.js";
 import { discard, hasUnsaved, initDetail, openDetail } from "./detail.js";
+import { discardAi, aiDirty, initAi } from "./ai.js";
+import { initKnowledge, openKnowledge } from "./knowledge.js";
+import { translatePage } from "./lang.js";
 import { initPackages, openPackages } from "./packages.js";
 import { initSources, loadSources, openSources } from "./sources.js";
 import { initStandards, loadStandards, openStandards } from "./standards.js";
@@ -22,11 +25,11 @@ function upsert(system) {
   if (i < 0) state.systems.push(system); else state.systems[i] = system;
 }
 
-const ADMIN = ["admin.prompt", "admin.catalog"];
+const ADMIN = ["admin.prompt", "admin.catalog", "admin.ai"];
 const mayAdmin = () => state.user.admin || ADMIN.some(reads);
-const ALLOWED = { daten: () => reads("source.name"), vorgaben: () => reads("area.standards"), pakete: () => reads("area.sbom"), report: () => reads("area.report"), verwaltung: mayAdmin };
-const unsaved = () => hasUnsaved() || promptDirty() || accessDirty();
-const VIEWS = { daten: "sources", vorgaben: "standards", pakete: "packages", report: "report", verwaltung: "admin" };   // Adresse und Abschnitt der Seite
+const ALLOWED = { daten: () => reads("source.name"), vorgaben: () => reads("area.standards"), pakete: () => reads("area.sbom"), wissen: () => reads("action.chat"), report: () => reads("area.report"), verwaltung: mayAdmin };
+const unsaved = () => hasUnsaved() || promptDirty() || accessDirty() || aiDirty();
+const VIEWS = { daten: "sources", vorgaben: "standards", pakete: "packages", wissen: "knowledge", report: "report", verwaltung: "admin" };   // Adresse und Abschnitt der Seite
 const current = (id, on) => { if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current"); };
 /** Titel des Fensters und Fokus auf die Überschrift, damit auch ein Screenreader den Seitenwechsel meldet */
 function announce(focus) {
@@ -58,7 +61,7 @@ async function route() {
   if (!id) { renderList(); announce(true); return; }
   try {
     if (ALLOWED[id] && !ALLOWED[id]()) throw new Error(`Diese Ansicht darf die Rolle „${state.user.role}“ nicht sehen.`);
-    await (id === "daten" ? openSources() : id === "vorgaben" ? openStandards() : id === "pakete" ? openPackages() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : Promise.all([loadSources(), loadStandards()]).then(() => openDetail(id)));
+    await (id === "daten" ? openSources() : id === "vorgaben" ? openStandards() : id === "pakete" ? openPackages() : id === "wissen" ? openKnowledge() : id === "report" ? reload().then(openReport) : id === "verwaltung" ? reload().then(openAdmin) : Promise.all([loadSources(), loadStandards()]).then(() => openDetail(id)));
     scrollTo(0, 0);
     announce(true);
   } catch (err) {
@@ -91,7 +94,7 @@ function initNew() {
 
 function initLeave() {
   $("leave-stay").addEventListener("click", () => $("leave").close());
-  $("leave-go").addEventListener("click", () => { discard(); discardPrompt(); discardAccess(); $("leave").close(); location.hash = $("leave").dataset.target; });
+  $("leave-go").addEventListener("click", () => { discard(); discardPrompt(); discardAccess(); discardAi(); $("leave").close(); location.hash = $("leave").dataset.target; });
 }
 
 /** Nur auf dem eigenen Rechner: mit einer anderen Rolle schauen. Im Betrieb liefert der Server keine Rollen dafür. */
@@ -122,12 +125,14 @@ async function start() {
   $("notes-open").hidden = $("nav").hidden = false;
   initList();
   initChat();
+  initKnowledge();
   initPackages();
   initSources();
   initStandards();
   initReport();
   initAdmin();
   initAccess();
+  initAi();
   initPreview();
   $("nav-admin").hidden = !mayAdmin();
   initDetail(upsert, (id) => { state.systems = state.systems.filter((s) => s.id !== id); location.hash = ""; });
@@ -141,6 +146,7 @@ async function start() {
   announce(false);
 }
 
+translatePage();
 initTheme();
 initSeasons();
 initNotes();

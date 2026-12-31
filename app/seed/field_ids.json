@@ -198,5 +198,20 @@
   "material.Größe": 197,
   "material.Adresse": 198,
   "material.Von": 199,
-  "material.Am": 200
+  "material.Am": 200,
+  "setting.Einstellung": 201,
+  "setting.Wert": 202,
+  "setting.Stand": 203,
+  "setting.Von": 204,
+  "setting.Am": 205,
+  "question.Schritt": 206,
+  "question.Abfrage": 207,
+  "question.Wortlaut": 208,
+  "question.Weg": 209,
+  "question.Dauer": 210,
+  "question.Treffer": 211,
+  "question.Stand der Einstellungen": 212,
+  "question.Versionen der Prompts": 213,
+  "question.Von": 214,
+  "question.Am": 215
 }

@@ -4,6 +4,7 @@ import { accessDirty, openAccess } from "./access.js";
 import { api } from "./api.js";
 import { renderList, setupList } from "./list.js";
 import { state } from "./state.js";
+import { tr } from "./lang.js";
 
 const W = 188, H = 62, GAP_X = 58, GAP_Y = 22, PAD = 6;
 const LISTS = ["choice", "multi", "tests"];       // Arten mit pflegbaren Werten
@@ -21,26 +22,26 @@ function path(a, b, x, y) {
   return { d: `M${x(a) + W} ${line + (b.row > a.row ? 12 : -12)}H${x(a) + W + GAP_X / 2}V${y(b) + H / 2 + (b.row > a.row ? -12 : 12)}H${x(b)}` };
 }
 
-/** Kästen in Spalten und Zeilen, die KI-Anwendung reicht über alle Zeilen. */
-function renderPicture() {
-  const rows = Math.max(...data.objects.map((o) => o.row)) + 1, columns = Math.max(...data.objects.map((o) => o.column)) + 1;
+/** Kästen in Spalten und Zeilen, die KI-Anwendung reicht über alle Zeilen. Auch die Seite „Wissensgraph“ zeichnet damit. */
+export function drawModel(svg, model, chosen) {
+  const { objects, relations } = model, find = (id) => objects.find((o) => o.id === id);
+  const size = (o) => tr(`${o.size ?? o.attributes.length} Attribute`, `${o.size ?? o.attributes.length} attributes`);
+  const linked = (o) => relations.filter((r) => [r.from, r.to].includes(o.id)).map((r) => (r.from === o.id ? `${r.label} ${find(r.to).title}` : `${find(r.from).title} ${r.label}`)).join(", ");
+  const rows = Math.max(...objects.map((o) => o.row)) + 1, columns = Math.max(...objects.map((o) => o.column)) + 1;
   const x = (o) => PAD + o.column * (W + GAP_X), y = (o) => PAD + o.row * (H + GAP_Y), tall = rows * (H + GAP_Y) - GAP_Y;
-  $("m-svg").setAttribute("viewBox", `0 0 ${2 * PAD + columns * (W + GAP_X) - GAP_X} ${2 * PAD + tall}`);
-  $("m-svg").innerHTML = data.relations.map((r) => {
-    const [a, b] = [objectOf(r.from), objectOf(r.to)].sort((m, n) => m.column - n.column), way = path(a, b, x, y), flip = a.id !== r.from;
+  svg.setAttribute("viewBox", `0 0 ${2 * PAD + columns * (W + GAP_X) - GAP_X} ${2 * PAD + tall}`);
+  svg.innerHTML = relations.map((r) => {
+    const [a, b] = [find(r.from), find(r.to)].sort((m, n) => m.column - n.column), way = path(a, b, x, y), flip = a.id !== r.from;
     if (!way) return "";
     const [left, right] = flip ? [r.to_count, r.from_count] : [r.from_count, r.to_count];
     return `<g aria-hidden="true"><path class="relation" d="${way.d}"/>${way.line ? `
       <text class="relation-count" x="${x(a) + W + 4}" y="${way.line - 5}">${esc(left)}</text><text class="relation-count" x="${x(b) - 4}" y="${way.line - 5}" text-anchor="end">${esc(right)}</text>` : ""}</g>`;
-  }).join("") + data.objects.map((o) => {
+  }).join("") + objects.map((o) => {
     const high = o.id === "system" ? tall : H, middle = y(o) + high / 2;
-    return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === selected}" aria-label="${esc(o.title)} ${o.attributes.length} Attribute, ${esc(relationText(o))}">
-      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}" rx="8"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(o.title)}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${o.attributes.length} Attribute</text></g>`;
+    return `<g class="entity ${o.id === "system" ? "main" : ""}" role="button" tabindex="0" data-object="${o.id}" aria-pressed="${o.id === chosen}" aria-label="${esc(o.title)}, ${size(o)}. ${esc(linked(o))}">
+      <rect x="${x(o)}" y="${y(o)}" width="${W}" height="${high}" rx="8"/><text class="title" x="${x(o) + W / 2}" y="${middle - 2}">${esc(o.title)}</text> <text x="${x(o) + W / 2}" y="${middle + 17}">${size(o)}</text></g>`;
   }).join("");
 }
-
-const relationText = (o) => data.relations.filter((r) => [r.from, r.to].includes(o.id))
-  .map((r) => (r.from === o.id ? `${r.from_count} zu ${r.to_count} ${objectOf(r.to).title}` : `${r.to_count} zu ${r.from_count} ${objectOf(r.from).title}`)).join(", ");
 
 function renderObject() {
   const o = objectOf(selected), retired = data.fields.filter((f) => f.retired && f.object === selected);
@@ -56,7 +57,7 @@ function render() {
     const count = f.options.filter((o) => !o.retired).length;
     return `<button type="button" class="secondary" data-edit="${esc(f.key)}">${esc(f.label)}${f.object === "system" ? "" : `, ${esc(data.own_objects[f.object])}`} (${count})</button>`;
   }).join("");
-  renderPicture();
+  drawModel($("m-svg"), data, selected);
   renderObject();
   $("m-log").innerHTML = data.log.map((l) => `<li>${esc(l.detail)}<span class="sub">${esc(l.user)}, ${moment(l.at)}</span></li>`).join("") || "<li>Noch keine Änderungen.</li>";
 }

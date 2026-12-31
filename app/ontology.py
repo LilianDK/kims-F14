@@ -13,6 +13,9 @@ RELATIONS = [
     ("person", "system", "n", "n", "ist zugeordnet zu", ""),
     ("audit", "system", "n", "1", "protokolliert", ""),
     ("prompt", "criterion", "1", "n", "gibt die Anweisung für", ""),
+    ("prompt", "question", "n", "n", "steuert", ""),
+    ("setting", "question", "n", "n", "steuert", ""),
+    ("person", "question", "1", "n", "stellt", ""),
     ("role", "person", "1", "n", "gibt Rechte an", ""),
     ("system", "dataset", "1", "n", "wird getestet oder trainiert mit", ""),
     ("system", "source", "n", "n", "nutzt", ""),
@@ -37,3 +40,34 @@ RELATIONS = [
 
 def relations() -> list[dict]:
     return [dict(zip(("from", "to", "from_count", "to_count", "label", "airo"), r)) for r in RELATIONS]
+
+
+# Englische Bezeichnungen: Beziehungen, dann je Objekt Titel und Beschreibung
+LABELS = {"ordnet ein": "classifies", "prüft": "checks", "dokumentiert": "documents", "ist zugeordnet zu": "is assigned to", "protokolliert": "records", "gibt die Anweisung für": "gives the instruction for", "gibt Rechte an": "grants rights to",
+          "steuert": "controls", "stellt": "asks", "wird getestet oder trainiert mit": "is tested or trained with", "nutzt": "uses", "ist beschrieben durch": "is described by", "hat Risiko": "has risk", "setzt um": "implements",
+          "wird vorgestellt durch": "is presented by", "ist gezeigt in": "is shown in", "wird geprüft gegen": "is checked against", "ist bewertet durch": "is rated by", "enthält": "contains", "hat Sicherheitslücke": "has vulnerability",
+          "bewertet": "rates", "mindert": "mitigates", "erfüllt": "fulfils", "belegt": "gives evidence for", "ist Ursache von": "is a source of"}
+ENGLISH = {
+    "system": ("AI application", "Factsheet of an AI application or a purchased system. New fields are added here."),
+    "choice": ("Selection value", "Values of the selection fields, for example department codes. Maintained in the administration."),
+    "criterion": ("Element of Art. 3 No. 1", "Check whether it is an AI system. Seven fixed elements."),
+    "chapter": ("Documentation chapter", "Every save creates a new version."),
+    "person": ("Person", "Comes from the portal. The assignment to applications matters for roles that only see assigned ones."),
+    "audit": ("History entry", "Who changed what when. Remains after the application is deleted."),
+    "prompt": ("Prompt", "Instructions for the AI, for checks, for help with filling in and for the chat. Every part has its own versions."),
+    "setting": ("Setting", "Your own value for language model, text search, graph, chat or log. Without an entry the default applies. API keys are never stored here."),
+    "question": ("Question to the chat", "Log for admins. Entries expire after the set period."),
+    "role": ("Role", "Rights per field, view and action."),
+    "dataset": ("Dataset", "Test dataset or the validation or training dataset belonging to it. Only information about it, no data."),
+    "source": ("Data catalogue entry", "Data used by one or more AI applications. Only information about it, no data."),
+    "sbom": ("SBOM", "Uploaded bill of materials, an application can have several."),
+    "check": ("Risk check", "Whether a risk applies and how it is rated."),
+    "measure": ("Measure", "What is done against risks. A measure can mitigate several risks of an application and fulfil requirements."),
+    "assessment": ("VDE SPEC 90012 rating", "Level per indicator, basis of the management report."),
+    "requirement_check": ("Requirement state", "Whether a requirement is met, per AI application or for the whole organisation."),
+    "requirement": ("Requirement", "Requirement from Grundschutz++ (loaded from the BSI) or ISO/IEC 27001. Fixed."),
+    "slide": ("Slide", "A part of the slide in the marketing material. Without its own text it follows the factsheet."),
+    "material": ("Material", "Image, file or link in the marketing material."),
+    "component": ("Package", "Component from an SBOM. Equal packages connect applications in the package graph."),
+    "vulnerability": ("Vulnerability", "Known vulnerability in a package, from OSV.dev, NVD and CISA or entered manually. The matching runs only inside KIMS."),
+    "risk": ("Risk in the catalogue", "Macro risks are fixed, additional risks are maintained in the administration.")}

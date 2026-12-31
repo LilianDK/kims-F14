@@ -223,6 +223,10 @@ def entities(own: list[dict]) -> dict:
          [("Name", "Text", "wie im Portal"), ("Rolle", "Verweis"), ("Zugeordnete Anwendungen", "Verweise")]),
         ("audit", "Eintrag im Verlauf", 1, 4, "Wer hat wann was geändert. Bleibt auch nach dem Löschen der Anwendung.", [*_WHO, ("Aktion", "Text"), ("Einzelheit", "Text")]),
         ("prompt", "Prompt", 0, 1, "Anweisungen für die KI, für Prüfungen und für die Hilfe beim Ausfüllen. Je Merkmal und Feld eigene Versionen.", [("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
+        ("setting", "Einstellung", 0, 0, "Eigener Wert für Sprachmodell, Textsuche, Graph, Chat oder Protokoll. Ohne Eintrag gilt der Standard. API-Schlüssel stehen nie hier.",
+         [("Einstellung", "fest"), ("Wert", "Text"), ("Stand", "Zahl"), *_WHO]),
+        ("question", "Frage an den Chat", 0, 2, "Protokoll für Admins. Einträge verfallen nach der eingestellten Frist.",
+         [("Schritt", "fest", "Frage oder Text"), ("Abfrage", "fest", "Art aus dem festen Katalog"), ("Wortlaut", "Text", "nur wenn eingeschaltet"), ("Weg", "Text"), ("Dauer", "Zahl"), ("Treffer", "Zahl"), ("Stand der Einstellungen", "Zahl"), ("Versionen der Prompts", "Text"), *_WHO]),
         ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
         ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",
          [("Nr.", "Kennung", "vergibt KIMS"), ("Art", "Auswahl", ", ".join(datasets.ROLES.values())), ("Gehört zu Testdatensatz", "Verweis"), *profile]),
@@ -266,7 +270,7 @@ def entities(own: list[dict]) -> dict:
 
 
 # Attribute, die nach ihrer Bedeutung Namen von Personen enthalten. Vorschlag für den Datenkatalog, nicht geprüft. In freien Texten können Namen trotzdem stehen.
-_NAMES = {("person", "Name"), ("source", "Verantwortliche Person"), ("measure", "Verantwortlich")}
+_NAMES = {("person", "Name"), ("question", "Wortlaut"), ("source", "Verantwortliche Person"), ("measure", "Verantwortlich")}
 
 
 _MEANINGS = json.loads((Path(__file__).parent / "seed" / "meanings.json").read_text(encoding="utf-8"))      # Schlüssel wie in field_ids.json, für Attribute ohne Hinweis im Feld

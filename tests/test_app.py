@@ -414,7 +414,7 @@ def test_generation_errors_are_readable(client, monkeypatch):
     s = new(client, goal="Ziel")
     assert "kein Sprachmodell" in generate(client, s).json()["detail"]
     FakeLLM(monkeypatch, status=401)
-    assert "LLM_API_KEY" in generate(client, s).json()["detail"]
+    assert "API-Schlüssel" in generate(client, s).json()["detail"]
     FakeLLM(monkeypatch, error=httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED]"))
     assert "LLM_CA_FILE" in generate(client, s).json()["detail"]
     assert generate(client, new(client)).status_code == 400                    # Felder 6 bis 8 leer

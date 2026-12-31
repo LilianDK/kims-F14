@@ -70,5 +70,5 @@ def log_catalog(db, user: str, detail: str) -> None:
 def catalog_log(prefix: str = "") -> list[dict]:
     """Protokoll des Risikokatalogs, mit prefix „Feld “ das des Datenmodells"""
     with reading() as db:
-        test = "detail LIKE 'Feld „%'" if prefix else "detail NOT LIKE 'Feld „%' AND detail NOT LIKE 'Lücke %'"
+        test = "detail LIKE 'Feld „%'" if prefix else "detail NOT LIKE 'Feld „%' AND detail NOT LIKE 'Lücke %' AND detail NOT LIKE 'Einstellung „%'"
         return [dict(r) for r in db.execute(f"SELECT at, user, detail FROM catalog_log WHERE {test} ORDER BY id DESC LIMIT 200")]

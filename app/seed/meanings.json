@@ -135,5 +135,20 @@
  "source.dk_version": "Fassung oder Datum des Datenbestands.",
  "source.dk_department": "Abteilung, die für die Daten zuständig ist.",
  "source.dk_owner": "Person, die für die Daten zuständig ist.",
- "source.dk_security": "Wie vertraulich die Daten sind."
+ "source.dk_security": "Wie vertraulich die Daten sind.",
+ "setting.Einstellung": "Welche Einstellung geändert wurde.",
+ "setting.Wert": "Der eigene Wert, leer nach dem Zurücksetzen.",
+ "setting.Stand": "Laufende Nummer, die mit jedem Speichern steigt.",
+ "setting.Von": "Wer die Einstellung zuletzt geändert hat.",
+ "setting.Am": "Wann die Einstellung zuletzt geändert wurde.",
+ "question.Schritt": "Ob eine Frage beantwortet oder ein Text dazu formuliert wurde.",
+ "question.Abfrage": "Welche Art von Abfrage im Graphen lief.",
+ "question.Wortlaut": "Die Frage, wie sie eingegeben wurde. Kann Namen enthalten.",
+ "question.Weg": "Wie KIMS die Frage verstanden hat: Sprachmodell, feste Regeln oder fertige Abfrage.",
+ "question.Dauer": "Sekunden bis zur Antwort.",
+ "question.Treffer": "Zahl der Zeilen in der Antwort, beim Text der belegten Sätze.",
+ "question.Stand der Einstellungen": "Welcher Stand der Einstellungen galt.",
+ "question.Versionen der Prompts": "Welche Fassungen der Prompts das Modell bekam.",
+ "question.Von": "Wer gefragt hat.",
+ "question.Am": "Wann gefragt wurde."
 }

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import assist
-import config
+import settings
 import inventory
 import materials
 import prompts
@@ -125,7 +125,7 @@ async def suggest(system_id: str, key: str, notes: str, user: str) -> dict:
     found = await slide.ask(part, system, values, notes.strip())
     with store.writing() as db:
         inventory.find(db, system_id)
-        return {"id": assist.keep(db, system_id, f"slide.{key}", {"text": found["text"]}, slide.basis(part, values), user), "model": config.LLM_MODEL, **found}
+        return {"id": assist.keep(db, system_id, f"slide.{key}", {"text": found["text"]}, slide.basis(part, values), user), "model": settings.get("llm_model"), **found}
 
 
 # ---------- Mitgeliefertes ----------
