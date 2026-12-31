@@ -1152,7 +1152,7 @@
       "type": "application",
       "bom-ref": "kims-f14-app",
       "name": "kims-f14-app",
-      "version": "0.16.2",
+      "version": "0.17.0",
       "licenses": [
         {
           "license": {

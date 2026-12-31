@@ -22,7 +22,7 @@ function upsert(system) {
   if (i < 0) state.systems.push(system); else state.systems[i] = system;
 }
 
-const ADMIN = ["admin.prompt", "admin.catalog"];
+const ADMIN = ["admin.prompt", "admin.catalog", "admin.trail"];
 const mayAdmin = () => state.user.admin || ADMIN.some(reads);
 const ALLOWED = { daten: () => reads("source.name"), vorgaben: () => reads("area.standards"), pakete: () => reads("area.sbom"), report: () => reads("area.report"), verwaltung: mayAdmin };
 const unsaved = () => hasUnsaved() || promptDirty() || accessDirty();

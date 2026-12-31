@@ -1,0 +1,19 @@
+{{- if .Values.logDatabase.separateVolume }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "kims.fullname" . }}-log
+  labels:
+    {{- include "kims.labels" (list . "app") | nindent 4 }}
+  annotations:
+    # Das Änderungsprotokoll bleibt erhalten, auch wenn die App in Argo CD gelöscht wird
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ .Values.persistence.accessMode }}]
+  {{- with .Values.logDatabase.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.logDatabase.size }}
+{{- end }}

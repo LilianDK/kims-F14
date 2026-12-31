@@ -29,6 +29,7 @@ import slide
 import sources
 import standards
 import store
+import trail
 import textsearch
 import vcio
 import vulns
@@ -61,7 +62,7 @@ def init() -> None:
                 system_id TEXT PRIMARY KEY REFERENCES systems (id) ON DELETE CASCADE, revision INTEGER NOT NULL, data TEXT NOT NULL,
                 user TEXT NOT NULL, at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS seeded (key TEXT PRIMARY KEY);
-        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE)
+        """ + datasets.TABLE + sbom.TABLES + prompts.TABLE + assist.TABLE + risks.TABLES + model.TABLE + vulns.TABLES + sources.TABLES + standards.TABLES + measures.TABLES + textsearch.TABLE + slide.TABLE + materials.TABLE + lineage.TABLE + trail.SETTINGS)
         with db:
             sbom.upgrade(db, _delivered())
             model.start(db)
@@ -339,7 +340,7 @@ async def generate_criteria(system_id: str, revision: int, ids: list[str] | None
         detail += f". Risikostufe „{values['risk']}“ entfällt, weil es danach kein KI-System ist"
         values["risk"] = ""
     values = _clean(values, before)
-    with store.writing() as db:
+    with trail.by(trail.AI), store.writing() as db:
         _current(db, system_id, revision)       # inzwischen geändert? Dann nichts überschreiben
         kept = {k: o for k, o in origins.items() if k not in ids}
         _store(db, system_id, values, _origins(before, values, kept, user, "ki", config.LLM_MODEL), user, "Von KI erzeugt", detail)
@@ -383,7 +384,7 @@ async def assist_field(system_id: str, key: str, body, readable: list[str], user
     found = await assist.ask(key, body.mode, common["text"], own["text"], assist.material(key, values, body.notes.strip(), body.draft.strip(), body.wish.strip()))
     if body.mode == "check":
         return found
-    with store.writing() as db:
+    with trail.by(trail.AI), store.writing() as db:
         find(db, system_id)         # inzwischen gelöscht?
         return {"id": assist.keep(db, system_id, key, found, criteria.basis(values), user), "model": config.LLM_MODEL, **found}
 
@@ -518,7 +519,7 @@ def add_sbom(system_id: str, name: str, content: bytes, user: str) -> dict:
         raise store.Invalid("Der Dateiname fehlt oder ist zu lang.")
     with store.checked():
         parsed = sbom.parse(content)
-    with store.writing() as db:
+    with trail.by(trail.IMPORT), store.writing() as db:
         find(db, system_id)
         sbom.replace(db, system_id, uuid.uuid4().hex, name, parsed, "", user, store.now())
         store.log(db, system_id, user, "SBOM hochgeladen", f"{name}, {len(parsed['components'])} Einträge")

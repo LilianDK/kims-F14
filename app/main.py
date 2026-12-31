@@ -6,6 +6,8 @@ Aufbau:
   schema.py     Datenmodell: Felder des Factsheets und Kapitel der Dokumentation
   model.py      Eigene Felder aus der Verwaltung und Beschreibung aller Objekte
   store.py      Zugang zu SQLite, Protokoll und Fehlermeldungen
+  trail.py      Änderungsprotokoll in der Log-Datenbank: jede Änderung als neue Version, mit Prüfsummen verkettet
+  history.py    Änderungsprotokoll lesen, filtern und frühere Stände wiederherstellen
   inventory.py  Speichern der KI-Anwendungen, mit Versionen
   catalogs.py   Speichern der Kataloge, die für alle Anwendungen gelten
   fields.py     Speichern der eigenen Felder
@@ -52,6 +54,7 @@ import api_catalogs
 import api_chat
 import api_marketing
 import api_systems
+import api_trail
 import catalogs
 import chat
 import config
@@ -69,6 +72,7 @@ import slide
 import sources
 import standardfeed
 import store
+import trail
 import vcio
 import vulnfeeds
 import vulns
@@ -80,10 +84,13 @@ CSP = "default-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'n
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    inventory.init()
-    access.refresh()
-    access.init()
-    marketing.seed()
+    trail.start(store.reading)
+    with trail.acting(trail.Actor("KIMS", trail.UPDATE)):
+        inventory.init()
+        access.refresh()
+        access.init()
+        marketing.seed()
+        trail.start(store.reading, trail.UPDATE)       # was beim Einrichten an store.writing() vorbeiging
     if config.VULN_UPDATE:
         vulnfeeds.loop.start()
     if config.STANDARDS_UPDATE:
@@ -106,7 +113,8 @@ async def guard(request: Request, call_next):
     if request.method not in ("GET", "HEAD") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         response = JSONResponse({"detail": "Verboten"}, 403)
     else:
-        response = await call_next(request)
+        with trail.acting(trail.Actor("KIMS", trail.HUMAN)):        # die Person trägt access.py ein
+            response = await call_next(request)
     response.headers["Content-Security-Policy"] = CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
@@ -114,7 +122,7 @@ async def guard(request: Request, call_next):
     return response
 
 
-STATUS = {store.Invalid: 400, store.NotFound: 404, store.Conflict: 409, llm.LLMError: 502}
+STATUS = {store.Invalid: 400, store.NotFound: 404, store.Conflict: 409, store.Unlogged: 503, llm.LLMError: 502}
 
 
 async def readable_error(_request, exc):
@@ -179,7 +187,7 @@ def get_schema(user: LoggedIn):
                       "likelihood": risks.LIKELIHOOD, "impact": risks.IMPACT}}
 
 
-PARTS = (api_systems, api_marketing, api_catalogs, api_chat, api_admin)
+PARTS = (api_systems, api_marketing, api_catalogs, api_chat, api_admin, api_trail)
 for part in PARTS:
     app.include_router(part.api)
 app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

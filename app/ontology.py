@@ -12,6 +12,7 @@ RELATIONS = [
     ("chapter", "system", "n", "1", "dokumentiert", ""),
     ("person", "system", "n", "n", "ist zugeordnet zu", ""),
     ("audit", "system", "n", "1", "protokolliert", ""),
+    ("trail", "system", "n", "1", "hält jede Änderung fest an", ""),
     ("prompt", "criterion", "1", "n", "gibt die Anweisung für", ""),
     ("role", "person", "1", "n", "gibt Rechte an", ""),
     ("system", "dataset", "1", "n", "wird getestet oder trainiert mit", ""),

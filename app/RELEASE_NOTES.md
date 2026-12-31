@@ -3,6 +3,15 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.17.0
+
+- Änderungsprotokoll: Jede Änderung an jedem Eintrag ergibt eine neue Version, mit Person, Zeitpunkt, Rolle, Quelle, altem und neuem Wert. Das gilt für alles in KIMS, auch für Dateien, Rollen, Prompts, das Datenmodell und Löschungen
+- Es liegt in einer eigenen Log-Datenbank und lässt sich nur ergänzen. Prüfsummen zeigen, ob jemand nachträglich etwas geändert hat. Lässt sich das Protokoll nicht schreiben, speichert KIMS auch die Änderung nicht
+- Admins können frühere Stände wiederherstellen, zum Start die letzten 10 je Eintrag. Die Zahl steht in der Verwaltung. Gelöschte Anwendungen kommen mit allem zurück, was dabei gelöscht wurde
+- Filtern nach Anwendung, Bereich, Person, Quelle und Zeitraum, Suche in allen Werten, Export als Excel und als Rohdaten
+- Der Bestand steht ab diesem Update als erster Eintrag im Protokoll. Was davor geändert wurde, ist weiter nur im Verlauf zu sehen
+- Neues Recht „Änderungsprotokoll sehen“, zum Start nur für Admins
+
 ## 0.16.2
 
 - Marketing Material: Wer den Reiter sieht, kann Folie, Bilder und Dateien jetzt auch herunterladen. Das Recht „Exportieren“ ist dafür nicht mehr nötig, für Berichte und Listen gilt es weiter

@@ -481,6 +481,30 @@
       <button class="secondary" type="submit">Schwellen speichern</button></form>
     <details><summary>Protokoll des Katalogs</summary><ol id="k-log" class="history"></ol></details>
   </section>
+  <section id="trail-panel" class="panel" data-can="admin.trail">
+    <div class="results-head"><h2 tabindex="-1" data-en="Change log">Änderungsprotokoll</h2><span class="spacer"></span>
+      <a id="t-xlsx" data-can="action.export" class="button" href="#" download data-en="Export to Excel">Als Excel exportieren</a>
+      <a id="t-jsonl" data-can="action.export" class="button" href="#" download data-en="Raw data (JSON)">Rohdaten (JSON)</a></div>
+    <p class="hint" data-en="Every change to every entry, with person, time, source, old and new value. Entries cannot be changed or deleted.">Jede Änderung an jedem Eintrag, mit Person, Zeitpunkt, Quelle, altem und neuem Wert. Einträge lassen sich weder ändern noch löschen.</p>
+    <p id="t-check" class="notice" role="status"></p>
+    <form id="t-keep-form" class="inline-form"><label for="t-keep" data-en="Restorable versions per entry">Wiederherstellbare Stände je Eintrag</label><input id="t-keep" class="input short" type="number" min="1" max="1000" required>
+      <button class="secondary" type="submit" data-en="Save">Speichern</button><span class="sub" data-en="Older versions stay visible in the log.">Ältere Stände bleiben im Protokoll sichtbar.</span></form>
+    <div id="t-filters" class="filters">
+      <input id="t-q" class="input" type="search" maxlength="200" placeholder="In allen Werten suchen …" data-en-placeholder="Search all values …" aria-label="Protokoll durchsuchen" data-en-aria-label="Search the log">
+      <select id="t-system" class="input" aria-label="Nach KI-Anwendung filtern" data-en-aria-label="Filter by AI application"></select>
+      <select id="t-object" class="input" aria-label="Nach Bereich filtern" data-en-aria-label="Filter by area"></select>
+      <select id="t-user" class="input" aria-label="Nach Person filtern" data-en-aria-label="Filter by person"></select>
+      <select id="t-source" class="input" aria-label="Nach Quelle filtern" data-en-aria-label="Filter by source"></select>
+      <label class="date-filter"><span data-en="From">Von</span> <input id="t-since" class="input" type="date"></label>
+      <label class="date-filter"><span data-en="To">Bis</span> <input id="t-until" class="input" type="date"></label>
+      <button id="t-reset" class="ghost" type="button" data-en="Reset">Zurücksetzen</button>
+    </div>
+    <p id="t-count" class="hint" role="status"></p>
+    <div id="t-msg" class="msg" role="status"></div>
+    <ol id="t-list" class="history trail"></ol>
+    <button id="t-more" class="secondary" type="button" hidden data-en="Show more">Weitere anzeigen</button>
+    <details><summary data-en="What the log leaves out">Was nicht im Protokoll steht</summary><ul id="t-exempt" class="plain-lines"></ul></details>
+  </section>
 </div>
 
 <div id="detail" hidden>
@@ -593,7 +617,7 @@
         </form>
         <div id="chapter-old"></div>
       </section>
-      <section class="panel" data-can="area.history"><h2>Verlauf</h2><ol id="history" class="history"></ol></section>
+      <section class="panel" data-can="area.history"><div class="results-head"><h2>Verlauf</h2><span class="spacer"></span><button id="history-all" class="secondary" type="button" data-can="admin.trail" data-en="Old and new values">Alte und neue Werte</button></div><ol id="history" class="history"></ol></section>
     </div>
     <div id="pane-marketing" class="side" role="tabpanel" aria-labelledby="tab-marketing" hidden>
       <section class="panel" data-can="area.marketing">

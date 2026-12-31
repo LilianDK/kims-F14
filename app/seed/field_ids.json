@@ -198,5 +198,15 @@
   "material.Größe": 197,
   "material.Adresse": 198,
   "material.Von": 199,
-  "material.Am": 200
+  "material.Am": 200,
+  "trail.Nr.": 221,
+  "trail.Am": 222,
+  "trail.Von": 223,
+  "trail.Quelle": 224,
+  "trail.Anfrage": 225,
+  "trail.Gehört zu": 226,
+  "trail.Version": 227,
+  "trail.Aktion": 228,
+  "trail.Stand": 229,
+  "trail.Prüfsumme": 230
 }

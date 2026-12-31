@@ -16,7 +16,7 @@ TABLE = "CREATE TABLE IF NOT EXISTS attribute_kinds (id TEXT PRIMARY KEY, kind T
 # ---------- Woher ----------
 _SAVED, _NUMBERED = "KIMS beim Speichern", "KIMS beim Anlegen"
 _OBJECTS = {
-    "system": "Eingabe im Factsheet", "choice": "Verwaltung, Datenmodell", "chapter": "Eingabe in der Dokumentation", "person": "Anmeldung im Portal", "audit": "KIMS bei jeder Änderung", "prompt": "Mitgeliefert, änderbar in der Verwaltung",
+    "system": "Eingabe im Factsheet", "choice": "Verwaltung, Datenmodell", "chapter": "Eingabe in der Dokumentation", "person": "Anmeldung im Portal", "audit": "KIMS bei jeder Änderung", "trail": "KIMS bei jeder Änderung", "prompt": "Mitgeliefert, änderbar in der Verwaltung",
     "role": "Verwaltung, Rollen und Rechte", "dataset": "Eingabe im Datenprofil", "source": "Eingabe im Datenkatalog", "sbom": "Hochgeladene SBOM-Datei", "component": "Hochgeladene SBOM-Datei", "check": "Eingabe bei den Risiken",
     "measure": "Eingabe bei den Maßnahmen", "assessment": "Eingabe in der Bewertung", "requirement_check": "Eingabe bei den Vorgaben", "requirement": "Grundschutz++ vom BSI, Anhang A der ISO 27001 mitgeliefert",
     "vulnerability": "OSV.dev, NVD und CISA, oder von Hand erfasst", "risk": "Mitgeliefert, Additional Risks aus der Verwaltung", "criterion": "KI-Vorschlag oder Eingabe in Kapitel A1", "slide": "Factsheet, KI-Vorschlag oder Eingabe",
@@ -55,7 +55,7 @@ def used(object_id: str, key: str) -> list[str]:
 
 
 # ---------- Fachlich oder technisch ----------
-_OWN_TECHNICAL = {"audit", "prompt", "role", "sbom", "component"}
+_OWN_TECHNICAL = {"audit", "trail", "prompt", "role", "sbom", "component"}
 _TECH = re.compile(r"(^|_)(id|ids|_id|uuid|rev|revision|hash|sha|token|tokens|tls|url|key|ref|chunks?|position|created|updated|uploaded|at|by|path|file|filename|ext|error|host|port|dir|index|width|height|scale|size|sort|slot|prefix|regex|anchor|failed|password|configured|reachable|available|prompt|provider|base64|mode|as|y)$")
 _TECH_NAMES = {"active", "admin", "stored_as", "in_table", "whisper_model", "llm", "llm_model", "model", "llm_context", "rerank", "embed", "embedding_weight", "top", "bottom", "left", "right", "gap", "columns", "column", "layout", "tint", "accent", "align",
                "landscape", "overlap", "progress", "lanes", "options", "settings", "custom", "preset", "format", "hops", "rerank_model", "min_certainty", "min_share", "history_turns", "commits", "branch", "n", "count", "data", "tree", "parent", "lang", "rows", "tables", "field", "old", "before", "after", "show", "search", "unread", "part_filter", "docsi", "seen", "reranked", "review_failed", "slug"}

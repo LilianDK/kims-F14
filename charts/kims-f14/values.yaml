@@ -47,6 +47,12 @@ persistence:
   size: 3Gi
   storageClass: "" # leer = Standard-StorageClass des Clusters
   accessMode: ReadWriteOnce
+# Log-Datenbank kims-log.db mit dem Änderungsprotokoll. Sie wächst mit jeder Änderung und gehört zusammen mit kims.db in dieselbe Sicherung.
+# separateVolume: eigenes PVC, zum Beispiel für eigene Aufbewahrung. Vor dem Umstellen kims-log.db dorthin kopieren.
+logDatabase:
+  separateVolume: false
+  size: 5Gi
+  storageClass: "" # leer = Standard-StorageClass des Clusters
 # Externer Zugriff läuft über HTTPRoute/ListenerSet der Plattform (Gateway API),
 # die auf den Service der App zeigt.
 service:

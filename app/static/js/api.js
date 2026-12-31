@@ -107,5 +107,11 @@ export const api = {
   removeMaterial: (s, m) => request(`${system(s.id)}/materials/${m.id}`, "DELETE"),
   materialUrl: (s, m) => `${system(s.id)}/materials/${m.id}/content`,
   pdfUrl: (s) => `${system(s.id)}/pdf`,
+  trail: (filters) => request(`api/trail?${new URLSearchParams(filters)}`),
+  trailCheck: () => request("api/trail/check"),
+  trailState: (seq) => request(`api/trail/${seq}`),
+  trailUrl: (kind, filters) => `api/trail/export.${kind}?${new URLSearchParams(filters)}`,
+  saveKeep: (revision, keep) => request("api/trail/settings", "PUT", { revision, keep }),
+  restore: (seq) => request(`api/trail/${seq}/restore`, "POST"),
   exportUrl: (s) => `${system(s.id)}/export`,
 };

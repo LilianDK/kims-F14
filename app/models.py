@@ -276,3 +276,7 @@ class Person(Strict):
     name: str
     role_id: str
     systems: list[str] = []
+
+
+class KeepUpdate(Revision):
+    keep: int

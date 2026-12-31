@@ -12,6 +12,7 @@ import { renderUsed } from "./sources.js";
 import { initSboms, renderSboms } from "./packages.js";
 import { assessmentDirty, discardAssessment, initAssessment, renderAssessment } from "./vcio.js";
 import { initMeasures } from "./measures.js";
+import { showTrailOf } from "./trail.js";
 import { discardMarketing, initMarketing, marketingDirty, renderMarketing } from "./marketing.js";
 import { initShots, renderShots } from "./shots.js";
 import { discardRisks, initRisks, renderRisks, risksDirty } from "./risks.js";
@@ -180,6 +181,7 @@ export function initDetail(changed, removed) {
   initRisks(accept);
   initMeasures(accept);
   initMarketing(accept);
+  $("history-all").addEventListener("click", () => { showTrailOf(current); location.hash = "verwaltung"; });
   initShots(() => { showTab("marketing", true); $("mk-image-add").focus(); });
   $("sheet").addEventListener("input", (e) => { if (!e.target.closest(".assist")) dirty.sheet = true; });      // Stichpunkte an die KI gehören nicht zum Factsheet
   $("sheet").addEventListener("submit", (e) => {

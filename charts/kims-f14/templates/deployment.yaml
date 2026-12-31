@@ -54,6 +54,10 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            {{- if .Values.logDatabase.separateVolume }}
+            - name: log
+              mountPath: /log
+            {{- end }}
             - name: tmp
               mountPath: /tmp
             {{- if .Values.llm.caConfigMap }}
@@ -69,6 +73,11 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- if .Values.logDatabase.separateVolume }}
+        - name: log
+          persistentVolumeClaim:
+            claimName: {{ include "kims.fullname" . }}-log
+        {{- end }}
         - name: tmp
           emptyDir: {}
         {{- with .Values.llm.caConfigMap }}

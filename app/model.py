@@ -19,6 +19,7 @@ import schema
 import slide
 import sources
 import standards
+import trail
 import vulns
 
 TABLE = """
@@ -222,6 +223,8 @@ def entities(own: list[dict]) -> dict:
         ("person", "Person", 1, 3, "Kommt aus dem Portal. Die Zuordnung zu Anwendungen zählt für Rollen, die nur zugeordnete sehen.",
          [("Name", "Text", "wie im Portal"), ("Rolle", "Verweis"), ("Zugeordnete Anwendungen", "Verweise")]),
         ("audit", "Eintrag im Verlauf", 1, 4, "Wer hat wann was geändert. Bleibt auch nach dem Löschen der Anwendung.", [*_WHO, ("Aktion", "Text"), ("Einzelheit", "Text")]),
+        ("trail", "Eintrag im Änderungsprotokoll", 0, 5, "Jede Änderung an jedem Eintrag als neue Version, in der Log-Datenbank. Lässt sich nur ergänzen, nicht ändern oder löschen.",
+         [("Nr.", "Kennung", "vergibt KIMS"), *_WHO, ("Quelle", "Auswahl", ", ".join(trail.SOURCES)), ("Anfrage", "Text"), ("Gehört zu", "Verweis"), ("Version", "Zahl"), ("Aktion", "Auswahl", "angelegt, geändert, gelöscht, Lücke"), ("Stand", "langer Text"), ("Prüfsumme", "Text")]),
         ("prompt", "Prompt", 0, 1, "Anweisungen für die KI, für Prüfungen und für die Hilfe beim Ausfüllen. Je Merkmal und Feld eigene Versionen.", [("Version", "Zahl"), ("Text", "langer Text"), *_WHO]),
         ("role", "Rolle", 0, 3, "Rechte je Feld, Ansicht und Aktion.", [("Name", "Text"), ("Geltungsbereich", "Auswahl", "alle Anwendungen oder nur zugeordnete"), ("Rechte", "je Feld", "kein Zugriff, lesen, bearbeiten")]),
         ("dataset", "Datensatz", 3, 0, "Testdatensatz oder dazu gehörender Validierungs- oder Trainingsdatensatz. Hier stehen nur Angaben, keine Daten.",

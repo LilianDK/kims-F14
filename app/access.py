@@ -26,10 +26,11 @@ import inventory
 import marketing
 import measures
 import model
-import store
 import schema
 import slide
 import sources
+import store
+import trail
 from portal import User, current_user
 
 ADMIN, DEFAULT_ROLE = "admin", "guest"
@@ -39,6 +40,9 @@ WORDS = {"": "kein Zugriff", "read": "lesen", "edit": "bearbeiten", "yes": "erla
 START_EDIT = {"tests": "developer", "hosting": "architect"}      # dazu diese Rolle bei mitgelieferten Feldern
 LIKE = "risk"      # Startrechte neuer Felder: wie bei diesem Feld
 SCOPES = {"all": "alle Anwendungen", "own": "nur zugeordnete"}
+
+
+TRAIL = "admin.trail"
 
 
 def _resources() -> list[dict]:
@@ -74,6 +78,7 @@ def _resources() -> list[dict]:
     add("Schnittstellen", "interface.evaluation", "Evaluation: Testergebnisse übergeben", "yes", hint="Für Personen. Ein Programm wie MLflow meldet sich mit einem eigenen Schlüssel an, siehe README.")
     add("Verwaltung", "admin.prompt", "Prompt sehen und ändern", "yes")
     add("Verwaltung", "admin.catalog", "Risikokatalog sehen, Additional Risks und Schwellen der Risikomatrix pflegen", "yes")
+    add("Verwaltung", TRAIL, "Änderungsprotokoll sehen", "yes", hint="Zeigt alle früheren und neuen Werte, auch aus Feldern, die die Rolle sonst nicht lesen darf. Früheres wiederherstellen kann nur ein Admin.")
     return rows
 
 
@@ -257,9 +262,10 @@ def _load(name: str, role_id: str | None) -> Access:
 
 
 def current_access(request: Request, user: Annotated[User, Depends(current_user)]) -> Access:
-    if config.LOCAL_USER and user.is_admin:
-        return _load(user.name, request.cookies.get(LOCAL_COOKIE) or ADMIN)
-    return _load(user.name, ADMIN if user.is_admin else None)
+    local = request.cookies.get(LOCAL_COOKIE) if config.LOCAL_USER and user.is_admin else None
+    found = _load(user.name, local or (ADMIN if user.is_admin else None))
+    trail.identify(found.name, found.role, f"{request.method} {getattr(request.scope.get('route'), 'path', request.url.path)}")
+    return found
 
 
 def remember(name: str) -> None:
