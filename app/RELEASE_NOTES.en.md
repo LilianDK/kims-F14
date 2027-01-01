@@ -2,6 +2,11 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.28.0
+
+- Data catalogue: attributes of firefly-ARC read from the source code again. Labels and selection lists of the project references are now objects of their own because admins maintain them in firefly. Classification, critical infrastructure sector and topics refer to them
+- The SharePoint link of the project references no longer exists in firefly-ARC. The translations of references and CVs and their lineage are new
+
 ## 0.27.0
 
 - Dataset documentation from docsi data: the new application for datasets reports what is documented for each AI system. KIMS shows it with links next to the datasets and in the chapters B1 and B2

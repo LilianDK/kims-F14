@@ -51,7 +51,10 @@ TECHNICAL = {
                        "DocsiResult": "*", "SendRequest": "*", "SendResult": "*", "SendOutcome": "*", "Settings": "*", "ProcessedDocument": "unread", "Item": "source", "Meeting": "source",
                        "Month": "*", "Lane": "*", "Transfer": "*"},
     "hornet-ARC": {"meta": "*", "Referenz": "-refnr", "DokumentIn": "inhalt_base64"},
-    "firefly-ARC": {**_MODEL, "Profil": "ownerId", "Profilversion": "ownerId nameKey", "Projekt": "hornet"},
+    "firefly-ARC": {**_MODEL, "Profil": "ownerId", "Profilversion": "ownerId nameKey", "Projekt": "hornet",
+                    "Auswahlliste": "updatedBy", "Feldbezeichnungen": "updatedBy", "Listeneintrag": "frueher", "Sprachfassungen": "source state model prompt_version user",
+                    "Uebersetzung": "refId feld source model prompt_version user", "Profiluebersetzung": "ownerId run source target count model prompt_version",
+                    "ReferenzIn": "geaendert", "Referenz": "geaendert uebersetzung"},
     "quackflow-F14": {**_MODEL, "Profilversion": "llm system_prompt", "Variable": "type regex scope", "SystemPrompt": "*", "NewVersion": "llm", "NewProfile": "llm", "Archived": "*",
                       "Extraction": "multi method"},
 }

@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.28.0
+
+- Datenkatalog: Attribute von firefly-ARC neu aus dem Quellcode gelesen. Bezeichnungen und Auswahllisten der Projektreferenzen sind jetzt eigene Objekte, weil Admins sie in firefly pflegen. Klassifizierung, KRITIS-Sektor und Themen verweisen darauf
+- Der SharePoint-Link der Projektreferenzen ist bei firefly-ARC entfallen. Neu sind die Übersetzungen von Referenzen und Lebensläufen samt Herkunft
+
 ## 0.27.0
 
 - Datensatz-Dokumentation aus docsi data: Die neue Anwendung für Datensätze meldet je KI-System, was dokumentiert ist. KIMS zeigt es mit Links bei den Datensätzen und in den Kapiteln B1 und B2
