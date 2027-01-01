@@ -3,6 +3,14 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.29.0
+
+- Das Feld „Status“ der KI-Anwendungen ist entfallen, in der Liste, im Factsheet und in den Exporten. Wo die Anwendung steht, sagt der KI-Lebenszyklus
+- In vorhandenen Datenbanken ist das Feld stillgelegt: Eingetragene Werte bleiben gespeichert, und ein Admin kann es in der Verwaltung unter „Datenmodell“ wieder aktivieren
+- Der KI-Lebenszyklus hat noch sechs Phasen: „Kontinuierliche Validierung“ und „Neubewertung“ sind entfallen. Wo eine davon schon eingetragen ist, bleibt sie stehen, bis jemand eine andere wählt
+- Filter zeigen stillgelegte Werte nur noch, solange ein Eintrag sie nutzt
+- Behoben: Legte ein Admin das Feld „Status“ selbst still, ließ sich KIMS für Admins nicht mehr öffnen
+
 ## 0.28.1
 
 - Sicherheit: Sehr tief verschachteltes JSON in einer Anfrage oder SBOM konnte KIMS im Container abstürzen lassen. Es wird jetzt vorher abgewiesen

@@ -2,7 +2,7 @@
 import { $, errorHtml, esc, moment, option } from "./dom.js";
 import { api } from "./api.js";
 import { control, fitTextareas, plain, readFields } from "./fields.js";
-import { edits, empty, fieldOf, nameOf, reads, shown, state } from "./state.js";
+import { edits, empty, fieldOf, filterOptions, nameOf, reads, shown, state } from "./state.js";
 import { tr, word } from "./lang.js";
 
 const ROLES = { test: tr("Testdaten", "Test data"), validation: tr("Validierungsdaten", "Validation data"), training: tr("Trainingsdaten", "Training data") };
@@ -129,7 +129,7 @@ function render() {
 export async function openSources() {
   [models] = await Promise.all([api.sourceAttributes(), loadSources()]);
   $("dk-filters").innerHTML = fields().filter((f) => f.filter && f.options?.length).map((f) => `<select class="input" data-field="${esc(f.key)}" aria-label="${tr(`Nach ${esc(word(f.label))} filtern`, `Filter by ${esc(word(f.label))}`)}"><option value="">${tr(`${esc(word(f.label))}: alle`, `${esc(word(f.label))}: all`)}</option>
-    ${f.options.map((o) => `<option value="${esc(o.id)}">${esc(word(o.label))}</option>`).join("")}<option value="(offen)">${tr("offen", "open")}</option></select>`).join("");
+    ${filterOptions(f, data.sources)}<option value="(offen)">${tr("offen", "open")}</option></select>`).join("");
   $("dk-app").innerHTML = `<option value="">${tr("Alle KI-Anwendungen", "All AI applications")}</option>${state.systems.map((s) => `<option value="${esc(s.id)}">${esc(s.values.name)}</option>`).join("")}`;
   $("dk-add").hidden = !mayCreate();
   $("dk-msg").textContent = "";

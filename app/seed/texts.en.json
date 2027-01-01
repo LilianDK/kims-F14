@@ -169,6 +169,7 @@
 "Alle Abteilungen, die mit der Anwendung arbeiten. Kürzel pflegt ein Admin in der Verwaltung unter „Datenmodell“.": "All departments that work with the application. An administrator maintains the codes in the administration under “Data model”.",
 "Fasst Anwendungen zusammen, die zusammengehören": "Groups applications that belong together",
 "Phasen nach ISO/IEC 22989:2022, Kapitel 6": "Phases following ISO/IEC 22989:2022, clause 6",
+"In Anlehnung an ISO/IEC 22989:2022, Kapitel 6": "Based on ISO/IEC 22989:2022, clause 6",
 "Verarbeitet die Anwendung möglicherweise personenbezogene Daten, auch in Eingaben oder Protokollen? Einzelheiten zu Test- und Trainingsdaten stehen beim jeweiligen Datensatz.": "Could the application process personal data, including in inputs or logs? Details on test and training data are at the data set concerned.",
 "Teststufen im Entwicklungslebenszyklus, je Stufe Stand, letzte Durchführung und Ergebnis in zwei Sätzen": "Test levels in the development life cycle, for each level state, last run and result in two sentences",
 "Geplanter oder tatsächlicher Start": "Planned or actual start",

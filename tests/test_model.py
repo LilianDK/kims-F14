@@ -5,7 +5,9 @@ import json
 import pytest
 from openpyxl import load_workbook
 
+import inventory
 import model
+import store
 
 FIELD = {"label": "Kostenstelle", "type": "text", "group": "Umsetzung", "rights": {"auditor": "read", "architect": "edit"}}
 
@@ -28,10 +30,10 @@ def write(client, s, **values):
 
 def test_start_fields_exist_once_and_pii_only_where_named(client):
     fields = [f["label"] for f in client.get("/api/model").json()["fields"] if f["object"] == "system"]
-    assert fields == ["Abteilung", "Anwendungsgruppe", "Status", "KI-Lebenszyklus", "PII möglich", "Informationssicherheitsklasse", "Hosting", "Tests", "Go-live", "End of Life", "Schutzbedarf Vertraulichkeit", "Schutzbedarf Integrität", "Schutzbedarf Verfügbarkeit"]
+    assert fields == ["Abteilung", "Anwendungsgruppe", "KI-Lebenszyklus", "PII möglich", "Informationssicherheitsklasse", "Hosting", "Tests", "Go-live", "End of Life", "Schutzbedarf Vertraulichkeit", "Schutzbedarf Integrität", "Schutzbedarf Verfügbarkeit"]
     marked = {s["values"]["name"]: s["values"]["pii"] for s in client.get("/api/systems").json()}
     assert {n for n, v in marked.items() if v == "ja"} == {"firefly-ARC", "emunutes-F14", "leaper-ARC"} and set(marked.values()) == {"", "ja"}
-    assert all(s["values"][k] == "" for s in client.get("/api/systems").json() for k in ("status", "lifecycle", "hosting", "security_class", "department", "go_live"))
+    assert all(s["values"][k] == "" for s in client.get("/api/systems").json() for k in ("lifecycle", "hosting", "security_class", "department", "go_live"))
 
 
 def test_start_rights(client):
@@ -68,16 +70,56 @@ def test_only_defined_fields_are_accepted(client):
 
 def test_retired_field_keeps_values_and_rights(client):
     s = system(client)
-    write(client, s, status="w3")
-    f = field(client, "Status")
+    write(client, s, lifecycle="w3")
+    f = field(client, "KI-Lebenszyklus")
     assert put(client, f, retired=True).status_code == 200
     s = system(client)
-    assert "status" not in s["values"] and write(client, s, version="9").status_code == 200
+    assert client.get("/api/schema").status_code == 200        # Beispielfragen des Chats nutzen dieses Feld
+    assert "lifecycle" not in s["values"] and write(client, s, version="9").status_code == 200
     role = next(r for r in client.get("/api/access").json()["roles"] if r["id"] == "auditor")
     assert client.put("/api/access/roles/auditor", json={k: role[k] for k in ("revision", "name", "scope", "rights")}).status_code == 200
-    assert put(client, field(client, "Status"), retired=False).status_code == 200
-    assert system(client)["values"]["status"] == "w3"
-    assert next(r for r in client.get("/api/access").json()["roles"] if r["id"] == "auditor")["rights"]["field.status"] == "read"
+    assert put(client, field(client, "KI-Lebenszyklus"), retired=False).status_code == 200
+    assert system(client)["values"]["lifecycle"] == "w3"
+    assert next(r for r in client.get("/api/access").json()["roles"] if r["id"] == "auditor")["rights"]["field.lifecycle"] == "read"
+
+
+def test_withdrawn_field_is_retired_once_and_keeps_its_values(client):
+    """Datenbank von vor 0.29.0: „Status“ gibt es noch, mit einem eigenen Wert, und eine Anwendung nutzt ihn."""
+    old = model._start("status", "Status", "choice", "Allgemein", options=model._values("Beantragt", "03-TEST-1"), filter_=True)
+    i = system(client)["id"]
+    with store.writing() as db:
+        model.insert(db, old)
+        values = json.loads(db.execute("SELECT data FROM systems WHERE id = ?", (i,)).fetchone()["data"])
+        db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({**values, "status": "w2"}), i))
+        db.execute("DELETE FROM seeded WHERE key = 'withdrawn:status'")
+    inventory.init()
+    f = field(client, "Status")
+    assert f["retired"] and f["id"] == "F-005" and [o["label"] for o in f["options"]] == ["Beantragt", "03-TEST-1"]
+    assert "status" not in system(client)["values"] and "status" not in [x["key"] for x in client.get("/api/schema").json()["fields"]]
+    assert write(client, system(client), version="9").status_code == 200
+    assert put(client, f, retired=False).status_code == 200
+    inventory.init()
+    assert not field(client, "Status")["retired"] and system(client)["values"]["status"] == "w2"
+
+
+def test_two_phases_are_retired_once_and_stay_where_entered(client):
+    """Datenbank von vor 0.29.0: acht Phasen, eine der beiden entfallenen ist schon eingetragen."""
+    assert [o["id"] for o in field(client, "KI-Lebenszyklus")["options"]] == ["w1", "w2", "w3", "w4", "w5", "w8"]
+    i, last = system(client)["id"], {"id": "w8", "label": "Außerbetriebnahme", "name": "Retirement", "retired": False}
+    eight = [*model._values("Konzeption", "Entwurf", "Prüfung", "Bereitstellung", "Betrieb", "Kontinuierliche Validierung", "Neubewertung"), last]
+    with store.writing() as db:
+        data = json.loads(db.execute("SELECT data FROM model_fields WHERE key = 'lifecycle'").fetchone()["data"])
+        db.execute("UPDATE model_fields SET data = ? WHERE key = 'lifecycle'", (json.dumps({**data, "options": eight, "hint": model.OLD_PHASES}),))
+        values = json.loads(db.execute("SELECT data FROM systems WHERE id = ?", (i,)).fetchone()["data"])
+        db.execute("UPDATE systems SET data = ? WHERE id = ?", (json.dumps({**values, "lifecycle": "w7"}), i))
+        db.execute("DELETE FROM seeded WHERE key = 'withdrawn:lifecycle'")
+    inventory.init()
+    f = field(client, "KI-Lebenszyklus")
+    assert [o["label"] for o in f["options"] if o["retired"]] == ["Kontinuierliche Validierung", "Neubewertung"] and len(f["options"]) == 8 and f["hint"] == model.PHASES
+    assert system(client)["values"]["lifecycle"] == "w7" and write(client, system(client), version="9").status_code == 200
+    assert put(client, f, options=[{**o, "retired": False} for o in f["options"]]).status_code == 200
+    inventory.init()
+    assert not any(o["retired"] for o in field(client, "KI-Lebenszyklus")["options"])
 
 
 def test_values_in_use_can_be_retired_but_not_removed(client):
@@ -103,7 +145,7 @@ def test_delete_unused_field_and_conflict(client):
     assert f["key"] not in system(client)["values"] and f"field.{f['key']}" not in json.dumps(client.get("/api/access").json())
 
 
-@pytest.mark.parametrize("change", [{"label": ""}, {"label": "a, b"}, {"label": "version"}, {"label": "Status"}, {"type": "sql"}, {"group": "x"}, {"rights": {"auditor": "yes"}},
+@pytest.mark.parametrize("change", [{"label": ""}, {"label": "a, b"}, {"label": "version"}, {"label": "Hosting"}, {"type": "sql"}, {"group": "x"}, {"rights": {"auditor": "yes"}},
                                     {"type": "choice", "options": [{"label": "A"}, {"label": "a"}]}, {"type": "choice", "options": [{"label": " "}]}])
 def test_invalid_definitions(client, change):
     assert client.post("/api/model/fields", json={**FIELD, **change}).status_code == 400

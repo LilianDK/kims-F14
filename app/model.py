@@ -19,6 +19,7 @@ import schema
 import slide
 import sources
 import standards
+import store
 import texts
 import trail
 import vulns
@@ -45,15 +46,16 @@ def _start(key: str, label: str, type_: str, group: str, hint: str = "", options
             "options": options or []}
 
 
+# Zwei Phasen der Norm braucht hier niemand. Die Kennungen der übrigen bleiben, damit sie in jeder Datenbank gleich sind.
+PHASES, OLD_PHASES, NO_PHASES = "In Anlehnung an ISO/IEC 22989:2022, Kapitel 6", "Phasen nach ISO/IEC 22989:2022, Kapitel 6", {"w6": "Kontinuierliche Validierung", "w7": "Neubewertung"}
 # Erste Felder auf diesem Weg. Jedes wird genau einmal angelegt, danach zählt nur die Datenbank.
 START = [
     _start("department", "Abteilung", "multi", "Allgemein", "Alle Abteilungen, die mit der Anwendung arbeiten. Kürzel pflegt ein Admin in der Verwaltung unter „Datenmodell“.", filter_=True),
     _start("family", "Anwendungsgruppe", "choice", "Allgemein", "Fasst Anwendungen zusammen, die zusammengehören", options=_values("F14", "ARC"), filter_=True, optional=True),
-    _start("status", "Status", "choice", "Allgemein", options=_values("Beantragt", "In Prüfung", "Freigegeben", "Abgelehnt", "Stillgelegt"), filter_=True),
-    _start("lifecycle", "KI-Lebenszyklus", "choice", "Allgemein", "Phasen nach ISO/IEC 22989:2022, Kapitel 6", filter_=True, options=_values(
+    _start("lifecycle", "KI-Lebenszyklus", "choice", "Allgemein", PHASES, filter_=True, options=[o for o in _values(
         "Konzeption", "Entwurf und Entwicklung", "Verifizierung und Validierung", "Bereitstellung", "Betrieb und Überwachung", "Kontinuierliche Validierung",
         "Neubewertung", "Außerbetriebnahme", names=("Inception", "Design and development", "Verification and validation", "Deployment",
-                                                   "Operation and monitoring", "Continuous validation", "Re-evaluation", "Retirement"))),
+                                                   "Operation and monitoring", "Continuous validation", "Re-evaluation", "Retirement")) if o["id"] not in NO_PHASES]),
     _start("pii", "PII möglich", "flag", "Konzeption", "Verarbeitet die Anwendung möglicherweise personenbezogene Daten, auch in Eingaben oder Protokollen? "
            "Einzelheiten zu Test- und Trainingsdaten stehen beim jeweiligen Datensatz.", filter_=True),
     _start("security_class", "Informationssicherheitsklasse", "choice", "Konzeption", options=_values("Öffentlich", "Intern", "Vertraulich", "Streng vertraulich"), filter_=True),
@@ -97,6 +99,8 @@ START = [
         (("dk_quality", "Datenqualität", "long", "Qualität", "Vollständigkeit, Aktualität, bekannte Fehler und Verzerrungen"), {}),
     ]),
 ]
+# Früher mitgelieferte Felder, die es nicht mehr gibt. Vorhandene Datenbanken legen sie einmal still, die Werte bleiben gespeichert.
+WITHDRAWN = ("status",)
 OBJECTS = {"system": "KI-Anwendung", "source": "Datenkatalog"}        # Objekte, die eigene Felder haben können
 GROUPS = {"system": schema.GROUPS, "source": sources.GROUPS}
 # Diese Felder haben keine eigenen Werte, sondern die eines Feldes der KI-Anwendung. So heißt eine Abteilung überall gleich.
@@ -143,10 +147,34 @@ def start(db) -> None:
     for field in START:
         if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"field:{field['key']}",)).rowcount:
             insert(db, field)
+    _withdraw(db)
     numbered = {r["key"] for r in db.execute("SELECT key FROM field_ids")}
     for field in _stored(db):        # Felder von vor der Einführung der IDs
         if field["key"] not in numbered:
             _number(db, field["key"], field["object"])
+
+
+def _withdraw(db) -> None:
+    """Nur beim ersten Start: Wer ein solches Feld oder einen Wert danach in der Verwaltung wieder aktiviert, behält es."""
+    for key in WITHDRAWN:
+        if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES (?)", (f"withdrawn:{key}",)).rowcount == 0:
+            continue
+        row = db.execute("SELECT data FROM model_fields WHERE key = ?", (key,)).fetchone()
+        if row and not (data := json.loads(row["data"]))["retired"]:
+            _update(db, key, {**data, "retired": True}, f"Feld „{data['label']}“ geändert: stillgelegt")
+    row = db.execute("SELECT data FROM model_fields WHERE key = 'lifecycle'").fetchone()
+    if db.execute("INSERT OR IGNORE INTO seeded (key) VALUES ('withdrawn:lifecycle')").rowcount == 0 or not row:
+        return
+    data = json.loads(row["data"])
+    gone = [o["label"] for o in data["options"] if NO_PHASES.get(o["id"]) == o["label"] and not o["retired"]]      # umbenannte Werte gehören der Verwaltung
+    if gone:
+        options = [{**o, "retired": o["retired"] or o["label"] in gone} for o in data["options"]]
+        _update(db, "lifecycle", {**data, "options": options, "hint": PHASES if data["hint"] == OLD_PHASES else data["hint"]}, f"Feld „{data['label']}“ geändert: stillgelegte Werte: {', '.join(gone)}")
+
+
+def _update(db, key: str, data: dict, detail: str) -> None:
+    db.execute("UPDATE model_fields SET data = ?, revision = revision + 1 WHERE key = ?", (json.dumps(data, ensure_ascii=False), key))
+    store.log_catalog(db, "Update", detail)
 
 
 def new_key(label: str, taken: set[str]) -> str:

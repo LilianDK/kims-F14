@@ -197,7 +197,7 @@ def _next(q: Query, r: graph.Result, user: access.Access) -> list[dict]:
 def examples(user: access.Access) -> list[dict]:
     """Beispielfragen, die diese Rolle auch beantwortet bekommt, mit fertiger Abfrage. Sie gehen deshalb auch ohne Sprachmodell."""
     return [{"label": graph.about(art)[3], "query": Query(art=art, **graph.about(art)[4]).model_dump()} for art in graph.ABOUT
-            if graph.may(user, art) and art not in ("steckbrief", "suche") and (art != "auswirkung" or user.reads("area.sbom")) and (art != "liste" or user.reads("field.status"))]
+            if graph.may(user, art) and art not in ("steckbrief", "suche") and (art != "auswirkung" or user.reads("area.sbom")) and (art != "liste" or user.reads("field.lifecycle"))]
 
 
 async def refresh() -> None:

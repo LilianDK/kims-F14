@@ -219,9 +219,11 @@ class Access:
         return self.role_id == ADMIN
 
     def level(self, key: str) -> str:
+        if key not in BY_ID:        # zum Beispiel ein stillgelegtes Feld
+            return ""
         if self.is_admin and key != EXPORT:
             return BY_ID[key]["levels"][-1]
-        return self.rights.get(key, "") if key in BY_ID else ""
+        return self.rights.get(key, "")
 
     def reads(self, key: str) -> bool:
         return bool(self.level(key))

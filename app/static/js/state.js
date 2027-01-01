@@ -1,4 +1,5 @@
 // Gemeinsamer Zustand der Oberfläche
+import { esc } from "./dom.js";
 import { tr, word } from "./lang.js";
 export const state = {
   user: null,      // {name, admin, role, scope, rights}
@@ -22,6 +23,9 @@ export const systemOf = (id) => {
 export const nameOf = (id) => systemOf(id)?.values.name ?? "";
 /** Aufzählung, die auch bei tausend Einträgen lesbar bleibt: die ersten und wie viele noch kommen */
 export const some = (list, make = (x) => x, most = 50) => list.slice(0, most).map(make).join(", ") + (list.length > most ? tr(` und ${list.length - most} weitere`, ` and ${list.length - most} more`) : "");
+/** Auswahl in einem Filter: stillgelegte Werte nur, solange ein Eintrag sie nutzt */
+export const filterOptions = (f, entries) => f.options.filter((o) => !o.retired || entries.some((e) => (e.values[f.key] ?? "").split(",").includes(o.id)))
+  .map((o) => `<option value="${esc(o.id)}">${esc(word(o.label))}${o.retired ? tr(" (stillgelegt)", " (retired)") : ""}</option>`).join("");
 export const fieldOf = (key) => state.schema.fields.find((f) => f.key === key);
 
 export const excluded = (s) => !["", "keiner"].includes(s.values.exclusion);

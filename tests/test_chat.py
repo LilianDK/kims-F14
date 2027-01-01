@@ -76,7 +76,7 @@ def test_counting_uses_every_field_and_rejects_unknown_ones(client):
     assert len(ask(client, art="liste", filter=[{"feld": "risk", "wert": "Begrenzt"}])["rows"]) == len(limited)
     assert len(ask(client, art="liste", filter=[{"feld": "risk", "wert": "begrenzt", "nicht": True}])["rows"]) == len(systems) - len(limited)
     assert len(ask(client, art="liste", filter=[{"feld": "sbom", "wert": "nein"}])["rows"]) == 2
-    assert len(ask(client, art="fehlt", thema="SBOM")["rows"]) == 2 and len(ask(client, art="fehlt", thema="Status")["rows"]) == len(systems)
+    assert len(ask(client, art="fehlt", thema="SBOM")["rows"]) == 2 and len(ask(client, art="fehlt", thema="KI-Lebenszyklus")["rows"]) == len(systems)
     grouped = ask(client, art="liste", gruppe="sourcing")
     assert sum(int(r["cells"][1]) for r in grouped["rows"]) == len(systems)
     for bad in ({"filter": [{"feld": "gibtsnicht", "wert": "x"}]}, {"filter": [{"feld": "risk", "wert": "x"}]}, {"gruppe": "x"}):
@@ -134,13 +134,13 @@ def test_every_restriction_counts_or_is_named(client):
     bought = {"filter": [{"feld": "sbom", "wert": "nein"}]}
     assert "das sind 2 von 12" in ask(client, art="massnahmen", **bought)["notes"][0]
     assert not ask(client, art="massnahmen", **bought)["rows"] and not ask(client, art="auswirkung", thema="gemma4", **bought)["rows"] and not ask(client, art="liste", thema="gemma4", **bought)["rows"]
-    assert sum(int(r["cells"][1]) for r in ask(client, art="liste", gruppe="status", filter=[{"feld": "status", "wert": ""}])["rows"]) == len(ids)
+    assert sum(int(r["cells"][1]) for r in ask(client, art="liste", gruppe="lifecycle", filter=[{"feld": "lifecycle", "wert": ""}])["rows"]) == len(ids)
     everyone = ask(client, art="auswirkung", thema="gemma4", filter=[{"feld": "department", "wert": ""}])
     assert len(everyone["rows"]) == 7 and "Ohne diese Einschränkung sind es 7 von 12" in str(ask(client, art="auswirkung", thema="gemma4", **bought)["notes"])
     twice = {"filter": [{"feld": "name", "wert": "Gemma4"}]}
     assert len(ask(client, art="auswirkung", thema="gemma4", **twice)["rows"]) == 7
     assert ask(client, art="suche", thema="docsi")["understood"].startswith("Steckbrief")
-    assert len(ask(client, art="fehlt", thema="Status", **bought)["rows"]) == 2
+    assert len(ask(client, art="fehlt", thema="KI-Lebenszyklus", **bought)["rows"]) == 2
     assert len(ask(client, art="risiken", unbehandelt=False, filter=[{"feld": "risk", "wert": "Hoch"}])["rows"]) == 2
     assert "nicht berücksichtigt: hoch" in str(ask(client, art="massnahmen", stufe="hoch")["notes"])
     for wrong in ({"art": "risiken", "stufe": "riesig"}, {"art": "luecken", "stufe": "sehr-hoch"}, {"art": "massnahmen", "stand": "bald"}):
@@ -257,9 +257,9 @@ def test_failing_or_missing_model_falls_back_to_fixed_rules(client, model, monke
 @pytest.mark.parametrize("question, expected", [
     ("Wer ist von CVE-2024-3094 betroffen?", {"art": "auswirkung", "thema": "CVE-2024-3094"}), ("Welche hohen Risiken haben noch keine Maßnahme?", {"art": "risiken", "unbehandelt": True}),
     ("Welche Risiken sind sehr hoch?", {"art": "risiken", "stufe": "sehr-hoch"}), ("Zeige hohe Risiken", {"art": "risiken", "stufe": "hoch"}), ("Welche Maßnahmen sind überfällig?", {"art": "massnahmen", "ueberfaellig": True}),
-    ("Welche Maßnahmen sind in Arbeit?", {"art": "massnahmen", "stand": "arbeit"}), ("Welche Sicherheitslücken werden ausgenutzt?", {"art": "luecken", "stufe": "ausgenutzt"}), ("Wie viele Anwendungen gibt es je Status?", {"art": "liste", "gruppe": "status"}),
-    ("Welche KI-Anwendungen sind eingekauft?", {"art": "liste"}), ("Wo fehlt die SBOM?", {"art": "fehlt", "thema": "sbom"}), ("Bei welchen Anwendungen ist der Status noch offen?", {"art": "fehlt", "thema": "Status"}), ("Was steht zu Löschfristen?", {"art": "suche", "thema": "Löschfristen"}),
-    ("Welche Ursachen haben mehrere Risiken?", {"art": "ursachen"}), ("Which high risks have no measure yet?", {"art": "risiken", "unbehandelt": True}), ("How many applications are there per status?", {"art": "liste", "gruppe": "status"}),
+    ("Welche Maßnahmen sind in Arbeit?", {"art": "massnahmen", "stand": "arbeit"}), ("Welche Sicherheitslücken werden ausgenutzt?", {"art": "luecken", "stufe": "ausgenutzt"}), ("Wie viele Anwendungen gibt es je KI-Lebenszyklus?", {"art": "liste", "gruppe": "lifecycle"}),
+    ("Welche KI-Anwendungen sind eingekauft?", {"art": "liste"}), ("Wo fehlt die SBOM?", {"art": "fehlt", "thema": "sbom"}), ("Bei welchen Anwendungen ist der KI-Lebenszyklus noch offen?", {"art": "fehlt", "thema": "KI-Lebenszyklus"}), ("Was steht zu Löschfristen?", {"art": "suche", "thema": "Löschfristen"}),
+    ("Welche Ursachen haben mehrere Risiken?", {"art": "ursachen"}), ("Which high risks have no measure yet?", {"art": "risiken", "unbehandelt": True}), ("How many applications are there per AI life cycle phase?", {"art": "liste", "gruppe": "lifecycle"}),
     ("Which measures are overdue?", {"art": "massnahmen", "ueberfaellig": True}), ("Which vulnerabilities are critical?", {"art": "luecken", "stufe": "critical"}), ("How many applications are there?", {"art": "liste"})])
 def test_fixed_rules_understand_common_questions(client, question, expected):
     query = client.post("/api/chat", json={"question": question}).json()["query"]

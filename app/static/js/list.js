@@ -1,7 +1,7 @@
 // Listenansicht: alle KI-Anwendungen mit den Feldern des Factsheets als Spalten
 import { plant } from "./blossom.js";
 import { $, esc, moment, riskTag } from "./dom.js";
-import { classified, empty, fieldOf, missing, reads, resultLabel, resultOf, results, shown, some, state, testsOf } from "./state.js";
+import { classified, empty, fieldOf, filterOptions, missing, reads, resultLabel, resultOf, results, shown, some, state, testsOf } from "./state.js";
 import { tr, word } from "./lang.js";
 
 const docsiLink = (s) => (s.values.docsi
@@ -112,7 +112,7 @@ export function setupList() {
     + results().map((o) => `<option value="${esc(o.id)}">${esc(word(o.label))}</option>`).join("");
   $("filter-sourcing").innerHTML = tr('<option value="">Jede Herkunft</option>', '<option value="">Any origin</option>') + (fieldOf("sourcing")?.options ?? []).map((o) => `<option value="${esc(o.id)}">${esc(word(o.label))}</option>`).join("");
   $("filter-own").innerHTML = state.schema.fields.filter((f) => f.filter && f.options?.length).map((f) => `<select class="input" data-field="${esc(f.key)}" aria-label="${tr(`Nach ${esc(word(f.label))} filtern`, `Filter by ${esc(word(f.label))}`)}"><option value="">${tr(`${esc(word(f.label))}: alle`, `${esc(word(f.label))}: all`)}</option>
-    ${f.options.map((o) => `<option value="${esc(o.id)}">${esc(word(o.label))}</option>`).join("")}<option value="${OPEN}">${tr("offen", "open")}</option></select>`).join("");
+    ${filterOptions(f, state.systems)}<option value="${OPEN}">${tr("offen", "open")}</option></select>`).join("");
 }
 
 export function initList() {

@@ -92,7 +92,7 @@ FIELDS, ALL_FIELDS, LIMITS = [], [], {}
 # Aufbau des Factsheets: fünf Abschnitte mit höchstens fünf Angaben. Eine Angabe kann aus mehreren Feldern bestehen, zum Beispiel Ergebnis und Begründung.
 # Felder, die hier fehlen, stehen unter „Weitere Angaben“, so geht keines verloren.
 SECTIONS = [
-    ("steckbrief", "Steckbrief", [["name"], ["department", "family"], ["sourcing", "provider"], ["version", "docsi", "source"], ["status"]]),
+    ("steckbrief", "Steckbrief", [["name"], ["department", "family"], ["sourcing", "provider"], ["version", "docsi", "source"]]),
     ("zweck", "Zweck", [["domain"], ["goal"], ["capability"], ["misuse"], ["stakeholder"]]),
     ("einstufung", "Einstufung", [["eu_ai"], ["exclusion", "exclusion_reason"], ["safety", "safety_reason"], ["risk", "risk_reason"], ["iso", "iso_reason"]]),
     ("schutz", "Daten und Schutz", [["pii"], ["security_class"], ["protection_c", "protection_i", "protection_a"], ["hosting"]]),

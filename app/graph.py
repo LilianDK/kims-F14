@@ -373,7 +373,7 @@ def listing(g: Graph, q: Query) -> Result:
             r.notes.append(tr("Eine Anwendung kann zu mehreren Werten gehören, die Summe kann deshalb höher sein.", "An application can belong to several values, so the sum can be higher."))
         return r
     shown = [f for f in g.fields if f["key"] in {x.feld for x in q.filter}]
-    basic = [f for f in g.fields if f["key"] in ("risk", "department", "status") and f not in shown]
+    basic = [f for f in g.fields if f["key"] in ("risk", "department", "lifecycle") and f not in shown]
     r.columns = [word("KI-Anwendung"), *[word(f["label"]) for f in (*shown, *basic)]]
     for s in found:
         r.add(f"#{s['id']}", g.name(s["id"]), *[_shown(f, s)[:300] for f in (*shown, *basic)])
@@ -592,7 +592,7 @@ QUERIES = {"auswirkung": (impact, "", ""), "liste": (listing, "", ""), "steckbri
 # Beschreibung der Abfragen für die Seite „Ontologie und Graph-RAG“: (Bezeichnung, was sie beantwortet, Weg durch den Graphen, Beispiel, Beispielabfrage)
 ABOUT = {
     "auswirkung": ("Auswirkung", "Wer nutzt ein Modell, Paket oder Daten, und wen trifft eine Lücke?", "Sicherheitslücke, Paket, KI-Anwendung, Abteilung", "Welche Anwendungen nutzen gemma4?", {"thema": "gemma4"}),
-    "liste": ("Zählen und filtern", "Wie viele Anwendungen haben einen bestimmten Wert, auch in eigenen Feldern?", "Felder der KI-Anwendung", "Wie viele Anwendungen gibt es je Status?", {"gruppe": "status"}),
+    "liste": ("Zählen und filtern", "Wie viele Anwendungen haben einen bestimmten Wert, auch in eigenen Feldern?", "Felder der KI-Anwendung", "Wie viele Anwendungen gibt es je KI-Lebenszyklus?", {"gruppe": "lifecycle"}),
     "steckbrief": ("Steckbrief", "Was ist zu einer Anwendung bekannt?", "KI-Anwendung und alle direkten Nachbarn", "Was ist docsi?", {"thema": "docsi"}),
     "risiken": ("Risiken", "Welche Risiken treffen zu, wie hoch sind sie, und was ist unbehandelt?", "KI-Anwendung, Risiko, Maßnahme, Ursache", "Welche hohen Risiken haben noch keine Maßnahme?", {"unbehandelt": True}),
     "massnahmen": ("Maßnahmen", "Wer muss was bis wann tun, und was ist überfällig?", "Maßnahme, Risiko, KI-Anwendung, Vorgabe", "Welche Maßnahmen sind überfällig?", {"ueberfaellig": True}),
@@ -603,7 +603,7 @@ ABOUT = {
 
 ABOUT_EN = {
     "auswirkung": ("Impact", "Who uses a model, a package or data, and who is hit by a vulnerability?", "Vulnerability, package, AI application, department", "Which applications use gemma4?"),
-    "liste": ("Count and filter", "How many applications have a certain value, including your own fields?", "Fields of the AI application", "How many applications are there per status?"),
+    "liste": ("Count and filter", "How many applications have a certain value, including your own fields?", "Fields of the AI application", "How many applications are there per AI life cycle phase?"),
     "steckbrief": ("Profile", "What is known about an application?", "AI application and all direct neighbours", "What is docsi?"),
     "risiken": ("Risks", "Which risks apply, how high are they, and what is unmitigated?", "AI application, risk, measure, source", "Which high risks have no measure yet?"),
     "massnahmen": ("Measures", "Who has to do what by when, and what is overdue?", "Measure, risk, AI application, requirement", "Which measures are overdue?"),

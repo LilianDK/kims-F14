@@ -2,6 +2,14 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.29.0
+
+- The field “Status” of AI applications is gone from the list, the factsheet and the exports. The AI life cycle says where an application stands
+- In existing databases the field is retired: values already entered stay stored, and an admin can reactivate it in the administration under “Data model”
+- The AI life cycle now has six phases: “Continuous validation” and “Re-evaluation” are gone. Where one of them is already entered, it stays until someone chooses another
+- Filters show retired values only as long as an entry uses them
+- Fixed: when an admin retired the field “Status”, admins could no longer open KIMS
+
 ## 0.28.1
 
 - Security: very deeply nested JSON in a request or SBOM could crash KIMS in the container. It is now rejected before it is read
