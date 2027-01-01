@@ -72,6 +72,7 @@ import llm
 import marketing
 import materials
 import measures
+import nesting
 import portal
 import risks
 import reports
@@ -122,6 +123,7 @@ app = FastAPI(title="KIMS-F14", version=VERSION, lifespan=lifespan, default_resp
 
 
 app.add_middleware(texts.Incoming)
+app.add_middleware(nesting.Limit)        # vor Incoming, das den Inhalt schon liest
 app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=6)   # die Paketliste hat mehrere Tausend Einträge
 
 

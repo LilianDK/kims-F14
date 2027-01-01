@@ -3,6 +3,11 @@
 <!-- Aufbau: "## Abschnitt", "### Unterabschnitt", Stichpunkte mit "- ", sonst normaler Absatz. Neue Versionen oben eintragen.
      Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
 
+## 0.28.1
+
+- Sicherheit: Sehr tief verschachteltes JSON in einer Anfrage oder SBOM konnte KIMS im Container abstürzen lassen. Es wird jetzt vorher abgewiesen
+- Das Image für den Cluster wird bei jeder Änderung gebaut und veröffentlicht
+
 ## 0.28.0
 
 - Datenkatalog: Attribute von firefly-ARC neu aus dem Quellcode gelesen. Bezeichnungen und Auswahllisten der Projektreferenzen sind jetzt eigene Objekte, weil Admins sie in firefly pflegen. Klassifizierung, KRITIS-Sektor und Themen verweisen darauf
