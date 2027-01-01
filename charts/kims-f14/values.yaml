@@ -3,7 +3,7 @@
 image:
   # Der CI-Workflow setzt Namen und Tag in values.yaml und values-prod.yaml.
   repository: docker.io/schiggyldk/kims-f14
-  tag: latest
+  tag: sha-915b57b
   pullPolicy: IfNotPresent
 # Nötig, wenn das Image auf Docker Hub privat ist: [{name: dockerhub}], Secret anlegen siehe README
 imagePullSecrets: []
@@ -19,7 +19,7 @@ llm:
   model: gemma4
   timeout: "300"
   jsonMode: "true"
-  translate: true      # Eingaben in die andere Sprache übersetzen (Deutsch und Englisch)
+  translate: true # Eingaben in die andere Sprache übersetzen (Deutsch und Englisch)
   caConfigMap: "" # ConfigMap mit ca.crt, wenn der Server ein Zertifikat der internen Zertifizierungsstelle hat
 # Optional für den Chat: Suche nach der Bedeutung (Embeddings) und Reranker, Adressen mit /v1 am Ende. Leer = Suche nach Wörtern
 search:

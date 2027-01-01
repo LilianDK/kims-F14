@@ -5,7 +5,7 @@
 
 image:
   repository: docker.io/schiggyldk/kims-f14
-  tag: latest # wird beim ersten Lauf des Workflows ersetzt
+  tag: sha-915b57b # wird beim ersten Lauf des Workflows ersetzt
 portal:
   url: http://app-portal.app-portal.svc.cluster.local
   publicUrl: /
