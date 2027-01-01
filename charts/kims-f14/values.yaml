@@ -3,7 +3,7 @@
 image:
   # Der CI-Workflow setzt Namen und Tag in values.yaml und values-prod.yaml.
   repository: docker.io/schiggyldk/kims-f14
-  tag: sha-915b57b
+  tag: sha-45be3d4
   pullPolicy: IfNotPresent
 # Nötig, wenn das Image auf Docker Hub privat ist: [{name: dockerhub}], Secret anlegen siehe README
 imagePullSecrets: []
