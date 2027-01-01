@@ -5,9 +5,10 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
+import main
 from openpyxl import load_workbook
 
-APP = Path(__file__).parent.parent / "app"
+APP = Path(main.__file__).parent      # im fertigen Image liegt die App nicht neben den Tests
 GERMAN = re.compile(r"[äöüßÄÖÜ„]|\b(und|oder|der|die|das|nicht|ist|für|mit|von|ein|eine|kein|keine|auf|nur|noch|wird|sind|aus|bei|nach|ohne|offen|alle|Datei|Bild|Zweck|Herkunft|Anwendung|Paket|Pakete|Modell|Risiken)\b")
 EN = {"Cookie": "kims_lang=en"}
 

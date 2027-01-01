@@ -1108,6 +1108,7 @@
 "Bewertung bei {} bitte von 1 bis 5.": "Please rate {} from 1 to 5.",
 "Bewertung bei {} (nach Maßnahme {}) bitte von 1 bis 5.": "Please rate {} (after measure {}) from 1 to 5.",
 "Die drei Schwellen müssen aufsteigen und zwischen 2 und 25 liegen.": "The three thresholds must increase and lie between 2 and 25.",
+"Die Anfrage enthält kein lesbares JSON.": "The request contains no readable JSON.",
 "Das ist keine lesbare SBOM. Unterstützt werden CycloneDX und SPDX als JSON.": "This is not a readable SBOM. CycloneDX and SPDX as JSON are supported.",
 "In dieser SBOM stehen keine Pakete.": "This SBOM contains no packages.",
 "Die SBOM hat zu viele Einträge (höchstens {}).": "The SBOM has too many entries (at most {}).",

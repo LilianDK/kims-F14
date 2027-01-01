@@ -2,6 +2,11 @@
 
 Earlier versions are described in German in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## 0.28.1
+
+- Security: very deeply nested JSON in a request or SBOM could crash KIMS in the container. It is now rejected before it is read
+- The image for the cluster is built and published with every change
+
 ## 0.28.0
 
 - Data catalogue: attributes of firefly-ARC read from the source code again. Labels and selection lists of the project references are now objects of their own because admins maintain them in firefly. Classification, critical infrastructure sector and topics refer to them

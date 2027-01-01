@@ -6,6 +6,7 @@ Eine Anwendung kann mehrere SBOMs haben (zum Beispiel je Dienst eine). Gleicher 
 import json
 from urllib.parse import parse_qs, unquote
 
+import nesting
 import store
 
 MAX_BYTES = 30 * 1024 * 1024
@@ -88,6 +89,8 @@ def parse(content: bytes) -> dict:
     if len(content) > MAX_BYTES:
         raise ValueError(f"Die Datei ist zu groß (höchstens {MAX_BYTES // 1024 // 1024} MB).")
     try:
+        if nesting.too_deep(content):
+            raise ValueError
         document = json.loads(content)
         if document.get("bomFormat") == "CycloneDX":
             format_, created = f"CycloneDX {document.get('specVersion', '')}", (document.get("metadata") or {}).get("timestamp")

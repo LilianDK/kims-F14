@@ -14,6 +14,7 @@ import datasets
 import inventory
 import llm
 import main
+import nesting
 import portal
 import prompts
 import risks
@@ -204,6 +205,17 @@ def test_packages_across_systems(client):
                                      b'{"bomFormat": "CycloneDX", "components": ["x"]}', b'{"bomFormat": "CycloneDX", "components": [{"type": "library", "name": 5}]}'])
 def test_unreadable_sbom(client, content):
     assert client.put(f"/api/systems/{new(client)['id']}/sboms/x.json", content=content).status_code == 400
+
+
+def test_deeply_nested_json_is_rejected_before_it_is_read(client):
+    main.app.dependency_overrides.clear()       # auch ohne Anmeldung
+    for content in (b"[" * 100_000, b'{"a":' * 100_000, b"[" * 5_000 + b"]" * 5_000):
+        assert client.post("/api/systems", content=content, headers={"Content-Type": "application/json"}).status_code == 400
+
+
+def test_nesting_counts_only_brackets_outside_of_texts():
+    assert not nesting.too_deep(b'{"a": "' + b"[" * 500 + b'\\"{", "b": [[], {"c": [1]}]}')
+    assert not nesting.too_deep(b"[" * 99 + b"]" * 99) and nesting.too_deep(b"[" * 101 + b"]" * 101)
 
 
 def test_sbom_too_large(client, monkeypatch):

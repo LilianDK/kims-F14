@@ -2,9 +2,11 @@
 import re
 from pathlib import Path
 
+import main
 import pytest
 
-CSS = (Path(__file__).parents[1] / "app/static/css/theme.css").read_text(encoding="utf-8")
+STYLES = Path(main.__file__).parent / "static/css"      # im fertigen Image liegt die App nicht neben den Tests
+CSS = (STYLES / "theme.css").read_text(encoding="utf-8")
 
 
 def _block(heading: str) -> dict:
@@ -51,5 +53,5 @@ def test_contrast(name):
 def test_colors_live_in_one_file():
     """Farben stehen nur in theme.css. Ausnahme ist die Folie, sie sieht in hell und dunkel gleich aus, und der Druck."""
     for file in ("base", "layout", "wind"):
-        found = re.findall(r"#[0-9a-fA-F]{6}\b", (Path(__file__).parents[1] / f"app/static/css/{file}.css").read_text(encoding="utf-8"))
+        found = re.findall(r"#[0-9a-fA-F]{6}\b", (STYLES / f"{file}.css").read_text(encoding="utf-8"))
         assert not found, file
