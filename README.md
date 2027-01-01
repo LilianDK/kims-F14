@@ -198,9 +198,9 @@ The text search looks for words. With `EMBED_BASE_URL` (OpenAI-compatible, `/emb
 
 ## Deploying to the cluster
 
-1. Create the repository `kims-f14` on Docker Hub as **private**.
-2. In GitHub under Settings > Secrets and variables > Actions, create the secret `DOCKERHUB_TOKEN` and the variable `PUBLISH_IMAGE` = `true`. From the next push to `main`, the workflow builds the image and writes the tag to `charts/kims-f14/values-prod.yaml`.
-3. Create access to the private image in the cluster and set `imagePullSecrets: [{name: dockerhub}]` in `values-prod.yaml`:
+1. Create the repository `kims-f14` on Docker Hub. It is public, so the cluster needs no credentials for the image.
+2. In GitHub under Settings > Secrets and variables > Actions, create the secret `DOCKERHUB_TOKEN` (Docker Hub access token with "Read & Write"). From the next push to `main`, the workflow builds the image and writes the tag to `charts/kims-f14/values-prod.yaml`.
+3. Only if you make the repository private: create access to the image in the namespace of the app and set `imagePullSecrets: [{name: dockerhub}]` in `values-prod.yaml`:
    `kubectl create secret docker-registry dockerhub -n kims-f14 --docker-username=… --docker-password=…`
 4. In Argo CD, create the application as in `argocd/application.yaml`.
 5. Point the HTTPRoute of the platform to the service `kims-f14` (port 80).

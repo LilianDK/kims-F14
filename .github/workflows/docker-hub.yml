@@ -3,9 +3,7 @@
 #   DOCKERHUB_USERNAME  Docker-Hub-Benutzername (optional, Standard siehe env unten)
 #   DOCKERHUB_TOKEN     Docker-Hub-Zugriffstoken (Account Settings > Personal access tokens, Recht "Read & Write").
 #                       Damit meldet sich der Workflow auch bei dhi.io an, dort liegen die gehärteten Basis-Images
-# und unter Variables:
-#   PUBLISH_IMAGE = true  Erst dann wird ein Image gebaut und hochgeladen. Vorher auf Docker Hub das Repository
-#                         kims-f14 als privat anlegen, sonst entsteht es beim ersten Hochladen eventuell öffentlich.
+# Das Repository kims-f14 auf Docker Hub ist öffentlich, der Cluster lädt das Image ohne Zugangsdaten.
 # Läuft bei jedem Push auf main (Tags "latest" und "sha-xxxxxxx") und bei Versions-Tags wie v1.9.0 (Tag "1.9.0").
 # Danach schreibt er Image-Namen und Tag in charts/kims-f14/values-prod.yaml -> Argo CD synct (GitOps).
 # Vor dem Hochladen laufen die Tests noch einmal im fertigen Image, unter denselben Einschränkungen wie im Cluster.
@@ -43,7 +41,7 @@ jobs:
 
   build:
     needs: test
-    if: vars.PUBLISH_IMAGE == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
